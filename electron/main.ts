@@ -89,6 +89,7 @@ import { ProcessingHelper } from "./ProcessingHelper"
 
 import { IntelligenceManager } from "./IntelligenceManager"
 import { LiveCallManager } from "./autodetect/LiveCallManager"
+import { EchoFilter } from "./autodetect/echoFilter"
 import { SystemAudioCapture } from "./audio/SystemAudioCapture"
 import { MicrophoneCapture } from "./audio/MicrophoneCapture"
 import { GoogleSTT } from "./audio/GoogleSTT"
@@ -135,6 +136,7 @@ export class AppState {
 
   private intelligenceManager: IntelligenceManager
   private liveCall: LiveCallManager | null = null
+  private echoFilter = new EchoFilter()
   private themeManager: ThemeManager
   private ragManager: RAGManager | null = null
   private knowledgeOrchestrator: any = null
@@ -657,6 +659,36 @@ export class AppState {
         return;
       }
 
+      // Cueline: without headphones your mic also hears the other side through the speakers.
+      // Drop mic text that is just an echo of what the other side said.
+      if (speaker === 'interviewer') {
+        this.echoFilter.noteOtherSide(segment.text, segment.isFinal);
+        this.routeTranscript(speaker, segment);
+      } else if (!segment.isFinal) {
+        if (!this.echoFilter.isEcho(segment.text)) this.routeTranscript(speaker, segment);
+      } else {
+        // Give the other side's copy of the same words a moment to arrive, then compare
+        setTimeout(() => {
+          if (!this.isMeetingActive) return;
+          if (this.echoFilter.isEcho(segment.text)) {
+            console.log('[Main] Dropped mic echo of the other side:', segment.text.slice(0, 80));
+            return;
+          }
+          this.routeTranscript(speaker, segment);
+        }, 700);
+      }
+    });
+
+    stt.on('error', (err: Error) => {
+      console.error(`[Main] STT (${speaker}) Error:`, err);
+      this.reportAudioIssue(speaker === 'interviewer' ? 'Speech-to-text (other side)' : 'Speech-to-text (your mic)', err);
+    });
+
+    return stt;
+  }
+
+  /** Send one transcript segment everywhere it's used: AI context, auto-answer, search index, windows. */
+  private routeTranscript(speaker: 'interviewer' | 'user', segment: { text: string, isFinal: boolean, confidence: number }): void {
       this.intelligenceManager.handleTranscript({
         speaker: speaker,
         text: segment.text,
@@ -687,14 +719,6 @@ export class AppState {
       };
       helper.getLauncherWindow()?.webContents.send('native-audio-transcript', payload);
       helper.getOverlayWindow()?.webContents.send('native-audio-transcript', payload);
-    });
-
-    stt.on('error', (err: Error) => {
-      console.error(`[Main] STT (${speaker}) Error:`, err);
-      this.reportAudioIssue(speaker === 'interviewer' ? 'Speech-to-text (other side)' : 'Speech-to-text (your mic)', err);
-    });
-
-    return stt;
   }
 
   private setupSystemAudioPipeline(): void {
@@ -957,6 +981,7 @@ export class AppState {
     console.log('[Main] Starting Meeting...', metadata);
 
     this.isMeetingActive = true;
+    this.echoFilter.reset();
     this.liveCall?.onMeetingStart();
     if (metadata) {
       this.intelligenceManager.setMeetingMetadata(metadata);

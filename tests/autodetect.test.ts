@@ -101,7 +101,8 @@ test('you start answering: no auto answer', () => {
   const h = harness();
   h.say('interviewer', 'What is your favourite language?');
   h.advance(400);
-  h.say('user', 'I would say Python', false);
+  h.say('user', 'I would say Python', false); // still being recognised: not enough on its own
+  h.say('user', 'I would say Python.');          // confirmed words: you're answering
   h.advance(2000);
   assert.equal(h.fired.length, 0);
 });
@@ -189,4 +190,30 @@ test('question types', () => {
     ['So, what are you up to these days?', 'General'],
   ];
   for (const [q, t] of cases) assert.equal(classifyQuestion(q), t, q);
+});
+
+import { EchoFilter } from '../electron/autodetect/echoFilter';
+
+test('echo filter: mic hearing the speakers is dropped, real replies are kept', () => {
+  let t = 0;
+  const f = new EchoFilter(20000, () => t);
+  f.noteOtherSide('You need to prepare these five questions really well before any interview round. Number one, tell me about yourself.', true);
+  t = 500;
+  assert.ok(f.isEcho('you need to prepare these five questions really well before any interview round'));
+  assert.ok(f.isEcho('Number one.'));
+  f.noteOtherSide('Diksha, what are your salary expectations?', true);
+  t = 900;
+  assert.ok(f.isEcho('Deeksha, what are your salary expectations?'), 'slightly different spelling still matches');
+  assert.equal(f.isEcho('I am currently looking for around ninety thousand based on my experience'), false);
+  assert.equal(f.isEcho('Sure, I have five years in Python and FastAPI'), false);
+  t = 30000;
+  assert.equal(f.isEcho('Number one.'), false, 'old words expire');
+});
+
+test('echo filter: catches the other side while it is still being recognised', () => {
+  let t = 0;
+  const f = new EchoFilter(20000, () => t);
+  f.noteOtherSide('how do you handle stressful', false);
+  t = 200;
+  assert.ok(f.isEcho('how do you handle stressful'));
 });

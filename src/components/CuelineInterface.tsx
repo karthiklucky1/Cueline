@@ -327,7 +327,11 @@ const CuelineInterface: React.FC<CuelineInterfaceProps> = ({ onEndMeeting }) => 
             if (words) {
                 const speaker: 'them' | 'you' = transcript.speaker === 'interviewer' ? 'them' : 'you';
                 setConversation(prev => {
-                    const lines = prev.slice(-59);
+                    let lines = prev.slice(-59);
+                    // A "You" line that never got confirmed words was the speakers' echo: remove it
+                    if (speaker === 'them' && transcript.final) {
+                        lines = lines.filter(l => !(l.speaker === 'you' && !l.committed));
+                    }
                     const now = Date.now();
                     const last = lines[lines.length - 1];
                     const continuing = last && last.speaker === speaker && now - last.at < 6000;

@@ -86,10 +86,11 @@ export class AutoAnswerController {
         if (!text) return;
 
         if (segment.speaker === 'user') {
-            // You started talking: you're answering, so don't jump in.
-            if (words(text).length >= 2) {
+            // You started talking: you're answering, so don't jump in. Only confirmed words count;
+            // half-recognised mic sound is often the speakers' echo (see EchoFilter).
+            if (segment.final && words(text).length >= 2) {
                 this.cancel();
-                if (segment.final) this.turnText = '';
+                this.turnText = '';
             }
             return;
         }
