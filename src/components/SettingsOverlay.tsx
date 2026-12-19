@@ -10,6 +10,7 @@ import {
 import { analytics } from '../lib/analytics/analytics.service';
 import { AboutSection } from './AboutSection';
 import { AIProvidersSettings } from './settings/AIProvidersSettings';
+import PasteTextPanel from './settings/PasteTextPanel';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useShortcuts } from '../hooks/useShortcuts';
 import { KeyRecorder } from './ui/KeyRecorder';
@@ -1474,18 +1475,18 @@ const SettingsOverlay: React.FC<SettingsOverlayProps> = ({ isOpen, onClose, init
                                                     </div>
                                                     <div className="min-w-0">
                                                         <h4 className="text-sm font-bold text-text-primary mb-0.5 truncate pr-4">
-                                                            {profileStatus.hasProfile ? 'Overwrite Source Document' : 'Initialize Knowledge Base'}
+                                                            {profileStatus.hasProfile ? 'Replace your resume' : 'Add your resume'}
                                                         </h4>
                                                         {profileUploading ? (
                                                             <div className="flex items-center gap-2">
                                                                 <div className="h-[4px] w-[100px] bg-bg-input rounded-full overflow-hidden">
                                                                     <div className="h-full bg-accent-primary rounded-full animate-pulse" style={{ width: '50%' }} />
                                                                 </div>
-                                                                <span className="text-[10px] text-text-secondary tracking-wide">Processing structural semantics...</span>
+                                                                <span className="text-[10px] text-text-secondary tracking-wide">Reading your resume...</span>
                                                             </div>
                                                         ) : (
                                                             <p className="text-xs text-text-secondary truncate pr-4">
-                                                                Provide a resume file to seed the intelligence engine.
+                                                                PDF, Word or text file, or paste it below.
                                                             </p>
                                                         )}
                                                     </div>
@@ -1517,7 +1518,7 @@ const SettingsOverlay: React.FC<SettingsOverlayProps> = ({ isOpen, onClose, init
                                                     disabled={profileUploading}
                                                     className={`px-4 py-2 rounded-full text-xs font-medium transition-all whitespace-nowrap shrink-0 ${profileUploading ? 'bg-bg-input text-text-tertiary cursor-wait border border-border-subtle' : 'bg-text-primary text-bg-main hover:opacity-90 shadow-sm'}`}
                                                 >
-                                                    {profileUploading ? 'Ingesting...' : 'Select File'}
+                                                    {profileUploading ? 'Reading...' : 'Select File'}
                                                 </button>
                                             </div>
 
@@ -1528,6 +1529,13 @@ const SettingsOverlay: React.FC<SettingsOverlayProps> = ({ isOpen, onClose, init
                                                     </div>
                                                 </div>
                                             )}
+
+                                            <PasteTextPanel kind="resume" current={profileData?.resumeSource} onSaved={async () => {
+                                                const status = await window.electronAPI?.profileGetStatus?.();
+                                                if (status) setProfileStatus(status);
+                                                const data = await window.electronAPI?.profileGetProfile?.();
+                                                setProfileData(data || null);
+                                            }} />
                                         </div>
                                     </div>
 
@@ -1619,6 +1627,13 @@ const SettingsOverlay: React.FC<SettingsOverlayProps> = ({ isOpen, onClose, init
                                                     </div>
                                                 </div>
                                             )}
+
+                                            <PasteTextPanel kind="jd" current={profileData?.jdSource} onSaved={async () => {
+                                                const status = await window.electronAPI?.profileGetStatus?.();
+                                                if (status) setProfileStatus(status);
+                                                const data = await window.electronAPI?.profileGetProfile?.();
+                                                setProfileData(data || null);
+                                            }} />
                                         </div>
                                     </div>
 

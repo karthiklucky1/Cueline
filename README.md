@@ -22,8 +22,9 @@ stories. Built for macOS (Intel and Apple Silicon) and Windows.
 - **No repeats:** a rephrased question that was already answered is skipped.
 - Answers in two short paragraphs with key words in **bold**, from the AI
   provider you choose (Gemini, OpenAI, Claude, Groq or a local Ollama model)
-- Your resume and job description (PDF, Word or text) added to every answer,
-  stored only on your computer (Settings → Profile Intelligence)
+- Your resume and job description added to every answer: upload a PDF, Word or
+  text file, or paste the text with a title. Stored only on your computer
+  (Settings → Profile Intelligence)
 - Overlay hidden from screen sharing, with adjustable see-through, a
   click-through mode, and pop-up for new answers without stealing focus
 

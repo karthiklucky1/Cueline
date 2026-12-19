@@ -170,6 +170,7 @@ interface ElectronAPI {
   onGeminiStreamError: (callback: (error: string) => void) => () => void
 
 
+  profileAddText: (kind: 'resume' | 'jd', title: string, text: string) => Promise<{ success: boolean; error?: string }>
   // Cueline live-call features
   getLiveSettings: () => Promise<CuelineLiveSettings>
   setLiveSetting: (key: keyof CuelineLiveSettings, value: any) => Promise<CuelineLiveSettings>
@@ -872,6 +873,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
     }
   },
 
+  profileAddText: (kind: 'resume' | 'jd', title: string, text: string) => ipcRenderer.invoke('cueline:profile-add-text', kind, title, text),
   // Cueline live-call features
   getLiveSettings: () => ipcRenderer.invoke('cueline:get-live-settings'),
   setLiveSetting: (key: string, value: any) => ipcRenderer.invoke('cueline:set-live-setting', key, value),

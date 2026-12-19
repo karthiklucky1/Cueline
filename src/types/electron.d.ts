@@ -189,6 +189,7 @@ export interface ElectronAPI {
   // Database
   flushDatabase: () => Promise<{ success: boolean }>;
 
+  profileAddText: (kind: 'resume' | 'jd', title: string, text: string) => Promise<{ success: boolean; error?: string }>
   // Cueline live-call features
   getLiveSettings: () => Promise<CuelineLiveSettings>
   setLiveSetting: (key: keyof CuelineLiveSettings, value: any) => Promise<CuelineLiveSettings>

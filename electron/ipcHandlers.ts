@@ -1894,6 +1894,11 @@ export function initializeIpcHandlers(appState: AppState): void {
   })();
   const openProfile = () => ProfileStore.getInstance();
 
+  // Cueline: paste resume or JD text with a title, instead of choosing a file
+  safeHandle("cueline:profile-add-text", async (_, kind: 'resume' | 'jd', title: string, text: string) => {
+    return openProfile().addText(kind, title, text);
+  });
+
   safeHandle("profile:upload-resume", async (_, filePath: string) => {
     if (!premiumAvailable) return openProfile().addDocument('resume', filePath);
     try {

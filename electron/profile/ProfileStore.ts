@@ -12,6 +12,8 @@ const MAX_JD_CHARS = 6000;
 
 interface StoredDoc {
     fileName: string;
+    /** Title you typed when pasting text (optional). */
+    title?: string;
     text: string;
     addedAt: string;
 }
@@ -98,6 +100,26 @@ export class ProfileStore {
         }
     }
 
+    /** Pasted text instead of a file, with an optional title. */
+    addText(kind: 'resume' | 'jd', title: string, text: string): { success: boolean; error?: string } {
+        if (kind !== 'resume' && kind !== 'jd') return { success: false, error: 'Unknown document type.' };
+        const body = clean(String(text || ''));
+        if (body.length < 40) {
+            return { success: false, error: 'Paste a bit more text (at least a few lines).' };
+        }
+        const t = String(title || '').trim().slice(0, 120);
+        const max = kind === 'resume' ? MAX_RESUME_CHARS : MAX_JD_CHARS;
+        this.data[kind] = {
+            fileName: t || (kind === 'resume' ? 'Pasted resume' : 'Pasted job description'),
+            title: t || undefined,
+            text: body.slice(0, max),
+            addedAt: new Date().toISOString(),
+        };
+        if (kind === 'resume') this.data.mode = true;
+        this.save();
+        return { success: true };
+    }
+
     remove(kind: 'resume' | 'jd'): void {
         this.data[kind] = null;
         this.save();
@@ -129,7 +151,9 @@ export class ProfileStore {
             nodeCount: r?.skills.length ?? 0,
             skills: r?.skills ?? [],
             hasActiveJD: !!j,
-            activeJD: j ? { title: j.title, company: '', level: j.level, technologies: j.technologies } : undefined,
+            activeJD: j ? { title: this.data.jd?.title || j.title, company: '', level: j.level, technologies: j.technologies } : undefined,
+            resumeSource: this.data.resume?.fileName,
+            jdSource: this.data.jd?.fileName,
         };
     }
 
