@@ -3,6 +3,16 @@ import { UNIVERSAL_WHAT_TO_ANSWER_PROMPT } from "./prompts";
 import { TemporalContext } from "./TemporalContextBuilder";
 import { IntentResult } from "./IntentClassifier";
 
+function getProfileContext(): string {
+    try {
+        // eslint-disable-next-line @typescript-eslint/no-var-requires
+        const { ProfileStore } = require('../profile/ProfileStore');
+        return ProfileStore.getInstance().getPromptContext();
+    } catch {
+        return '';
+    }
+}
+
 export class WhatToAnswerLLM {
     private llmHelper: LLMHelper;
 
@@ -45,6 +55,12 @@ ANSWER SHAPE: ${intentResult.answerShape}
                 // Just dump it in context if possible
                 const history = temporalContext.previousResponses.map((r, i) => `${i + 1}. "${r}"`).join('\n');
                 contextParts.push(`PREVIOUS RESPONSES (Avoid Repetition):\n${history}`);
+            }
+
+            // Cueline: your resume and job description, when uploaded and switched on
+            const profileContext = getProfileContext();
+            if (profileContext) {
+                contextParts.push(profileContext);
             }
 
             if (screenHint) {

@@ -25,3 +25,7 @@ credit. Cueline is not affiliated with or endorsed by the Natively authors.
 - Live answers use the Cueline style: two short paragraphs with key words in
   bold, and no invented experience.
 - About screen links to the Cueline source and credits Natively.
+- Resume and job description support rebuilt as open code (electron/profile),
+  replacing Natively's closed paid profile module; the Pro upgrade button is removed.
+- Live-call features: auto-answer, chat watching, repeat skipping, overlay
+  transparency and click-through (electron/autodetect).

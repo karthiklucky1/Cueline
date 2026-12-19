@@ -1,6 +1,7 @@
 // ipcHandlers.ts
 
 import { app, ipcMain, shell, dialog, desktopCapturer, systemPreferences, BrowserWindow, screen } from "electron"
+import { ProfileStore } from "./profile/ProfileStore"
 import { AppState } from "./main"
 import { GEMINI_FLASH_MODEL } from "./IntelligenceManager"
 import { DatabaseManager } from "./db/DatabaseManager"; // Import Database Manager
@@ -1886,8 +1887,15 @@ export function initializeIpcHandlers(appState: AppState): void {
   // ==========================================
   // Profile Engine IPC Handlers
   // ==========================================
+  // Cueline: Natively's profile engine is a closed paid module. When it's absent,
+  // use Cueline's open ProfileStore (resume + job description as plain text).
+  const premiumAvailable = (() => {
+    try { require.resolve('../premium/electron/services/LicenseManager'); return true; } catch { return false; }
+  })();
+  const openProfile = () => ProfileStore.getInstance();
 
   safeHandle("profile:upload-resume", async (_, filePath: string) => {
+    if (!premiumAvailable) return openProfile().addDocument('resume', filePath);
     try {
       // Premium gate: require active license for profile features
       const { LicenseManager } = require('../premium/electron/services/LicenseManager');
@@ -1909,6 +1917,7 @@ export function initializeIpcHandlers(appState: AppState): void {
   });
 
   safeHandle("profile:get-status", async () => {
+    if (!premiumAvailable) return openProfile().getStatus();
     try {
       const orchestrator = appState.getKnowledgeOrchestrator();
       if (!orchestrator) {
@@ -1929,6 +1938,7 @@ export function initializeIpcHandlers(appState: AppState): void {
   });
 
   safeHandle("profile:set-mode", async (_, enabled: boolean) => {
+    if (!premiumAvailable) { openProfile().setMode(!!enabled); return { success: true }; }
     try {
       // Premium gate: only allow enabling profile mode with active license
       if (enabled) {
@@ -1949,6 +1959,7 @@ export function initializeIpcHandlers(appState: AppState): void {
   });
 
   safeHandle("profile:delete", async () => {
+    if (!premiumAvailable) { openProfile().remove('resume'); return { success: true }; }
     try {
       const orchestrator = appState.getKnowledgeOrchestrator();
       if (!orchestrator) {
@@ -1963,6 +1974,7 @@ export function initializeIpcHandlers(appState: AppState): void {
   });
 
   safeHandle("profile:get-profile", async () => {
+    if (!premiumAvailable) return openProfile().getProfileData();
     try {
       const orchestrator = appState.getKnowledgeOrchestrator();
       if (!orchestrator) return null;
@@ -1996,6 +2008,7 @@ export function initializeIpcHandlers(appState: AppState): void {
   // ==========================================
 
   safeHandle("profile:upload-jd", async (_, filePath: string) => {
+    if (!premiumAvailable) return openProfile().addDocument('jd', filePath);
     try {
       // Premium gate
       const { LicenseManager } = require('../premium/electron/services/LicenseManager');
@@ -2017,6 +2030,7 @@ export function initializeIpcHandlers(appState: AppState): void {
   });
 
   safeHandle("profile:delete-jd", async () => {
+    if (!premiumAvailable) { openProfile().remove('jd'); return { success: true }; }
     try {
       const orchestrator = appState.getKnowledgeOrchestrator();
       if (!orchestrator) {
@@ -2031,6 +2045,7 @@ export function initializeIpcHandlers(appState: AppState): void {
   });
 
   safeHandle("profile:research-company", async (_, companyName: string) => {
+    if (!premiumAvailable) return { success: false, error: "Company research isn't in Cueline yet." };
     try {
       // Premium gate
       const { LicenseManager } = require('../premium/electron/services/LicenseManager');
