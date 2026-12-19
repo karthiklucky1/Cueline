@@ -1,3 +1,12 @@
+export interface CuelineLiveSettings {
+  autoAnswer: boolean
+  autoPopup: boolean
+  overlayOpacity: number
+  clickThrough: boolean
+  chatWatch: boolean
+  chatArea: { displayId: number; x: number; y: number; width: number; height: number } | null
+}
+
 export interface ElectronAPI {
   updateContentDimensions: (dimensions: {
     width: number
@@ -180,6 +189,15 @@ export interface ElectronAPI {
   // Database
   flushDatabase: () => Promise<{ success: boolean }>;
 
+  // Cueline live-call features
+  getLiveSettings: () => Promise<CuelineLiveSettings>
+  setLiveSetting: (key: keyof CuelineLiveSettings, value: any) => Promise<CuelineLiveSettings>
+  pickChatArea: () => Promise<boolean>
+  chatAreaPicked: (rect: { x: number; y: number; width: number; height: number }) => void
+  chatAreaCancelled: () => void
+  onLiveSettings: (callback: (settings: CuelineLiveSettings) => void) => () => void
+  onAutoAnswer: (callback: (info: { kind: 'question' | 'chat' | 'screen'; question: string; preview?: string }) => void) => () => void
+  onAutoSkip: (callback: (info: { question: string; previous: string }) => void) => () => void
   onUndetectableChanged: (callback: (state: boolean) => void) => () => void;
   onGroqFastTextChanged: (callback: (enabled: boolean) => void) => () => void;
   onModelChanged: (callback: (modelId: string) => void) => () => void;

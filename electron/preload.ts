@@ -1,6 +1,15 @@
 import { contextBridge, ipcRenderer } from "electron"
 
 // Types for the exposed Electron API
+export interface CuelineLiveSettings {
+  autoAnswer: boolean
+  autoPopup: boolean
+  overlayOpacity: number
+  clickThrough: boolean
+  chatWatch: boolean
+  chatArea: { displayId: number; x: number; y: number; width: number; height: number } | null
+}
+
 interface ElectronAPI {
   updateContentDimensions: (dimensions: {
     width: number
@@ -161,6 +170,15 @@ interface ElectronAPI {
   onGeminiStreamError: (callback: (error: string) => void) => () => void
 
 
+  // Cueline live-call features
+  getLiveSettings: () => Promise<CuelineLiveSettings>
+  setLiveSetting: (key: keyof CuelineLiveSettings, value: any) => Promise<CuelineLiveSettings>
+  pickChatArea: () => Promise<boolean>
+  chatAreaPicked: (rect: { x: number; y: number; width: number; height: number }) => void
+  chatAreaCancelled: () => void
+  onLiveSettings: (callback: (settings: CuelineLiveSettings) => void) => () => void
+  onAutoAnswer: (callback: (info: { kind: 'question' | 'chat' | 'screen'; question: string; preview?: string }) => void) => () => void
+  onAutoSkip: (callback: (info: { question: string; previous: string }) => void) => () => void
   onUndetectableChanged: (callback: (state: boolean) => void) => () => void
   onGroqFastTextChanged: (callback: (enabled: boolean) => void) => () => void
   onModelChanged: (callback: (modelId: string) => void) => () => void
@@ -852,6 +870,28 @@ contextBridge.exposeInMainWorld("electronAPI", {
     return () => {
       ipcRenderer.removeListener('rag:stream-error', subscription)
     }
+  },
+
+  // Cueline live-call features
+  getLiveSettings: () => ipcRenderer.invoke('cueline:get-live-settings'),
+  setLiveSetting: (key: string, value: any) => ipcRenderer.invoke('cueline:set-live-setting', key, value),
+  pickChatArea: () => ipcRenderer.invoke('cueline:pick-chat-area'),
+  chatAreaPicked: (rect: { x: number; y: number; width: number; height: number }) => ipcRenderer.send('cueline:area-picked', rect),
+  chatAreaCancelled: () => ipcRenderer.send('cueline:area-cancelled'),
+  onLiveSettings: (callback: (settings: any) => void) => {
+    const subscription = (_: any, settings: any) => callback(settings)
+    ipcRenderer.on('cueline:live-settings', subscription)
+    return () => { ipcRenderer.removeListener('cueline:live-settings', subscription) }
+  },
+  onAutoAnswer: (callback: (info: any) => void) => {
+    const subscription = (_: any, info: any) => callback(info)
+    ipcRenderer.on('cueline:auto-answer', subscription)
+    return () => { ipcRenderer.removeListener('cueline:auto-answer', subscription) }
+  },
+  onAutoSkip: (callback: (info: any) => void) => {
+    const subscription = (_: any, info: any) => callback(info)
+    ipcRenderer.on('cueline:auto-skip', subscription)
+    return () => { ipcRenderer.removeListener('cueline:auto-skip', subscription) }
   },
 
   // Keybind Management

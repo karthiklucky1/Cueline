@@ -28,6 +28,9 @@ export class WindowHelper {
 
   private appState: AppState
   private contentProtection: boolean = false
+  // Cueline: overlay transparency (0.3-1) and the last place you dragged it to
+  private overlayOpacity: number = 1
+  private overlayPosition: { x: number; y: number } | null = null
   private opacityTimeout: NodeJS.Timeout | null = null
 
   // Initialize with explicit number type and 0 value
@@ -283,6 +286,16 @@ export class WindowHelper {
       this.isWindowVisible = false
     })
 
+    // Remember where you put the overlay, so it reopens there
+    if (this.overlayWindow) {
+      this.overlayWindow.on('moved', () => {
+        if (this.overlayWindow && !this.overlayWindow.isDestroyed()) {
+          const b = this.overlayWindow.getBounds()
+          this.overlayPosition = { x: b.x, y: b.y }
+        }
+      })
+    }
+
     // Listen for overlay close if independent closing acts as "Stop Meeting"
     if (this.overlayWindow) {
       this.overlayWindow.on('close', (e) => {
@@ -362,8 +375,12 @@ export class WindowHelper {
       const workArea = primaryDisplay.workArea;
       const currentBounds = this.overlayWindow.getBounds();
       const targetHeight = Math.max(currentBounds.height, 216);
-      const x = Math.floor(workArea.x + (workArea.width - 600) / 2)
-      const y = Math.floor(workArea.y + (workArea.height - 600) / 2)
+      let x = Math.floor(workArea.x + (workArea.width - 600) / 2)
+      let y = Math.floor(workArea.y + (workArea.height - 600) / 2)
+      if (this.overlayPosition && this.isOnSomeScreen(this.overlayPosition)) {
+        x = this.overlayPosition.x
+        y = this.overlayPosition.y
+      }
 
       this.overlayWindow.setBounds({ x, y, width: 600, height: targetHeight });
 
@@ -377,13 +394,14 @@ export class WindowHelper {
         if (this.opacityTimeout) clearTimeout(this.opacityTimeout);
         this.opacityTimeout = setTimeout(() => {
           if (this.overlayWindow && !this.overlayWindow.isDestroyed()) {
-            this.overlayWindow.setOpacity(1);
+            this.overlayWindow.setOpacity(this.overlayOpacity);
             this.overlayWindow.focus();
             this.overlayWindow.setAlwaysOnTop(true, "floating");
           }
         }, 60);
       } else {
         this.overlayWindow.setContentProtection(this.contentProtection);
+        this.overlayWindow.setOpacity(this.overlayOpacity);
         this.overlayWindow.show();
         this.overlayWindow.focus();
         this.overlayWindow.setAlwaysOnTop(true, "floating");
@@ -437,6 +455,38 @@ export class WindowHelper {
     } else {
       this.switchToOverlay();
     }
+  }
+
+  // --- Cueline: transparency and pop-up without stealing focus ---
+
+  public setOverlayOpacity(opacity: number): void {
+    this.overlayOpacity = Math.min(1, Math.max(0.3, opacity))
+    if (this.overlayWindow && !this.overlayWindow.isDestroyed() && this.overlayWindow.isVisible()) {
+      this.overlayWindow.setOpacity(this.overlayOpacity)
+    }
+  }
+
+  public getOverlayOpacity(): number {
+    return this.overlayOpacity
+  }
+
+  /** Show the overlay for a new answer without taking focus from your meeting app. */
+  public showOverlayInactive(): void {
+    if (this.currentWindowMode !== 'overlay') return
+    const win = this.overlayWindow
+    if (!win || win.isDestroyed() || win.isVisible()) return
+    win.setContentProtection(this.contentProtection)
+    win.setOpacity(this.overlayOpacity)
+    win.showInactive()
+    win.setAlwaysOnTop(true, "floating")
+    this.isWindowVisible = true
+  }
+
+  private isOnSomeScreen(p: { x: number; y: number }): boolean {
+    return screen.getAllDisplays().some(d => {
+      const w = d.workArea
+      return p.x >= w.x - 100 && p.x < w.x + w.width - 100 && p.y >= w.y - 20 && p.y < w.y + w.height - 60
+    })
   }
 
   // --- Window Movement (Applies to Overlay mostly, but generalized to active) ---

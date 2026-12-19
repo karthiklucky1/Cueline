@@ -72,6 +72,7 @@ import { KeybindManager } from "./services/KeybindManager"
 import { ProcessingHelper } from "./ProcessingHelper"
 
 import { IntelligenceManager } from "./IntelligenceManager"
+import { LiveCallManager } from "./autodetect/LiveCallManager"
 import { SystemAudioCapture } from "./audio/SystemAudioCapture"
 import { MicrophoneCapture } from "./audio/MicrophoneCapture"
 import { GoogleSTT } from "./audio/GoogleSTT"
@@ -117,6 +118,7 @@ export class AppState {
   public processingHelper: ProcessingHelper
 
   private intelligenceManager: IntelligenceManager
+  private liveCall: LiveCallManager | null = null
   private themeManager: ThemeManager
   private ragManager: RAGManager | null = null
   private knowledgeOrchestrator: any = null
@@ -191,7 +193,9 @@ export class AppState {
     keybindManager.onShortcutTriggered(async (actionId) => {
       console.log(`[Main] Global shortcut triggered: ${actionId}`);
       try {
-        if (actionId === 'general:toggle-visibility') {
+        if (this.liveCall?.handleShortcut(actionId)) {
+          return;
+        } else if (actionId === 'general:toggle-visibility') {
           this.toggleMainWindow();
         } else if (actionId === 'general:take-screenshot') {
           const screenshotPath = await this.takeScreenshot();
@@ -244,6 +248,16 @@ export class AppState {
 
 
     this.setupIntelligenceEvents()
+
+    // Cueline live-call features: auto answers, chat watching, overlay transparency
+    this.liveCall = new LiveCallManager({
+      isMeetingActive: () => this.isMeetingActive,
+      runWhatToAnswer: (question, imagePaths, hint) => this.intelligenceManager.runWhatShouldISay(question, 0.8, imagePaths, hint),
+      getOverlayWindow: () => this.getWindowHelper().getOverlayWindow(),
+      showOverlayInactive: () => this.getWindowHelper().showOverlayInactive(),
+      setOverlayOpacity: (opacity) => this.getWindowHelper().setOverlayOpacity(opacity),
+      broadcast: (channel, payload) => this.broadcast(channel, payload),
+    })
 
     // Pre-warm the zero-shot intent classifier in background
     warmupIntentClassifier();
@@ -635,6 +649,9 @@ export class AppState {
         confidence: segment.confidence
       });
 
+      // Auto-answer: listens for questions and "it's in the chat" cues
+      this.liveCall?.onTranscript({ speaker, text: segment.text, final: segment.isFinal });
+
       // Feed final transcript to JIT RAG indexer
       if (segment.isFinal && this.ragManager) {
         this.ragManager.feedLiveTranscript([{
@@ -917,6 +934,7 @@ export class AppState {
     console.log('[Main] Starting Meeting...', metadata);
 
     this.isMeetingActive = true;
+    this.liveCall?.onMeetingStart();
     if (metadata) {
       this.intelligenceManager.setMeetingMetadata(metadata);
     }
@@ -964,6 +982,7 @@ export class AppState {
   public async endMeeting(): Promise<void> {
     console.log('[Main] Ending Meeting...');
     this.isMeetingActive = false; // Block new data immediately
+    this.liveCall?.onMeetingEnd();
 
     // 3. Stop System Audio
     this.systemAudioCapture?.stop();
@@ -1190,6 +1209,10 @@ export class AppState {
 
   public getWindowHelper(): WindowHelper {
     return this.windowHelper
+  }
+
+  public getLiveCall(): LiveCallManager | null {
+    return this.liveCall
   }
 
   public getIntelligenceManager(): IntelligenceManager {

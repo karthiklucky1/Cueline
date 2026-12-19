@@ -1,3 +1,4 @@
+import type { ChatArea } from '../autodetect/ChatAreaWatcher';
 import { app } from 'electron';
 import fs from 'fs';
 import path from 'path';
@@ -8,6 +9,13 @@ export interface AppSettings {
     // can be moved here from CredentialsManager to allow early boot access.
     isUndetectable?: boolean;
     disguiseMode?: 'terminal' | 'settings' | 'activity' | 'none';
+
+    // Cueline live-call settings
+    autoAnswer?: boolean;
+    autoPopup?: boolean;
+    overlayOpacity?: number;
+    chatWatch?: boolean;
+    chatArea?: ChatArea | null;
 }
 
 export class SettingsManager {

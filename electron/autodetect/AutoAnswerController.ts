@@ -1,0 +1,165 @@
+// Decides when Cueline answers on its own during a call.
+//
+// - Waits for the interviewer to pause after a question, then fires once.
+// - If they keep talking after a short pause, it waits again and uses the full text.
+// - If you start answering yourself, it stays quiet.
+// - "I put it in the chat" / "look at my screen" fire a screen-based answer.
+// - A rephrased question that was already answered is skipped.
+
+import { ContentCue, detectContentCue, isLikelyQuestion, isRepeatOf, lastSentences, words } from './questionDetector';
+
+export type AutoTriggerKind = 'question' | ContentCue;
+
+export interface AutoTrigger {
+    kind: AutoTriggerKind;
+    /** The interviewer's words that caused the trigger (last sentences of their turn). */
+    question: string;
+}
+
+export interface AutoSkip {
+    question: string;
+    previous: string;
+}
+
+export interface TranscriptInput {
+    speaker: 'interviewer' | 'user';
+    text: string;
+    final: boolean;
+}
+
+export interface AutoAnswerOptions {
+    /** Quiet time after the interviewer's last words before answering. */
+    pauseMs?: number;
+    /** How long an answered question counts for repeat detection. */
+    repeatWindowMs?: number;
+    now?: () => number;
+    setTimer?: (fn: () => void, ms: number) => unknown;
+    clearTimer?: (handle: unknown) => void;
+}
+
+const MAX_TURN_CHARS = 2000;
+
+export class AutoAnswerController {
+    private enabled = true;
+    private turnText = '';
+    private timer: unknown = null;
+    private answered: { question: string; at: number }[] = [];
+
+    private readonly pauseMs: number;
+    private readonly repeatWindowMs: number;
+    private readonly now: () => number;
+    private readonly setTimer: (fn: () => void, ms: number) => unknown;
+    private readonly clearTimer: (handle: unknown) => void;
+
+    constructor(
+        private readonly onTrigger: (trigger: AutoTrigger) => void,
+        private readonly onSkip: (skip: AutoSkip) => void = () => { },
+        options: AutoAnswerOptions = {},
+    ) {
+        this.pauseMs = options.pauseMs ?? 1100;
+        this.repeatWindowMs = options.repeatWindowMs ?? 10 * 60 * 1000;
+        this.now = options.now ?? Date.now;
+        this.setTimer = options.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
+        this.clearTimer = options.clearTimer ?? ((h) => clearTimeout(h as NodeJS.Timeout));
+    }
+
+    setEnabled(enabled: boolean): void {
+        this.enabled = enabled;
+        if (!enabled) this.cancel();
+    }
+
+    isEnabled(): boolean {
+        return this.enabled;
+    }
+
+    /** New meeting: forget everything. */
+    reset(): void {
+        this.cancel();
+        this.turnText = '';
+        this.answered = [];
+    }
+
+    onTranscript(segment: TranscriptInput): void {
+        if (!this.enabled) return;
+        const text = segment.text.trim();
+        if (!text) return;
+
+        if (segment.speaker === 'user') {
+            // You started talking: you're answering, so don't jump in.
+            if (words(text).length >= 2) {
+                this.cancel();
+                if (segment.final) this.turnText = '';
+            }
+            return;
+        }
+
+        // Interviewer is (still) talking: hold off until they pause again.
+        this.cancel();
+        if (!segment.final) return;
+
+        this.turnText = `${this.turnText} ${text}`.trim().slice(-MAX_TURN_CHARS);
+        this.timer = this.setTimer(() => {
+            this.timer = null;
+            this.evaluate();
+        }, this.pauseMs);
+    }
+
+    /** You pressed "What to Answer" yourself: count the current question as answered. */
+    markAnsweredNow(): void {
+        this.cancel();
+        const q = lastSentences(this.turnText, 2);
+        if (q) this.remember(q);
+        this.turnText = '';
+    }
+
+    private evaluate(): void {
+        if (!this.enabled || !this.turnText) return;
+
+        const tail = lastSentences(this.turnText, 3);
+        const cue = detectContentCue(tail);
+        if (cue) {
+            this.fire({ kind: cue, question: tail });
+            return;
+        }
+
+        if (!isLikelyQuestion(this.turnText)) return; // still explaining; keep listening
+
+        const question = lastSentences(this.turnText, 2);
+        const previous = this.findRepeat(question);
+        if (previous) {
+            this.turnText = '';
+            this.onSkip({ question, previous });
+            return;
+        }
+        this.fire({ kind: 'question', question });
+    }
+
+    private fire(trigger: AutoTrigger): void {
+        this.remember(trigger.question);
+        this.turnText = '';
+        this.onTrigger(trigger);
+    }
+
+    private remember(question: string): void {
+        const now = this.now();
+        this.answered = this.answered.filter(a => now - a.at < this.repeatWindowMs);
+        this.answered.push({ question, at: now });
+    }
+
+    private findRepeat(question: string): string | null {
+        const now = this.now();
+        for (let i = this.answered.length - 1; i >= 0; i--) {
+            const a = this.answered[i];
+            if (now - a.at >= this.repeatWindowMs) continue;
+            if (isRepeatOf(question, a.question)) return a.question;
+        }
+        return null;
+    }
+
+    private cancel(): void {
+        if (this.timer !== null) {
+            this.clearTimer(this.timer);
+            this.timer = null;
+        }
+    }
+}

@@ -176,3 +176,5 @@ native-module/target/
 native-module/*.node
 
 .github/RepoGuide.md
+# Compiled tests
+.test-build/

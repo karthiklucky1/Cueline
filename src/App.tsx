@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "react-query"
 import { ToastProvider, ToastViewport } from "./components/ui/toast"
 import CuelineInterface from "./components/CuelineInterface"
 import SettingsPopup from "./components/SettingsPopup" // Keeping for legacy/specific window support if needed
+import AreaPicker from "./components/AreaPicker"
 import Launcher from "./components/Launcher"
 import ModelSelectorWindow from "./components/ModelSelectorWindow"
 import SettingsOverlay from "./components/SettingsOverlay"
@@ -28,9 +29,10 @@ const App: React.FC = () => {
   const isLauncherWindow = new URLSearchParams(window.location.search).get('window') === 'launcher';
   const isOverlayWindow = new URLSearchParams(window.location.search).get('window') === 'overlay';
   const isModelSelectorWindow = new URLSearchParams(window.location.search).get('window') === 'model-selector';
+  const isAreaPickerWindow = new URLSearchParams(window.location.search).get('window') === 'area-picker';
 
   // Default to launcher if not specified (dev mode safety)
-  const isDefault = !isSettingsWindow && !isOverlayWindow && !isModelSelectorWindow;
+  const isDefault = !isSettingsWindow && !isOverlayWindow && !isModelSelectorWindow && !isAreaPickerWindow;
 
   // Initialize Analytics
   useEffect(() => {
@@ -219,6 +221,10 @@ const App: React.FC = () => {
   };
 
   // Render Logic
+  if (isAreaPickerWindow) {
+    return <AreaPicker />;
+  }
+
   if (isSettingsWindow) {
     return (
       <ErrorBoundary context="SettingsPopup">

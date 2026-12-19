@@ -23,7 +23,8 @@ export class WhatToAnswerLLM {
         cleanedTranscript: string,
         temporalContext?: TemporalContext,
         intentResult?: IntentResult,
-        imagePaths?: string[]
+        imagePaths?: string[],
+        screenHint?: string
     ): AsyncGenerator<string> {
         try {
             // Build a rich message context
@@ -44,6 +45,10 @@ ANSWER SHAPE: ${intentResult.answerShape}
                 // Just dump it in context if possible
                 const history = temporalContext.previousResponses.map((r, i) => `${i + 1}. "${r}"`).join('\n');
                 contextParts.push(`PREVIOUS RESPONSES (Avoid Repetition):\n${history}`);
+            }
+
+            if (screenHint) {
+                contextParts.push(screenHint);
             }
 
             const extraContext = contextParts.join('\n\n');

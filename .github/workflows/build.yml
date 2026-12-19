@@ -50,6 +50,9 @@ jobs:
       - name: Install packages
         run: npm ci
 
+      - name: Run tests
+        run: npm test
+
       - name: Install native build tool
         working-directory: native-module
         run: npm install --no-audit --no-fund

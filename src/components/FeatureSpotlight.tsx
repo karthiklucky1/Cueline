@@ -25,16 +25,14 @@ const FEATURES: FeatureSlide[] = [
         id: 'auto_detect',
         headline: 'Coming to Cueline',
         subtitle: 'Questions caught on their own',
-        bullets: ['Spoken cues like "I put it in the chat"', 'New chat messages and shared screens'],
-        footer: 'No key to press during the call.',
+        bullets: ['Spoken cues like "I put it in the chat"', 'New chat messages and shared screens', 'No key to press during the call'],
         type: 'feature',
     },
     {
         id: 'short_answers',
         headline: 'Coming to Cueline',
         subtitle: 'Cue lines, not scripts',
-        bullets: ['Two short paragraphs per answer', 'Key words in bold to glance at'],
-        footer: 'Built from your resume and your real stories.',
+        bullets: ['Two short paragraphs per answer', 'Key words in bold to glance at', 'Built from your resume and real stories'],
         type: 'feature',
     },
     {
@@ -231,7 +229,7 @@ export const FeatureSpotlight: React.FC = () => {
                                         {currentFeature.bullets.map((bullet, idx) => (
                                             <div key={idx} className={`flex items-center justify-center group/item transition-transform duration-200 px-2`}>
                                                 <span
-                                                    className={`${isSupport ? 'text-[12px] leading-relaxed font-medium opacity-100' : 'text-[12.5px] leading-snug font-medium'} text-[#E6C46A]`}
+                                                    className={`${isSupport ? 'text-[12px] leading-relaxed font-medium opacity-100' : 'text-[12.5px] leading-snug font-medium'} ${currentFeature.type === 'feature' ? 'text-[#FFE7B0]' : 'text-[#E6C46A]'}`}
                                                     style={{ letterSpacing: isSupport ? '0.01em' : '-0.01em' }}
                                                 >
                                                     {bullet}
@@ -257,7 +255,7 @@ export const FeatureSpotlight: React.FC = () => {
 
 
                                 {/* Primary Action Button - Moved inside structure for equal spacing */}
-                                {!isPremium && (
+                                {!isPremium && currentFeature.type !== 'feature' && (
                                     <motion.button
                                         onClick={handleActionClick}
                                         whileHover="hover"

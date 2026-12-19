@@ -1,0 +1,172 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { detectContentCue, isLikelyQuestion, isQuestionSentence, questionSimilarity, isRepeatOf } from '../electron/autodetect/questionDetector';
+import { AutoAnswerController, AutoTrigger, AutoSkip } from '../electron/autodetect/AutoAnswerController';
+import { ChangeDetector, bgraToGray } from '../electron/autodetect/ChangeDetector';
+
+test('real interview questions are detected', () => {
+  for (const q of [
+    'Can you tell me about yourself?',
+    'So how did you handle the caching layer in that project',
+    'Walk me through your Volta project.',
+    'Tell me about a time you disagreed with your manager.',
+    'Okay, so what would you do if the model started hallucinating in production?',
+    'Explain the difference between a process and a thread.',
+    'Write a function that reverses a linked list.',
+    'Have you worked with Kubernetes before?',
+    "What's your experience with FastAPI?",
+    'Do you have any questions for us?',
+  ]) assert.ok(isLikelyQuestion(q), q);
+});
+
+test('small talk and check-ins are not answered', () => {
+  for (const s of [
+    'Okay.', 'Right?', 'Great, thanks.', 'Does that make sense?', 'Can you hear me?',
+    'So we are a team of twelve engineers working on payments.',
+    'Let me tell you a bit about the role first.', 'Sounds good?', 'Yeah.',
+  ]) assert.equal(isLikelyQuestion(s), false, s);
+});
+
+test('explanation followed by a question: the question counts', () => {
+  const turn = 'We run about two hundred services on AWS. Most of them are in Go. How would you design the rate limiter for them?';
+  assert.ok(isLikelyQuestion(turn));
+  assert.ok(isQuestionSentence('How would you design the rate limiter for them?'));
+});
+
+test('chat and screen cues', () => {
+  assert.equal(detectContentCue("I've put the question in the chat."), 'chat');
+  assert.equal(detectContentCue('I just pasted a link in chat, can you open it?'), 'chat');
+  assert.equal(detectContentCue('Check the chat for the problem.'), 'chat');
+  assert.equal(detectContentCue('Let me share my screen.'), 'screen');
+  assert.equal(detectContentCue('Take a look at this code and tell me what is wrong.'), 'screen');
+  assert.equal(detectContentCue('Can you see my screen?'), 'screen');
+  assert.equal(detectContentCue('Tell me about your last project.'), null);
+  assert.equal(detectContentCue('We chat a lot as a team.'), null);
+});
+
+test('rephrased questions are repeats; different questions are not', () => {
+  assert.ok(isRepeatOf('Can you walk me through the Volta project?', 'Tell me about your Volta project.'));
+  assert.ok(isRepeatOf('How would you design a rate limiter?', 'So how would you design the rate limiter?'));
+  assert.ok(isRepeatOf('What is the time complexity of your solution?', "What's the time complexity of that solution again?"));
+  assert.equal(isRepeatOf('Tell me about the Volta caching layer.', 'Tell me about the Volta agent cascade.'), false);
+  assert.equal(isRepeatOf('How did you deploy it?', 'How did you test it?'), false);
+  assert.ok(questionSimilarity('', 'anything') === 0);
+});
+
+// --- controller with a fake clock -------------------------------------------
+function harness() {
+  let now = 0;
+  let pending: { fn: () => void; at: number } | null = null;
+  const fired: AutoTrigger[] = [];
+  const skipped: AutoSkip[] = [];
+  const c = new AutoAnswerController(t => fired.push(t), s => skipped.push(s), {
+    pauseMs: 1000,
+    now: () => now,
+    setTimer: (fn, ms) => (pending = { fn, at: now + ms }),
+    clearTimer: () => { pending = null; },
+  });
+  const advance = (ms: number) => {
+    now += ms;
+    if (pending && pending.at <= now) { const p = pending; pending = null; p.fn(); }
+  };
+  const say = (speaker: 'interviewer' | 'user', text: string, final = true) => c.onTranscript({ speaker, text, final });
+  return { c, fired, skipped, advance, say };
+}
+
+test('answers after the interviewer pauses on a question', () => {
+  const h = harness();
+  h.say('interviewer', 'Tell me about a challenging bug you fixed.');
+  h.advance(500);
+  assert.equal(h.fired.length, 0, 'not before the pause');
+  h.advance(600);
+  assert.equal(h.fired.length, 1);
+  assert.equal(h.fired[0].kind, 'question');
+});
+
+test('pause then keeps talking: waits and uses the full question', () => {
+  const h = harness();
+  h.say('interviewer', 'So we have a lot of legacy data.');
+  h.advance(1200); // not a question, nothing fires
+  assert.equal(h.fired.length, 0);
+  h.say('interviewer', 'How would you', false); // interim: still talking
+  h.advance(1500);
+  assert.equal(h.fired.length, 0);
+  h.say('interviewer', 'How would you migrate it without downtime?');
+  h.advance(1100);
+  assert.equal(h.fired.length, 1);
+  assert.match(h.fired[0].question, /migrate it without downtime/);
+});
+
+test('you start answering: no auto answer', () => {
+  const h = harness();
+  h.say('interviewer', 'What is your favourite language?');
+  h.advance(400);
+  h.say('user', 'I would say Python', false);
+  h.advance(2000);
+  assert.equal(h.fired.length, 0);
+});
+
+test('your thinking pause does not trigger anything', () => {
+  const h = harness();
+  h.say('user', 'Let me think about that for a second.');
+  h.advance(5000);
+  assert.equal(h.fired.length, 0);
+});
+
+test('chat cue fires a chat trigger', () => {
+  const h = harness();
+  h.say('interviewer', "I've dropped the problem in the chat. Take your time.");
+  h.advance(1100);
+  assert.equal(h.fired.length, 1);
+  assert.equal(h.fired[0].kind, 'chat');
+});
+
+test('rephrased question is skipped, a new one is answered', () => {
+  const h = harness();
+  h.say('interviewer', 'Can you walk me through the Volta project?');
+  h.advance(1100);
+  h.say('interviewer', 'I mean, tell me about your Volta project.');
+  h.advance(1100);
+  assert.equal(h.fired.length, 1);
+  assert.equal(h.skipped.length, 1);
+  h.say('interviewer', 'How did you measure hallucination rates?');
+  h.advance(1100);
+  assert.equal(h.fired.length, 2);
+});
+
+test('manual answer counts as answered; turning off stops triggers', () => {
+  const h = harness();
+  h.say('interviewer', 'How do you handle code reviews?');
+  h.c.markAnsweredNow();
+  h.advance(2000);
+  assert.equal(h.fired.length, 0);
+  h.say('interviewer', 'How do you handle code reviews on your team?');
+  h.advance(1100);
+  assert.equal(h.skipped.length, 1, 'same question as the manual one');
+  h.c.setEnabled(false);
+  h.say('interviewer', 'What about testing?');
+  h.advance(1100);
+  assert.equal(h.fired.length, 0);
+});
+
+// --- chat area change detection ---------------------------------------------
+test('chat area: new message fires once after it settles; small flicker does not', () => {
+  const d = new ChangeDetector({ settleMs: 1200 });
+  const base = new Uint8Array(400).fill(30);
+  const withMessage = base.slice(); withMessage.fill(220, 300, 360); // a new line of text
+  const flicker = base.slice(); flicker[5] = 60; // cursor blink
+
+  assert.equal(d.feed(base, 0), 'stable');
+  assert.equal(d.feed(flicker, 1500), 'stable');
+  assert.equal(d.feed(base, 3000), 'stable');
+  assert.equal(d.feed(withMessage, 4500), 'changing');
+  assert.equal(d.feed(withMessage, 6000), 'new-content');
+  assert.equal(d.feed(withMessage, 7500), 'stable', 'only once');
+});
+
+test('bgraToGray converts pixels', () => {
+  const g = bgraToGray(new Uint8Array([0, 0, 255, 255, 255, 255, 255, 255]));
+  assert.equal(g.length, 2);
+  assert.ok(g[0] > 60 && g[0] < 90); // pure red
+  assert.ok(g[1] >= 254);
+});

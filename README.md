@@ -11,17 +11,36 @@ stories. Built for macOS (Intel and Apple Silicon) and Windows.
 ## What it does today
 
 - Live transcription of the other side (system audio) and your mic, kept apart
-- Answers from the AI provider you choose: Gemini, OpenAI, Claude, Groq, or a
-  local model through Ollama
-- Answers in two short paragraphs with key words in **bold**
+- **Auto-answer:** when the interviewer pauses after a question, an answer
+  appears on its own. If they keep talking, it waits. If you start answering,
+  it stays quiet.
+- **Chat and screen cues:** "I put it in the chat" or "look at my screen"
+  makes Cueline read the chat or screen and answer from it, coding problems
+  included.
+- **Chat watching:** pick your meeting's chat area once, and new messages
+  are answered even when nobody mentions them.
+- **No repeats:** a rephrased question that was already answered is skipped.
+- Answers in two short paragraphs with key words in **bold**, from the AI
+  provider you choose (Gemini, OpenAI, Claude, Groq or a local Ollama model)
 - Your resume and job description as context (local RAG)
-- Screenshot of a shared screen or chart, read by a vision model
-- Overlay window that can be excluded from screen sharing
+- Overlay hidden from screen sharing, with adjustable see-through, a
+  click-through mode, and pop-up for new answers without stealing focus
+
+## Live call controls
+
+Open quick settings (the gear on the overlay) and find **Live call**.
+
+| Control | What it does | Shortcut (Mac / Windows) |
+| --- | --- | --- |
+| Auto-answer | Answer questions without pressing anything | ⌘⌥A / Ctrl+Alt+A |
+| Pop up for answers | Show the overlay for a new answer without taking focus | |
+| See-through | Make the overlay more or less transparent | ⌘⌥↓ / ⌘⌥↑ (Ctrl+Alt+↓/↑) |
+| Click-through | Clicks pass through the overlay to the app behind | ⌘⌥G / Ctrl+Alt+G |
+| Chat area | Pick the chat area once; new messages there get answered | |
+| Show / hide | Open or close the overlay | ⌘B / Ctrl+B |
 
 ## Planned (see the feature spec)
 
-- Auto-detection of questions in chat and on screen, with no key to press
-- No repeated answers for rephrased questions
 - Fast answer first, checked by a bigger model in the background
 - Story bank for "tell me about a time" questions
 - Prep mode: research the company and role before the call
@@ -29,9 +48,14 @@ stories. Built for macOS (Intel and Apple Silicon) and Windows.
 
 ## Run it
 
-**On a Mac, the easy way:** clone the repo, then double-click
-`Build and Start Cueline.command` in Finder. It checks your tools (asks before
-installing Rust), builds the app for your Mac and opens `Cueline.app`.
+**On a Mac, the easy way:** clone the repo, then double-click one of these in
+Finder. Both check your tools (and ask before installing Rust) and get the
+latest code first.
+
+- `Start Cueline (dev).command` runs Cueline straight from the code. Use it
+  while features are changing: updating takes seconds.
+- `Build and Start Cueline.command` builds `Cueline.app` for your Mac and
+  opens it. Use it for the copy you take into real interviews.
 
 ```bash
 git clone https://github.com/karthiklucky1/Cueline.git

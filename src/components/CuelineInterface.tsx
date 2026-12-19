@@ -63,6 +63,8 @@ const CuelineInterface: React.FC<CuelineInterfaceProps> = ({ onEndMeeting }) => 
     const [messages, setMessages] = useState<Message[]>([]);
     const [isConnected, setIsConnected] = useState(false);
     const [isProcessing, setIsProcessing] = useState(false);
+    // Cueline live call: overlay ignores the mouse while click-through is on
+    const [clickThrough, setClickThrough] = useState(false);
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
     const [conversationContext, setConversationContext] = useState<string>('');
     const [isManualRecording, setIsManualRecording] = useState(false);
@@ -367,6 +369,34 @@ const CuelineInterface: React.FC<CuelineInterfaceProps> = ({ onEndMeeting }) => 
                 });
             }
         }));
+
+        // Cueline auto-answer: show what triggered it, then the answer streams in below
+        cleanups.push(window.electronAPI.onAutoAnswer((info) => {
+            setIsExpanded(true);
+            const q = info.question.length > 160 ? `${info.question.slice(0, 157)}...` : info.question;
+            const text = info.kind === 'chat' ? 'From the chat' : info.kind === 'screen' ? 'From your screen' : `Heard: "${q}"`;
+            setMessages(prev => [...prev, {
+                id: `auto-${Date.now()}`,
+                role: 'user',
+                text,
+                hasScreenshot: !!info.preview,
+                screenshotPreview: info.preview,
+                intent: 'auto_trigger'
+            }]);
+        }));
+
+        cleanups.push(window.electronAPI.onAutoSkip((info) => {
+            const prevQ = info.previous.length > 100 ? `${info.previous.slice(0, 97)}...` : info.previous;
+            setMessages(prev => [...prev, {
+                id: `skip-${Date.now()}`,
+                role: 'system',
+                text: `Same question as before ("${prevQ}"), so the answer above still works.`,
+                intent: 'auto_skip'
+            }]);
+        }));
+
+        window.electronAPI.getLiveSettings?.().then(s => setClickThrough(!!s.clickThrough)).catch(() => { });
+        cleanups.push(window.electronAPI.onLiveSettings((s) => setClickThrough(!!s.clickThrough)));
 
         // AI Suggestions from native audio (legacy)
         cleanups.push(window.electronAPI.onSuggestionProcessingStart(() => {
@@ -1483,6 +1513,12 @@ Provide only the answer, nothing else.`;
 
     return (
         <div ref={contentRef} className="flex flex-col items-center w-fit mx-auto h-fit min-h-0 bg-transparent p-0 rounded-[24px] font-sans text-slate-200 gap-2">
+
+            {clickThrough && (
+                <div className="px-3 py-1 rounded-full text-[11px] font-medium bg-black/70 text-amber-300 border border-amber-500/40 pointer-events-none">
+                    Click-through on: clicks go to the app behind. {/Mac/i.test(navigator.platform) ? '⌘⌥G' : 'Ctrl+Alt+G'} to turn off.
+                </div>
+            )}
 
             <AnimatePresence>
                 {isExpanded && (

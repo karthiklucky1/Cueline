@@ -27,6 +27,12 @@ export const DEFAULT_KEYBINDS: KeybindConfig[] = [
     { id: 'chat:scrollUp', label: 'Scroll Up', accelerator: 'CommandOrControl+Up', isGlobal: false, defaultAccelerator: 'CommandOrControl+Up' },
     { id: 'chat:scrollDown', label: 'Scroll Down', accelerator: 'CommandOrControl+Down', isGlobal: false, defaultAccelerator: 'CommandOrControl+Down' },
 
+    // Live call (Cueline): work while your meeting app has focus
+    { id: 'overlay:more-transparent', label: 'More See-Through', accelerator: 'CommandOrControl+Alt+Down', isGlobal: true, defaultAccelerator: 'CommandOrControl+Alt+Down' },
+    { id: 'overlay:less-transparent', label: 'Less See-Through', accelerator: 'CommandOrControl+Alt+Up', isGlobal: true, defaultAccelerator: 'CommandOrControl+Alt+Up' },
+    { id: 'overlay:click-through', label: 'Click-Through On/Off', accelerator: 'CommandOrControl+Alt+G', isGlobal: true, defaultAccelerator: 'CommandOrControl+Alt+G' },
+    { id: 'auto:toggle', label: 'Auto-Answer On/Off', accelerator: 'CommandOrControl+Alt+A', isGlobal: true, defaultAccelerator: 'CommandOrControl+Alt+A' },
+
     // Window Movement
     { id: 'window:move-up', label: 'Move Window Up', accelerator: 'CommandOrControl+Up', isGlobal: false, defaultAccelerator: 'CommandOrControl+Up' },
     { id: 'window:move-down', label: 'Move Window Down', accelerator: 'CommandOrControl+Down', isGlobal: false, defaultAccelerator: 'CommandOrControl+Down' },

@@ -1456,6 +1456,8 @@ export function initializeIpcHandlers(appState: AppState): void {
   safeHandle("generate-what-to-say", async (_, question?: string, imagePaths?: string[]) => {
     try {
       const intelligenceManager = appState.getIntelligenceManager();
+      // You asked yourself, so auto-answer shouldn't answer the same question again
+      appState.getLiveCall()?.onManualAnswer();
       // Question and imagePaths are now optional - IntelligenceManager infers from transcript
       const answer = await intelligenceManager.runWhatShouldISay(question, 0.8, imagePaths);
       return { answer, question: question || 'inferred from context' };
