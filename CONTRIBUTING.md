@@ -20,7 +20,7 @@ Following these guidelines helps to communicate that you respect the time of the
 
 ## Code of Conduct
 
-This project and everyone participating in it is governed by the [Cueline Code of Conduct](CODE_OF_CONDUCT.md). By participating, you are expected to uphold this code. Please report unacceptable behavior to YOUR_EMAIL@example.com.
+This project and everyone participating in it is governed by the [Cueline Code of Conduct](CODE_OF_CONDUCT.md). By participating, you are expected to uphold this code. Please report unacceptable behavior to karthiklucky699@gmail.com.
 
 ## How Can I Contribute?
 

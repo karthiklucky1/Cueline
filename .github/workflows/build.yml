@@ -1,0 +1,79 @@
+name: Build
+
+# Push to main: builds macOS and Windows apps and keeps them as run artifacts.
+# Push a tag like v0.1.0: builds them and publishes a GitHub Release.
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: macOS
+            os: macos-latest
+            rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
+            package: --mac dmg zip --arm64 --x64
+          - name: Windows
+            os: windows-latest
+            rust_targets: x86_64-pc-windows-msvc
+            package: --win nsis portable --x64
+    runs-on: ${{ matrix.os }}
+    env:
+      PUBLISH: ${{ startsWith(github.ref, 'refs/tags/v') && 'always' || 'never' }}
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_targets }}
+
+      - name: Install packages
+        run: npm ci
+
+      - name: Install native build tool
+        working-directory: native-module
+        run: npm install --no-audit --no-fund
+
+      - name: Build native audio module
+        run: npm run build:native
+
+      - name: Build interface and main process
+        run: |
+          npm run build
+          npx tsc -p electron/tsconfig.json
+
+      - name: Package Cueline
+        run: npx electron-builder ${{ matrix.package }} --publish ${{ env.PUBLISH }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Keep installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: Cueline-${{ matrix.name }}
+          path: |
+            release/*.dmg
+            release/*.zip
+            release/*.exe
+          if-no-files-found: warn
+          retention-days: 14

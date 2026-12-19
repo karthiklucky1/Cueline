@@ -1021,7 +1021,7 @@ The credit can be used for Speech-to-Text and is sufficient for extended testing
 # Support
 
 If you need help with setup or usage, contact us anytime at:
-YOUR_EMAIL@example.com`;
+karthiklucky699@gmail.com`;
 
         const demoMeeting: Meeting = {
             id: demoId,

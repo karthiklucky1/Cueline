@@ -57,11 +57,10 @@ Windows.
 
 ## Before you share builds
 
-1. Replace `YOUR_EMAIL@example.com` in `SECURITY.md`, `PRIVACY.md`,
-   `CODE_OF_CONDUCT.md` and `electron/db/DatabaseManager.ts`.
-2. Publish installers as GitHub Releases on https://github.com/karthiklucky1/Cueline; the app's update
-   check looks there.
-3. AGPL-3.0 applies: anyone who gets a build from you must be able to get the
+1. Releases are built by GitHub Actions: push a tag such as `v0.1.0` and the
+   Release workflow builds the macOS and Windows installers and attaches them
+   to a GitHub Release. The app's update check looks there.
+2. AGPL-3.0 applies: anyone who gets a build from you must be able to get the
    full source, and the license and NOTICE must stay with it.
 
 ## Platform notes
