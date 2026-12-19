@@ -17,6 +17,22 @@ const RECONNECT_BASE_DELAY_MS = 1000;
 const RECONNECT_MAX_DELAY_MS = 30000;
 const KEEPALIVE_INTERVAL_MS = 15000;
 
+/**
+ * Cueline: Nova-3 keyterm prompting. Tech words from your resume and job description
+ * (e.g. FastAPI, Kubernetes) are recognised more reliably. English only.
+ */
+function keytermParams(languageCode: string): string {
+    if (!/^en/i.test(languageCode || 'en')) return '';
+    try {
+        // eslint-disable-next-line @typescript-eslint/no-var-requires
+        const { ProfileStore } = require('../profile/ProfileStore');
+        const terms: string[] = ProfileStore.getInstance().getKeyterms();
+        return terms.map(t => `&keyterm=${encodeURIComponent(t)}`).join('');
+    } catch {
+        return '';
+    }
+}
+
 export class DeepgramStreamingSTT extends EventEmitter {
     private apiKey: string;
     private ws: WebSocket | null = null;
@@ -28,6 +44,8 @@ export class DeepgramStreamingSTT extends EventEmitter {
     private languageCode = 'en'; // Default to English
 
     private reconnectAttempts = 0;
+    /** Cueline: set if Deepgram rejected the keyterm hints; reconnect without them. */
+    private keytermsOff = false;
     private reconnectTimer: NodeJS.Timeout | null = null;
     private keepAliveTimer: NodeJS.Timeout | null = null;
     private buffer: Buffer[] = [];
@@ -125,6 +143,17 @@ export class DeepgramStreamingSTT extends EventEmitter {
         this.ws.send(chunk);
     }
 
+    /** The capture saw speech stop: ask Deepgram to finalize now instead of waiting. */
+    public notifySpeechEnded(): void {
+        try {
+            if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+                this.ws.send(JSON.stringify({ type: 'Finalize' }));
+            }
+        } catch {
+            /* not important */
+        }
+    }
+
     // =========================================================================
     // WebSocket Connection
     // =========================================================================
@@ -142,7 +171,13 @@ export class DeepgramStreamingSTT extends EventEmitter {
             `&language=${this.languageCode}` +
             `&smart_format=true` +
             `&interim_results=true` +
-            `&keepalive=true`;
+            // Cueline: wait for a natural pause before finalizing (Deepgram's default is ~10ms,
+            // which split questions into fragments), and report when an utterance ends.
+            `&endpointing=400` +
+            `&utterance_end_ms=1000` +
+            `&vad_events=true` +
+            `&keepalive=true` +
+            (this.keytermsOff ? '' : keytermParams(this.languageCode));
 
         console.log(`[DeepgramStreaming] Connecting (rate=${this.sampleRate}, ch=${this.numChannels})...`);
 
@@ -193,6 +228,12 @@ export class DeepgramStreamingSTT extends EventEmitter {
 
         this.ws.on('error', (err: Error) => {
             console.error('[DeepgramStreaming] WebSocket error:', err.message);
+            // A 400 on connect most likely means the keyterm hints were refused: retry without them
+            if (!this.keytermsOff && /Unexpected server response: 400/.test(err.message) && url.includes('&keyterm=')) {
+                console.warn('[DeepgramStreaming] Keyterms refused; reconnecting without them.');
+                this.keytermsOff = true;
+                return;
+            }
             this.emit('error', err);
         });
 

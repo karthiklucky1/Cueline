@@ -56,7 +56,8 @@ export class AutoAnswerController {
         private readonly onSkip: (skip: AutoSkip) => void = () => { },
         options: AutoAnswerOptions = {},
     ) {
-        this.pauseMs = options.pauseMs ?? 1100;
+        // Deepgram already waits ~400ms of silence before a final; keep our extra wait short
+        this.pauseMs = options.pauseMs ?? 800;
         this.repeatWindowMs = options.repeatWindowMs ?? 10 * 60 * 1000;
         this.now = options.now ?? Date.now;
         this.setTimer = options.setTimer ?? ((fn, ms) => setTimeout(fn, ms));

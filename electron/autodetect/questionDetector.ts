@@ -133,3 +133,26 @@ export const REPEAT_THRESHOLD = 0.6;
 export function isRepeatOf(question: string, previous: string): boolean {
     return questionSimilarity(question, previous) >= REPEAT_THRESHOLD;
 }
+
+// --- Question type, shown next to the question and used to steer the answer ---------
+
+export type QuestionType = 'About you' | 'Behavioral' | 'Situational' | 'Coding' | 'System design' | 'Experience' | 'Technical' | 'General';
+
+const TYPE_RULES: [QuestionType, RegExp][] = [
+    ['About you', /\b(tell me about yourself|introduce yourself|walk me through your (resume|background|career)|why (do you want|this (company|role|job)|should we hire|are you (leaving|looking)|did you leave)|your (strengths?|weakness(es)?|greatest)|where do you see yourself|salary|compensation|notice period|relocat\w*|visa|sponsorship|when can you start|questions for (me|us))\b/],
+    ['Behavioral', /\b(tell me about a time|a time (when|you)|describe a (situation|time)|give (me|us) an example|conflict|disagree\w*|challeng\w*|fail\w*|mistake|proud|difficult|stress\w*|pressure|tight deadline|went wrong|handled? (a|an) (difficult|tough))\b/],
+    ['Situational', /\b(what would you do|how would you (handle|deal|approach|respond)|what if|suppose|imagine|hypothetical\w*|if you (were|had|found|noticed))\b/],
+    ['Coding', /\b(write (a|an|the|some)? ?(function|code|query|program|script|class|method)|implement|code (it|this|that)|algorithm|time complexity|space complexity|big o|leetcode|linked list|binary (tree|search)|array|hash ?map|recursion|dynamic programming|sql query|output of|debug this|fix this (code|bug))\b/],
+    ['System design', /\b(design (a|an|the)|system design|architect\w*|scal(e|ing|able)|high[- ]level design|microservices?|load balanc\w*|throughput|latency budget)\b/],
+    ['Experience', /\b(your (experience|projects?|role|work) (with|on|at|in)|have you (ever )?(worked|used|built|led|deployed)|in your (last|current|previous) (role|job|company|team)|what did you (build|do|work on))\b/],
+    ['Technical', /\b(explain|what is (a|an|the)|what are (the )?(differences?|benefits|advantages|types|ways|main)|what's the difference|difference between|how does|how do (you|we) (implement|handle|test|deploy|scale|optimi[sz]e|secure|debug|monitor)|why (is|does|would)|when (would|should) you use|pros and cons|trade-?offs?)\b/],
+];
+
+/** Rough type of an interview question, from its wording. */
+export function classifyQuestion(question: string): QuestionType {
+    const q = question.toLowerCase();
+    for (const [type, re] of TYPE_RULES) {
+        if (re.test(q)) return type;
+    }
+    return 'General';
+}

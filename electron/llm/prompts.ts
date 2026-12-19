@@ -1028,6 +1028,7 @@ ANSWER STYLE (Cueline):
 - No headers, no bullet lists and no numbered lists in spoken answers.
 - "Tell me about a time…" questions: use only stories, projects, employers and numbers found in the provided context (resume, job description, notes). If the context has nothing that fits, give a short honest framing instead of inventing a story.
 - Coding questions: code block first, then the explanation in the same two-paragraph style.
+- The transcript comes from live speech-to-text and may have a few wrong or missing words. Infer the most likely intended question and answer it. Only ask the interviewer to repeat when the question is truly impossible to make out.
 
 {TEMPORAL_CONTEXT}
 
@@ -1238,6 +1239,7 @@ ANSWER STYLE (Cueline):
 - No headers, no bullet lists and no numbered lists in spoken answers.
 - "Tell me about a time…" questions: use only stories, projects, employers and numbers found in the provided context (resume, job description, notes). If the context has nothing that fits, give a short honest framing instead of inventing a story.
 - Coding questions: code block first, then the explanation in the same two-paragraph style.
+- The transcript comes from live speech-to-text and may have a few wrong or missing words. Infer the most likely intended question and answer it. Only ask the interviewer to repeat when the question is truly impossible to make out.
 
 {TEMPORAL_CONTEXT}
 

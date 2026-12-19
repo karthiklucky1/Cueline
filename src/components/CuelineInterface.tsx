@@ -33,6 +33,8 @@ import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 // import { ModelSelector } from './ui/ModelSelector'; // REMOVED
 import TopPill from './ui/TopPill';
 import RollingTranscript from './ui/RollingTranscript';
+import ConversationPane, { ConversationLine } from './ui/ConversationPane';
+import { classifyQuestion, isLikelyQuestion, lastSentences } from '../../electron/autodetect/questionDetector';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
@@ -50,6 +52,7 @@ interface Message {
     screenshotPreview?: string;
     isCode?: boolean;
     intent?: string;
+    qtype?: string;
 }
 
 interface CuelineInterfaceProps {
@@ -68,6 +71,8 @@ const CuelineInterface: React.FC<CuelineInterfaceProps> = ({ onEndMeeting }) => 
     // Cueline: audio problems shown on screen, and whether the other side has been heard yet
     const [audioIssue, setAudioIssue] = useState<{ source: string; message: string } | null>(null);
     const [heardOtherSide, setHeardOtherSide] = useState(false);
+    // Cueline: left column — both speakers, merged into turns
+    const [conversation, setConversation] = useState<ConversationLine[]>([]);
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
     const [conversationContext, setConversationContext] = useState<string>('');
     const [isManualRecording, setIsManualRecording] = useState(false);
@@ -317,6 +322,27 @@ const CuelineInterface: React.FC<CuelineInterfaceProps> = ({ onEndMeeting }) => 
 
         // Real-time Transcripts
         cleanups.push(window.electronAPI.onNativeAudioTranscript((transcript) => {
+            // Cueline: keep the two-column conversation view up to date for both speakers
+            const words = (transcript.text || '').trim();
+            if (words) {
+                const speaker: 'them' | 'you' = transcript.speaker === 'interviewer' ? 'them' : 'you';
+                setConversation(prev => {
+                    const lines = prev.slice(-59);
+                    const now = Date.now();
+                    const last = lines[lines.length - 1];
+                    const continuing = last && last.speaker === speaker && now - last.at < 6000;
+                    const base = continuing ? last : { id: `${speaker}-${now}`, speaker, committed: '', text: '', final: false, at: now } as ConversationLine;
+                    const committed = transcript.final ? `${base.committed} ${words}`.trim() : base.committed;
+                    const text = transcript.final ? committed : `${base.committed} ${words}`.trim();
+                    let qtype = base.qtype;
+                    if (speaker === 'them' && transcript.final && isLikelyQuestion(committed)) {
+                        qtype = classifyQuestion(lastSentences(committed, 2));
+                    }
+                    const updated: ConversationLine = { ...base, committed, text, final: transcript.final, at: now, qtype };
+                    return continuing ? [...lines.slice(0, -1), updated] : [...lines, updated];
+                });
+            }
+
             // When Answer button is active, capture USER transcripts for voice input
             // Use ref to avoid stale closure issue
             if (isRecordingRef.current && transcript.speaker === 'user') {
@@ -379,14 +405,15 @@ const CuelineInterface: React.FC<CuelineInterfaceProps> = ({ onEndMeeting }) => 
         cleanups.push(window.electronAPI.onAutoAnswer((info) => {
             setIsExpanded(true);
             const q = info.question.length > 160 ? `${info.question.slice(0, 157)}...` : info.question;
-            const text = info.kind === 'chat' ? 'From the chat' : info.kind === 'screen' ? 'From your screen' : `Heard: "${q}"`;
+            const text = info.kind === 'chat' ? 'From the chat' : info.kind === 'screen' ? 'From your screen' : q;
             setMessages(prev => [...prev, {
                 id: `auto-${Date.now()}`,
                 role: 'user',
                 text,
                 hasScreenshot: !!info.preview,
                 screenshotPreview: info.preview,
-                intent: 'auto_trigger'
+                intent: 'auto_trigger',
+                qtype: info.qtype
             }]);
         }));
 
@@ -1530,7 +1557,7 @@ Provide only the answer, nothing else.`;
                 </div>
             )}
 
-            {!audioIssue && !heardOtherSide && (
+            {!audioIssue && !heardOtherSide && !showTranscript && (
                 <div className="px-3 py-1 rounded-full text-[11px] font-medium bg-black/60 text-slate-300 border border-white/10 pointer-events-none">
                     Listening... nothing heard from the other side yet. Play some audio to test.
                 </div>
@@ -1556,8 +1583,8 @@ Provide only the answer, nothing else.`;
                             onToggle={() => setIsExpanded(!isExpanded)}
                             onQuit={() => onEndMeeting ? onEndMeeting() : window.electronAPI.quitApp()}
                         />
-                        <div className="
-                    relative w-[600px] max-w-full
+                        <div className={`
+                    relative ${showTranscript ? 'w-[860px]' : 'w-[600px]'} max-w-full
                     bg-[#1E1E1E]/95
                     backdrop-blur-2xl
                     border border-white/10
@@ -1566,97 +1593,104 @@ Provide only the answer, nothing else.`;
                     overflow-hidden 
                     flex flex-col
                     draggable-area
-                ">
+                `}>
 
 
 
 
                             {/* Rolling Transcript Bar - Single-line interviewer speech */}
-                            {(rollingTranscript || isInterviewerSpeaking) && showTranscript && (
-                                <RollingTranscript
-                                    text={rollingTranscript}
-                                    isActive={isInterviewerSpeaking}
-                                />
-                            )}
-
-                            {/* Chat History - Only show if there are messages OR active states */}
-                            {(messages.length > 0 || isManualRecording || isProcessing) && (
-                                <div ref={scrollContainerRef} className="flex-1 overflow-y-auto p-4 space-y-3 max-h-[clamp(300px,35vh,450px)] no-drag" style={{ scrollbarWidth: 'none' }}>
-                                    {messages.map((msg) => (
-                                        <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'} animate-fade-in-up`}>
-                                            <div className={`
-                      ${msg.role === 'user' ? 'max-w-[72.25%] px-[13.6px] py-[10.2px]' : 'max-w-[85%] px-4 py-3'} text-[14px] leading-relaxed relative group whitespace-pre-wrap
-                      ${msg.role === 'user'
-                                                    ? 'bg-amber-600/20 backdrop-blur-md border border-amber-500/30 text-amber-100 rounded-[20px] rounded-tr-[4px] shadow-sm font-medium'
-                                                    : ''
-                                                }
-                      ${msg.role === 'system'
-                                                    ? 'text-slate-200 font-normal'
-                                                    : ''
-                                                }
-                      ${msg.role === 'interviewer'
-                                                    ? 'text-white/40 italic pl-0 text-[13px]'
-                                                    : ''
-                                                }
-                    `}>
-                                                {msg.role === 'interviewer' && (
-                                                    <div className="flex items-center gap-1.5 mb-1 text-[10px] text-slate-600 font-medium uppercase tracking-wider">
-                                                        Interviewer
-                                                        {msg.isStreaming && <span className="w-1 h-1 bg-green-500 rounded-full animate-pulse" />}
-                                                    </div>
-                                                )}
-                                                {msg.role === 'user' && msg.hasScreenshot && (
-                                                    <div className="flex items-center gap-1 text-[10px] opacity-70 mb-1 border-b border-white/10 pb-1">
-                                                        <Image className="w-2.5 h-2.5" />
-                                                        <span>Screenshot attached</span>
-                                                    </div>
-                                                )}
-                                                {msg.role === 'system' && !msg.isStreaming && (
-                                                    <button
-                                                        onClick={() => handleCopy(msg.text)}
-                                                        className="absolute top-2 right-2 p-1.5 bg-black/40 hover:bg-black/60 text-slate-400 hover:text-white rounded-md opacity-0 group-hover:opacity-100 transition-opacity"
-                                                        title="Copy to clipboard"
-                                                    >
-                                                        <Copy className="w-3.5 h-3.5" />
-                                                    </button>
-                                                )}
-                                                {renderMessageText(msg)}
+                            {/* Cueline: two columns — conversation on the left, answers on the right */}
+                            <div className={`flex w-full min-h-0 ${showTranscript && (conversation.length > 0 || messages.length > 0) ? 'h-[clamp(240px,36vh,400px)]' : ''}`}>
+                                {showTranscript && <ConversationPane lines={conversation} />}
+                                <div className="flex-1 min-w-0 flex flex-col min-h-0">
+                                {/* Chat History - Only show if there are messages OR active states */}
+                                {(messages.length > 0 || isManualRecording || isProcessing) && (
+                                    <div ref={scrollContainerRef} className="flex-1 overflow-y-auto p-4 space-y-3 max-h-[clamp(300px,35vh,450px)] no-drag" style={{ scrollbarWidth: 'none' }}>
+                                        {messages.map((msg) => msg.intent === 'auto_trigger' ? (
+                                            <div key={msg.id} className="flex items-start gap-2 text-[11.5px] text-amber-200/80 animate-fade-in-up">
+                                                <span className="shrink-0 px-1.5 py-[1px] rounded bg-amber-500/15 text-amber-300 text-[9.5px] font-semibold uppercase tracking-wider">{msg.qtype || (msg.text === 'From the chat' ? 'Chat' : msg.text === 'From your screen' ? 'Screen' : 'Question')}</span>
+                                                <span className="leading-snug">{msg.text}</span>
                                             </div>
-                                        </div>
-                                    ))}
-
-                                    {/* Active Recording State with Live Transcription */}
-                                    {isManualRecording && (
-                                        <div className="flex flex-col items-end gap-1 animate-in fade-in slide-in-from-bottom-2 duration-300">
-                                            {/* Live transcription preview */}
-                                            {(manualTranscript || voiceInput) && (
-                                                <div className="max-w-[85%] px-3.5 py-2.5 bg-emerald-500/10 border border-emerald-500/20 rounded-[18px] rounded-tr-[4px]">
-                                                    <span className="text-[13px] text-emerald-300">
-                                                        {voiceInput}{voiceInput && manualTranscript ? ' ' : ''}{manualTranscript}
-                                                    </span>
+                                        ) : (
+                                            <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'} animate-fade-in-up`}>
+                                                <div className={`
+                          ${msg.role === 'user' ? 'max-w-[72.25%] px-[13.6px] py-[10.2px]' : 'max-w-[95%] px-1 py-1'} text-[13px] leading-relaxed relative group whitespace-pre-wrap
+                          ${msg.role === 'user'
+                                                        ? 'bg-amber-600/20 backdrop-blur-md border border-amber-500/30 text-amber-100 rounded-[20px] rounded-tr-[4px] shadow-sm font-medium'
+                                                        : ''
+                                                    }
+                          ${msg.role === 'system'
+                                                        ? 'text-slate-200 font-normal'
+                                                        : ''
+                                                    }
+                          ${msg.role === 'interviewer'
+                                                        ? 'text-white/40 italic pl-0 text-[13px]'
+                                                        : ''
+                                                    }
+                        `}>
+                                                    {msg.role === 'interviewer' && (
+                                                        <div className="flex items-center gap-1.5 mb-1 text-[10px] text-slate-600 font-medium uppercase tracking-wider">
+                                                            Interviewer
+                                                            {msg.isStreaming && <span className="w-1 h-1 bg-green-500 rounded-full animate-pulse" />}
+                                                        </div>
+                                                    )}
+                                                    {msg.role === 'user' && msg.hasScreenshot && (
+                                                        <div className="flex items-center gap-1 text-[10px] opacity-70 mb-1 border-b border-white/10 pb-1">
+                                                            <Image className="w-2.5 h-2.5" />
+                                                            <span>Screenshot attached</span>
+                                                        </div>
+                                                    )}
+                                                    {msg.role === 'system' && !msg.isStreaming && (
+                                                        <button
+                                                            onClick={() => handleCopy(msg.text)}
+                                                            className="absolute top-2 right-2 p-1.5 bg-black/40 hover:bg-black/60 text-slate-400 hover:text-white rounded-md opacity-0 group-hover:opacity-100 transition-opacity"
+                                                            title="Copy to clipboard"
+                                                        >
+                                                            <Copy className="w-3.5 h-3.5" />
+                                                        </button>
+                                                    )}
+                                                    {renderMessageText(msg)}
                                                 </div>
-                                            )}
-                                            <div className="px-3 py-2 flex gap-1.5 items-center">
-                                                <div className="w-2 h-2 bg-emerald-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                                                <div className="w-2 h-2 bg-emerald-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                                                <div className="w-2 h-2 bg-emerald-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
-                                                <span className="text-[10px] text-emerald-400/70 ml-1">Listening...</span>
                                             </div>
-                                        </div>
-                                    )}
+                                        ))}
 
-                                    {isProcessing && (
-                                        <div className="flex justify-start">
-                                            <div className="px-3 py-2 flex gap-1.5">
-                                                <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                                                <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                                                <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                                        {/* Active Recording State with Live Transcription */}
+                                        {isManualRecording && (
+                                            <div className="flex flex-col items-end gap-1 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                                                {/* Live transcription preview */}
+                                                {(manualTranscript || voiceInput) && (
+                                                    <div className="max-w-[85%] px-3.5 py-2.5 bg-emerald-500/10 border border-emerald-500/20 rounded-[18px] rounded-tr-[4px]">
+                                                        <span className="text-[13px] text-emerald-300">
+                                                            {voiceInput}{voiceInput && manualTranscript ? ' ' : ''}{manualTranscript}
+                                                        </span>
+                                                    </div>
+                                                )}
+                                                <div className="px-3 py-2 flex gap-1.5 items-center">
+                                                    <div className="w-2 h-2 bg-emerald-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+                                                    <div className="w-2 h-2 bg-emerald-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+                                                    <div className="w-2 h-2 bg-emerald-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                                                    <span className="text-[10px] text-emerald-400/70 ml-1">Listening...</span>
+                                                </div>
                                             </div>
-                                        </div>
+                                        )}
+
+                                        {isProcessing && (
+                                            <div className="flex justify-start">
+                                                <div className="px-3 py-2 flex gap-1.5">
+                                                    <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+                                                    <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+                                                    <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+                                                </div>
+                                            </div>
+                                        )}
+                                        <div ref={messagesEndRef} />
+                                    </div>
+                                )}
+                                    {showTranscript && messages.length === 0 && !isManualRecording && !isProcessing && (
+                                        <div className="px-4 py-3 text-[11.5px] text-slate-500">Answers show up here when a question is asked.</div>
                                     )}
-                                    <div ref={messagesEndRef} />
                                 </div>
-                            )}
+                            </div>
 
                             {/* Quick Actions - Minimal & Clean */}
                             <div className={`flex flex-nowrap justify-center items-center gap-1.5 px-4 pb-3 overflow-x-hidden ${rollingTranscript && showTranscript ? 'pt-1' : 'pt-3'}`}>

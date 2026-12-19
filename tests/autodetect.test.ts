@@ -170,3 +170,23 @@ test('bgraToGray converts pixels', () => {
   assert.ok(g[0] > 60 && g[0] < 90); // pure red
   assert.ok(g[1] >= 254);
 });
+
+import { classifyQuestion } from '../electron/autodetect/questionDetector';
+
+test('question types', () => {
+  const cases: [string, string][] = [
+    ['Tell me about yourself.', 'About you'],
+    ['Why do you want to join this company?', 'About you'],
+    ['What are your strengths and weaknesses?', 'About you'],
+    ['Tell me about a time you had a conflict with a teammate.', 'Behavioral'],
+    ['How do you handle stressful situations?', 'Behavioral'],
+    ['What would you do if a release broke production?', 'Situational'],
+    ['Write a function to reverse a linked list.', 'Coding'],
+    ['What is the time complexity of your solution?', 'Coding'],
+    ['How would you design a URL shortener?', 'System design'],
+    ['Have you worked with Kubernetes?', 'Experience'],
+    ['What is the difference between a process and a thread?', 'Technical'],
+    ['So, what are you up to these days?', 'General'],
+  ];
+  for (const [q, t] of cases) assert.equal(classifyQuestion(q), t, q);
+});

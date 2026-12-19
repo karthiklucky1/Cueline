@@ -178,7 +178,7 @@ interface ElectronAPI {
   chatAreaPicked: (rect: { x: number; y: number; width: number; height: number }) => void
   chatAreaCancelled: () => void
   onLiveSettings: (callback: (settings: CuelineLiveSettings) => void) => () => void
-  onAutoAnswer: (callback: (info: { kind: 'question' | 'chat' | 'screen'; question: string; preview?: string }) => void) => () => void
+  onAutoAnswer: (callback: (info: { kind: 'question' | 'chat' | 'screen'; question: string; qtype?: string; preview?: string }) => void) => () => void
   onAutoSkip: (callback: (info: { question: string; previous: string }) => void) => () => void
   onAudioStatus: (callback: (status: { level: 'error'; source: string; message: string }) => void) => () => void
   onUndetectableChanged: (callback: (state: boolean) => void) => () => void

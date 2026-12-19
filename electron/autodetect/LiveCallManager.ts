@@ -10,6 +10,7 @@ import path from 'path';
 import { SettingsManager } from '../services/SettingsManager';
 import { AutoAnswerController, AutoTrigger, AutoSkip, TranscriptInput } from './AutoAnswerController';
 import { ChatArea, ChatAreaWatcher, captureDisplay } from './ChatAreaWatcher';
+import { classifyQuestion, QuestionType } from './questionDetector';
 
 export interface LiveSettings {
     autoAnswer: boolean;
@@ -155,8 +156,10 @@ export class LiveCallManager {
         } catch (e) {
             console.error('[LiveCall] Screen capture failed:', e);
         }
-        this.notify({ kind: trigger.kind, question: trigger.question, imagePath: imagePaths?.[0] });
-        await this.host.runWhatToAnswer(trigger.question, imagePaths, HINTS[trigger.kind]);
+        const qtype = trigger.kind === 'question' ? classifyQuestion(trigger.question) : undefined;
+        this.notify({ kind: trigger.kind, question: trigger.question, imagePath: imagePaths?.[0], qtype });
+        const hint = trigger.kind === 'question' ? questionHint(trigger.question, qtype!) : HINTS[trigger.kind];
+        await this.host.runWhatToAnswer(trigger.question, imagePaths, hint);
     }
 
     private async onChatChanged(imagePath: string): Promise<void> {
@@ -170,7 +173,7 @@ export class LiveCallManager {
         this.host.broadcast('cueline:auto-skip', skip);
     }
 
-    private notify(info: { kind: AutoTrigger['kind']; question: string; imagePath?: string }): void {
+    private notify(info: { kind: AutoTrigger['kind']; question: string; imagePath?: string; qtype?: QuestionType }): void {
         if (this.getSettings().autoPopup) this.host.showOverlayInactive();
         let preview: string | undefined;
         if (info.imagePath) {
@@ -179,7 +182,7 @@ export class LiveCallManager {
                 if (!img.isEmpty()) preview = img.resize({ width: Math.min(420, img.getSize().width) }).toDataURL();
             } catch { /* preview is optional */ }
         }
-        this.host.broadcast('cueline:auto-answer', { kind: info.kind, question: info.question, preview });
+        this.host.broadcast('cueline:auto-answer', { kind: info.kind, question: info.question, qtype: info.qtype, preview });
     }
 
     // ---------------------------------------------------------------- overlay
@@ -287,6 +290,22 @@ export class LiveCallManager {
         ipcMain.on('cueline:area-picked', (_e, rect) => this.finishPick(isRect(rect) ? rect : null));
         ipcMain.on('cueline:area-cancelled', () => this.finishPick(null));
     }
+}
+
+const TYPE_GUIDE: Record<QuestionType, string> = {
+    'About you': 'Answer as the candidate from the resume: current role, years of experience, and the strengths that match the job description.',
+    'Behavioral': 'Tell one real story from the resume in STAR form (situation, task, action, result), with a concrete result.',
+    'Situational': 'Give a clear, practical approach: first steps, then how you would follow through.',
+    'Coding': 'Give the approach first, then the code, then time and space complexity.',
+    'System design': 'Outline the main components, the data flow, and the key scaling and trade-off choices.',
+    'Experience': 'Use specific projects, tools and numbers from the resume.',
+    'Technical': 'Explain clearly and correctly, with one concrete example.',
+    'General': 'Answer naturally and briefly.',
+};
+
+function questionHint(question: string, qtype: QuestionType): string {
+    return `QUESTION TO ANSWER NOW (heard live; speech-to-text may have garbled a few words, so infer the most likely intended question and answer that): "${question}"
+QUESTION TYPE: ${qtype}. ${TYPE_GUIDE[qtype]}`;
 }
 
 function clampOpacity(v: number): number {

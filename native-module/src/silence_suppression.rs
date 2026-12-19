@@ -15,6 +15,7 @@
 // - Speech onset: 0ms delay (immediate)
 // - Hangover: Only affects AFTER speech ends (no latency impact)
 
+use std::collections::VecDeque;
 use std::time::{Duration, Instant};
 use webrtc_vad::{Vad, SampleRate as VadSampleRate, VadMode};
 
@@ -44,6 +45,12 @@ pub struct SilenceSuppressionConfig {
     /// Native sample rate of the audio being processed (e.g. 48000)
     /// Used to calculate decimation ratio for 16kHz VAD input.
     pub native_sample_rate: u32,
+    /// Cueline: use the least aggressive VAD mode. Meeting/system audio often has music or
+    /// compression that the Aggressive mode rejects, which dropped real words.
+    pub lenient_vad: bool,
+    /// Cueline: audio kept from just before speech is detected and sent with the first
+    /// speech frame, so the start of a word isn't cut off.
+    pub preroll: Duration,
 }
 
 impl Default for SilenceSuppressionConfig {
@@ -56,6 +63,8 @@ impl Default for SilenceSuppressionConfig {
             adaptive_min_floor: 20.0,
             ema_alpha: 0.02,
             native_sample_rate: 48000,
+            lenient_vad: false,
+            preroll: Duration::from_millis(200),
         }
     }
 }
@@ -65,12 +74,15 @@ impl SilenceSuppressionConfig {
     pub fn for_system_audio() -> Self {
         Self {
             speech_threshold_rms: 30.0,
-            speech_hangover: Duration::from_millis(300),
+            // Longer hangover keeps short mid-sentence pauses in the stream (was 300ms)
+            speech_hangover: Duration::from_millis(800),
             silence_keepalive_interval: Duration::from_millis(100),
             adaptive_multiplier: 3.0,
             adaptive_min_floor: 10.0,
             ema_alpha: 0.02,
             native_sample_rate: 48000,
+            lenient_vad: true,
+            preroll: Duration::from_millis(300),
         }
     }
     
@@ -84,6 +96,8 @@ impl SilenceSuppressionConfig {
             adaptive_min_floor: 20.0,
             ema_alpha: 0.02,
             native_sample_rate: 48000,
+            lenient_vad: false,
+            preroll: Duration::from_millis(200),
         }
     }
 }
@@ -106,6 +120,10 @@ pub struct SilenceSuppressor {
     vad: Vad,
     /// Decimation factor: native_sample_rate / 16000 (may be non-integer, e.g. 44100/16000 = 2.75625)
     decimation_factor: f64,
+    /// Recent suppressed frames, replayed when speech starts (Cueline pre-roll)
+    preroll_buf: VecDeque<Vec<i16>>,
+    preroll_samples: usize,
+    preroll_max_samples: usize,
     /// Reusable buffer for decimated 16kHz samples (avoids allocation per frame)
     vad_buf: Vec<i16>,
 }
@@ -134,16 +152,21 @@ impl SilenceSuppressor {
         let initial_threshold = config.speech_threshold_rms;
         let decimation_factor = config.native_sample_rate as f64 / 16000.0;
 
-        let vad = Vad::new_with_rate_and_mode(VadSampleRate::Rate16kHz, VadMode::Aggressive);
+        let vad_mode = if config.lenient_vad { VadMode::Quality } else { VadMode::Aggressive };
+        let vad = Vad::new_with_rate_and_mode(VadSampleRate::Rate16kHz, vad_mode);
+        let preroll_max_samples =
+            (config.native_sample_rate as u128 * config.preroll.as_millis() / 1000) as usize;
 
         println!(
             "[SilenceSuppressor] Created: threshold={} (adaptive), hangover={}ms, \
-             keepalive={}ms, native_rate={}Hz, decimation={:.2}x, VAD=Aggressive",
+             keepalive={}ms, native_rate={}Hz, decimation={:.2}x, VAD={}, preroll={}ms",
             config.speech_threshold_rms,
             config.speech_hangover.as_millis(),
             config.silence_keepalive_interval.as_millis(),
             config.native_sample_rate,
             decimation_factor,
+            if config.lenient_vad { "Quality" } else { "Aggressive" },
+            config.preroll.as_millis(),
         );
 
         Self {
@@ -152,6 +175,9 @@ impl SilenceSuppressor {
             vad_buf: Vec::with_capacity(480), // Max VAD frame size at 16kHz (30ms)
             decimation_factor,
             vad,
+            preroll_buf: VecDeque::new(),
+            preroll_samples: 0,
+            preroll_max_samples,
             config,
             state: SuppressionState::Active, // Start in active to not miss first words
             last_speech_time: now,
@@ -185,10 +211,23 @@ impl SilenceSuppressor {
         
         // ALWAYS check for speech first - immediate response
         if has_speech {
+            let resuming = matches!(self.state, SuppressionState::Suppressed);
             self.state = SuppressionState::Active;
             self.last_speech_time = now;
             self.frames_sent += 1;
             self.was_speaking = true;
+            if resuming && self.preroll_samples > 0 {
+                // Send the audio from just before speech was detected, then this frame
+                let mut out = Vec::with_capacity(self.preroll_samples + frame.len());
+                for f in self.preroll_buf.drain(..) {
+                    out.extend_from_slice(&f);
+                }
+                self.preroll_samples = 0;
+                out.extend_from_slice(frame);
+                return (FrameAction::Send(out), false);
+            }
+            self.preroll_buf.clear();
+            self.preroll_samples = 0;
             return (FrameAction::Send(frame.to_vec()), false);
         }
         
@@ -217,6 +256,9 @@ impl SilenceSuppressor {
             }
         }
         
+        // In suppressed state - remember this frame as possible pre-roll
+        self.remember_preroll(frame);
+
         // In suppressed state - update adaptive noise floor EMA
         // Only adapt during confirmed silence to avoid tracking speech levels
         let alpha = self.config.ema_alpha;
@@ -280,6 +322,23 @@ impl SilenceSuppressor {
         }
     }
     
+    fn remember_preroll(&mut self, frame: &[i16]) {
+        if self.preroll_max_samples == 0 {
+            return;
+        }
+        self.preroll_buf.push_back(frame.to_vec());
+        self.preroll_samples += frame.len();
+        while self.preroll_samples > self.preroll_max_samples {
+            match self.preroll_buf.pop_front() {
+                Some(old) => self.preroll_samples -= old.len(),
+                None => {
+                    self.preroll_samples = 0;
+                    break;
+                }
+            }
+        }
+    }
+
     /// Get statistics
     pub fn stats(&self) -> (u64, u64) {
         (self.frames_sent, self.frames_suppressed)
@@ -304,6 +363,8 @@ impl SilenceSuppressor {
         self.noise_floor_ema = self.config.adaptive_min_floor;
         self.adaptive_threshold = self.config.speech_threshold_rms;
         self.was_speaking = true;
+        self.preroll_buf.clear();
+        self.preroll_samples = 0;
     }
 }
 
@@ -357,6 +418,7 @@ mod tests {
             adaptive_min_floor: 20.0,
             ema_alpha: 0.02,
             native_sample_rate: 16000,
+            ..SilenceSuppressionConfig::default()
         });
         
         let silent_frame: Vec<i16> = vec![0; 320];
@@ -374,6 +436,7 @@ mod tests {
             adaptive_min_floor: 20.0,
             ema_alpha: 0.02,
             native_sample_rate: 16000,
+            ..SilenceSuppressionConfig::default()
         });
 
         // Send a loud speech-like frame
@@ -389,5 +452,42 @@ mod tests {
         // Another silent frame should NOT trigger speech_ended again
         let (_, ended) = suppressor.process(&silent_frame);
         assert!(!ended, "Speech_ended should only fire once per transition");
+    }
+
+    #[test]
+    fn test_preroll_sent_with_first_speech_frame() {
+        let mut suppressor = SilenceSuppressor::new(SilenceSuppressionConfig {
+            speech_hangover: Duration::from_millis(0),
+            native_sample_rate: 16000,
+            preroll: Duration::from_millis(100), // 1600 samples = 5 frames of 320
+            ..SilenceSuppressionConfig::for_system_audio()
+        });
+        let loud: Vec<i16> = (0..320).map(|i| ((i as f32 * 0.1).sin() * 10000.0) as i16).collect();
+        let quiet: Vec<i16> = vec![3; 320];
+
+        let (a, _) = suppressor.process(&loud);
+        assert!(matches!(a, FrameAction::Send(ref d) if d.len() == 320));
+        // Ten quiet frames: suppressed, and only the last 5 are kept as pre-roll
+        for _ in 0..10 {
+            let (a, _) = suppressor.process(&quiet);
+            assert!(!matches!(a, FrameAction::Send(_)));
+        }
+        let (a, _) = suppressor.process(&loud);
+        match a {
+            FrameAction::Send(d) => assert_eq!(d.len(), 1600 + 320, "pre-roll + current frame"),
+            _ => panic!("speech should be sent"),
+        }
+        // Next speech frame is plain again
+        let (a, _) = suppressor.process(&loud);
+        assert!(matches!(a, FrameAction::Send(ref d) if d.len() == 320));
+    }
+
+    #[test]
+    fn test_system_audio_is_lenient_with_long_hangover() {
+        let c = SilenceSuppressionConfig::for_system_audio();
+        assert!(c.lenient_vad);
+        assert!(c.speech_hangover >= Duration::from_millis(800));
+        let m = SilenceSuppressionConfig::for_microphone();
+        assert!(!m.lenient_vad);
     }
 }

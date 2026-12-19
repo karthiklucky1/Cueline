@@ -104,7 +104,20 @@ build_native_if_needed() {
   fi
   rm -f "$built.download"
 
-  echo "GitHub hasn't built the audio module for this code yet. Compiling it here instead."
+  # Not published yet (GitHub may still be building it): use the newest published one for now.
+  local newest
+  newest=$(curl -fsSL "https://api.github.com/repos/$(github_repo)/releases?per_page=30" 2>/dev/null \
+    | grep -o "\"browser_download_url\": *\"[^\"]*/native-[^\"]*/index.darwin-$ARCH.node\"" \
+    | head -1 | sed 's/.*"\(https[^"]*\)"/\1/')
+  if [ -n "$newest" ] && curl -fsSL --retry 2 -o "$built.download" "$newest"; then
+    mv "$built.download" "$built"
+    echo "fallback" > "$stamp"   # try for the exact one again next time
+    echo "Using the newest published audio module for now (the one for this exact code is still being built)."
+    return 0
+  fi
+  rm -f "$built.download"
+
+  echo "No ready-made audio module is available. Compiling it here instead."
   ensure_rust_and_xcode
   ( cd native-module && npm install --no-audit --no-fund && npx napi build --platform --release )
   echo "$hash" > "$stamp"
