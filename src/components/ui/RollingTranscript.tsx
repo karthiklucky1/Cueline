@@ -27,20 +27,22 @@ const RollingTranscript: React.FC<RollingTranscriptProps> = ({ text, isActive = 
     if (!text) return null;
 
     return (
-        <div className="relative w-[90%] mx-auto pt-2">
+        <div className="relative w-[92%] mx-auto pt-2 flex items-center gap-2">
+            {/* Cueline: label + bright, readable text (was faint grey italics) */}
+            <span className="shrink-0 px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 text-[10px] font-semibold uppercase tracking-wider">Them</span>
             {/* Scrolling Container */}
             <div
                 ref={containerRef}
-                className="overflow-hidden whitespace-nowrap text-right scroll-smooth"
+                className="flex-1 overflow-hidden whitespace-nowrap text-right scroll-smooth"
                 style={{
-                    maskImage: 'linear-gradient(to right, transparent, black 10%, black 90%, transparent)'
+                    maskImage: 'linear-gradient(to right, transparent, black 8%, black 100%)'
                 }}
             >
-                <span className="inline-flex items-center text-[13px] text-white/40 italic leading-7 transition-all duration-300">
+                <span className="inline-flex items-center text-[15px] text-white/95 font-medium leading-8 transition-all duration-300">
                     {text}
                     {isActive && (
                         <span className="inline-flex items-center ml-2">
-                            <span className="w-1 h-1 bg-green-500/60 rounded-full animate-pulse" />
+                            <span className="w-1.5 h-1.5 bg-green-400 rounded-full animate-pulse" />
                         </span>
                     )}
                 </span>
