@@ -1,0 +1,27 @@
+# Notice
+
+This project is based on Natively, originally developed by Evin John
+(https://github.com/BrdgAI/Natively, mirrored from the original
+evinjohnn/natively-cluely-ai-assistant repository).
+
+Cueline is a modified version of Natively v2.0.6, the last release published
+under the GNU Affero General Public License v3.0 (AGPL-3.0). Later Natively
+releases (from June 2026) use a different, non-commercial "Personal Use Source
+License"; no code from those releases is included here.
+
+Copyright of the original code remains with its authors. Changes made by the
+Cueline project are released under the same AGPL-3.0 license; see LICENSE.
+"Natively" is the name of the original project and is used here only to give
+credit. Cueline is not affiliated with or endorsed by the Natively authors.
+
+## Changes from Natively v2.0.6 (December 2026)
+
+- Renamed the app, packages, native audio module and app ID to Cueline.
+- New app icon and an amber accent color in place of blue.
+- Removed the original author's install ping, Google Analytics ID, donation
+  prompts, social links and profile photo.
+- Update checks now point to the Cueline repository and are skipped until it is
+  configured (electron/config/project.ts).
+- Live answers use the Cueline style: two short paragraphs with key words in
+  bold, and no invented experience.
+- About screen links to the Cueline source and credits Natively.
