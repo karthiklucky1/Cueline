@@ -20,7 +20,24 @@ process.on('unhandledRejection', (reason, promise) => {
   logToFile('[CRITICAL] Unhandled Rejection at: ' + promise + ' reason: ' + (reason instanceof Error ? reason.stack : reason));
 });
 
-const logFile = path.join(app.getPath('documents'), 'cueline_debug.log');
+// Cueline: log to ~/Library/Logs/Cueline/cueline.log (Windows: %APPDATA%\Cueline\logs) in every build,
+// so problems can be diagnosed. Rotated at 5 MB. Stays on this computer.
+let logFile: string | null = null;
+function getLogFile(): string | null {
+  if (logFile) return logFile;
+  try {
+    const dir = app.getPath('logs');
+    require('fs').mkdirSync(dir, { recursive: true });
+    logFile = path.join(dir, 'cueline.log');
+    try {
+      const st = require('fs').statSync(logFile);
+      if (st.size > 5 * 1024 * 1024) require('fs').renameSync(logFile, logFile + '.old');
+    } catch { /* no log yet */ }
+  } catch {
+    logFile = null;
+  }
+  return logFile;
+}
 
 const originalLog = console.log;
 const originalWarn = console.warn;
@@ -29,11 +46,10 @@ const originalError = console.error;
 const isDev = process.env.NODE_ENV === "development";
 
 function logToFile(msg: string) {
-  // Only log to file in development
-  if (!isDev) return;
-
   try {
-    require('fs').appendFileSync(logFile, new Date().toISOString() + ' ' + msg + '\n');
+    const file = getLogFile();
+    if (!file) return;
+    require('fs').appendFileSync(file, new Date().toISOString() + ' ' + msg.slice(0, 4000) + '\n');
   } catch (e) {
     // Ignore logging errors
   }
@@ -675,6 +691,7 @@ export class AppState {
 
     stt.on('error', (err: Error) => {
       console.error(`[Main] STT (${speaker}) Error:`, err);
+      this.reportAudioIssue(speaker === 'interviewer' ? 'Speech-to-text (other side)' : 'Speech-to-text (your mic)', err);
     });
 
     return stt;
@@ -697,6 +714,7 @@ export class AppState {
         });
         this.systemAudioCapture.on('error', (err: Error) => {
           console.error('[Main] SystemAudioCapture Error:', err);
+          this.reportAudioIssue('System audio capture', err);
         });
       }
 
@@ -710,6 +728,7 @@ export class AppState {
         });
         this.microphoneCapture.on('error', (err: Error) => {
           console.error('[Main] MicrophoneCapture Error:', err);
+          this.reportAudioIssue('Microphone capture', err);
         });
       }
 
@@ -769,6 +788,7 @@ export class AppState {
       });
       this.systemAudioCapture.on('error', (err: Error) => {
         console.error('[Main] SystemAudioCapture Error:', err);
+          this.reportAudioIssue('System audio capture', err);
       });
       console.log('[Main] SystemAudioCapture initialized.');
     } catch (err) {
@@ -787,6 +807,7 @@ export class AppState {
         });
         this.systemAudioCapture.on('error', (err: Error) => {
           console.error('[Main] SystemAudioCapture (Default) Error:', err);
+          this.reportAudioIssue('System audio capture', err);
         });
       } catch (err2) {
         console.error('[Main] Failed to initialize SystemAudioCapture (Default):', err2);
@@ -815,6 +836,7 @@ export class AppState {
       });
       this.microphoneCapture.on('error', (err: Error) => {
         console.error('[Main] MicrophoneCapture Error:', err);
+          this.reportAudioIssue('Microphone capture', err);
       });
       console.log('[Main] MicrophoneCapture initialized.');
     } catch (err) {
@@ -833,6 +855,7 @@ export class AppState {
         });
         this.microphoneCapture.on('error', (err: Error) => {
           console.error('[Main] MicrophoneCapture (Default) Error:', err);
+          this.reportAudioIssue('Microphone capture', err);
         });
       } catch (err2) {
         console.error('[Main] Failed to initialize MicrophoneCapture (Default):', err2);
@@ -975,6 +998,7 @@ export class AppState {
         console.error('[Main] Error initializing audio pipeline:', err);
         // Notify UI so user knows microphone/audio failed to start
         this.broadcast('meeting-audio-error', (err as Error).message || 'Audio pipeline failed to start');
+        this.reportAudioIssue('Audio start', err as Error);
       }
     }, 0); // Defer to next event loop tick — ensures IPC response reaches renderer before audio init
   }
@@ -1209,6 +1233,16 @@ export class AppState {
 
   public getWindowHelper(): WindowHelper {
     return this.windowHelper
+  }
+
+  /** Cueline: show audio and speech-to-text problems in the overlay instead of failing silently. */
+  private lastAudioIssueAt = 0;
+  private reportAudioIssue(source: string, err: unknown): void {
+    const now = Date.now();
+    if (now - this.lastAudioIssueAt < 3000) return; // don't flood the screen
+    this.lastAudioIssueAt = now;
+    const message = (err instanceof Error ? err.message : String(err || 'Unknown error')).slice(0, 300);
+    this.broadcast('cueline:audio-status', { level: 'error', source, message });
   }
 
   public getLiveCall(): LiveCallManager | null {

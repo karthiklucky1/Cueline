@@ -65,6 +65,9 @@ const CuelineInterface: React.FC<CuelineInterfaceProps> = ({ onEndMeeting }) => 
     const [isProcessing, setIsProcessing] = useState(false);
     // Cueline live call: overlay ignores the mouse while click-through is on
     const [clickThrough, setClickThrough] = useState(false);
+    // Cueline: audio problems shown on screen, and whether the other side has been heard yet
+    const [audioIssue, setAudioIssue] = useState<{ source: string; message: string } | null>(null);
+    const [heardOtherSide, setHeardOtherSide] = useState(false);
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
     const [conversationContext, setConversationContext] = useState<string>('');
     const [isManualRecording, setIsManualRecording] = useState(false);
@@ -344,6 +347,8 @@ const CuelineInterface: React.FC<CuelineInterfaceProps> = ({ onEndMeeting }) => 
             if (transcript.speaker !== 'interviewer') {
                 return;  // Safety check for any other speaker types
             }
+            setHeardOtherSide(true);
+            setAudioIssue(null);
 
             // Route to rolling transcript bar - accumulate text continuously
             setIsInterviewerSpeaking(!transcript.final);
@@ -393,6 +398,10 @@ const CuelineInterface: React.FC<CuelineInterfaceProps> = ({ onEndMeeting }) => 
                 text: `Same question as before ("${prevQ}"), so the answer above still works.`,
                 intent: 'auto_skip'
             }]);
+        }));
+
+        cleanups.push(window.electronAPI.onAudioStatus((status) => {
+            setAudioIssue({ source: status.source, message: status.message });
         }));
 
         window.electronAPI.getLiveSettings?.().then(s => setClickThrough(!!s.clickThrough)).catch(() => { });
@@ -1513,6 +1522,19 @@ Provide only the answer, nothing else.`;
 
     return (
         <div ref={contentRef} className="flex flex-col items-center w-fit mx-auto h-fit min-h-0 bg-transparent p-0 rounded-[24px] font-sans text-slate-200 gap-2">
+
+            {audioIssue && (
+                <div className="max-w-[560px] px-3 py-1.5 rounded-xl text-[11px] font-medium bg-red-950/85 text-red-200 border border-red-500/40 flex items-start gap-2">
+                    <span className="flex-1"><b>{audioIssue.source}:</b> {audioIssue.message}</span>
+                    <button onClick={() => setAudioIssue(null)} className="text-red-300 hover:text-white shrink-0">✕</button>
+                </div>
+            )}
+
+            {!audioIssue && !heardOtherSide && (
+                <div className="px-3 py-1 rounded-full text-[11px] font-medium bg-black/60 text-slate-300 border border-white/10 pointer-events-none">
+                    Listening... nothing heard from the other side yet. Play some audio to test.
+                </div>
+            )}
 
             {clickThrough && (
                 <div className="px-3 py-1 rounded-full text-[11px] font-medium bg-black/70 text-amber-300 border border-amber-500/40 pointer-events-none">

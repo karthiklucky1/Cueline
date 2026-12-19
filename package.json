@@ -74,7 +74,11 @@
       ],
       "icon": "assets/cueline.icns",
       "identity": null,
-      "hardenedRuntime": false
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "NSAudioCaptureUsageDescription": "Cueline listens to your meeting audio so it can transcribe what the other person says.",
+        "NSMicrophoneUsageDescription": "Cueline listens to your microphone so it knows when you are answering."
+      }
     },
     "win": {
       "target": [

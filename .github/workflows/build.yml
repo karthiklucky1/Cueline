@@ -70,6 +70,15 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Check Mac permission keys
+        if: matrix.name == 'macOS'
+        run: |
+          for app in release/mac*/Cueline.app; do
+            echo "$app"
+            /usr/libexec/PlistBuddy -c "Print :NSAudioCaptureUsageDescription" "$app/Contents/Info.plist"
+            /usr/libexec/PlistBuddy -c "Print :NSMicrophoneUsageDescription" "$app/Contents/Info.plist"
+          done
+
       - name: Keep installers
         uses: actions/upload-artifact@v4
         with:

@@ -180,6 +180,7 @@ interface ElectronAPI {
   onLiveSettings: (callback: (settings: CuelineLiveSettings) => void) => () => void
   onAutoAnswer: (callback: (info: { kind: 'question' | 'chat' | 'screen'; question: string; preview?: string }) => void) => () => void
   onAutoSkip: (callback: (info: { question: string; previous: string }) => void) => () => void
+  onAudioStatus: (callback: (status: { level: 'error'; source: string; message: string }) => void) => () => void
   onUndetectableChanged: (callback: (state: boolean) => void) => () => void
   onGroqFastTextChanged: (callback: (enabled: boolean) => void) => () => void
   onModelChanged: (callback: (modelId: string) => void) => () => void
@@ -894,6 +895,11 @@ contextBridge.exposeInMainWorld("electronAPI", {
     const subscription = (_: any, info: any) => callback(info)
     ipcRenderer.on('cueline:auto-skip', subscription)
     return () => { ipcRenderer.removeListener('cueline:auto-skip', subscription) }
+  },
+  onAudioStatus: (callback: (status: any) => void) => {
+    const subscription = (_: any, status: any) => callback(status)
+    ipcRenderer.on('cueline:audio-status', subscription)
+    return () => { ipcRenderer.removeListener('cueline:audio-status', subscription) }
   },
 
   // Keybind Management
