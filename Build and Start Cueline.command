@@ -12,6 +12,8 @@ check_tools
 
 step "2/6 Getting the latest code"
 pull_latest
+# Reload the helpers in case the update changed them
+. scripts/mac/common.sh
 
 step "3/6 Packages"
 install_packages
