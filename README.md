@@ -51,8 +51,8 @@ Open quick settings (the gear on the overlay) and find **Live call**.
 ## Run it
 
 **On a Mac, the easy way:** clone the repo, then double-click one of these in
-Finder. Both check your tools (and ask before installing Rust) and get the
-latest code first.
+Finder. Both get the latest code first and download the ready-made audio
+module that GitHub built for it, so you don't need Rust or Xcode.
 
 - `Start Cueline (dev).command` runs Cueline straight from the code. Use it
   while features are changing: updating takes seconds.

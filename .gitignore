@@ -178,3 +178,5 @@ native-module/*.node
 .github/RepoGuide.md
 # Compiled tests
 .test-build/
+native-module/.native-*
+native-module/*.node.download

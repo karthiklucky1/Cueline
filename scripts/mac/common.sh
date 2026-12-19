@@ -28,8 +28,18 @@ check_tools() {
     pause_and_exit 0
   fi
   echo "Node $(node -v)"
+}
+
+# Only needed to compile the audio module yourself (when no ready-made one exists).
+ensure_rust_and_xcode() {
+  if ! xcodebuild -version >/dev/null 2>&1; then
+    echo "Compiling the audio module needs the full Xcode app (free in the App Store),"
+    echo "not just the command line tools. Easier: wait a few minutes for GitHub to finish"
+    echo "building the latest code, then run this again to download the ready-made module."
+    pause_and_exit 1
+  fi
   if ! command -v cargo >/dev/null 2>&1; then
-    echo "Rust is needed to build the audio part of Cueline, and it isn't installed."
+    echo "Rust is needed to compile the audio module, and it isn't installed."
     read -r -p "Install Rust now with the official installer (rustup, goes into ~/.cargo)? [y/N] " answer
     if [[ "$answer" =~ ^[Yy]$ ]]; then
       curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
@@ -40,6 +50,15 @@ check_tools() {
     fi
   fi
   echo "$(cargo --version)"
+}
+
+github_repo() {
+  local url
+  url=$(git config --get remote.origin.url 2>/dev/null || true)
+  url=${url%.git}
+  url=${url#https://github.com/}
+  url=${url#git@github.com:}
+  [ -n "$url" ] && echo "$url" || echo "karthiklucky1/Cueline"
 }
 
 pull_latest() {
@@ -63,12 +82,30 @@ install_packages() {
   fi
 }
 
-# Rebuild the Rust audio module only when its source is newer than the built file.
+# Get the Rust audio module: download the one GitHub built for this exact code,
+# or compile it here as a last resort (needs Xcode + Rust).
 build_native_if_needed() {
   local built="native-module/index.darwin-$ARCH.node"
-  if [ ! -f "$built" ] || [ -n "$(find native-module/src native-module/Cargo.toml -newer "$built" 2>/dev/null | head -1)" ]; then
-    ( cd native-module && npm install --no-audit --no-fund && npx napi build --platform --release )
-  else
+  local stamp="native-module/.native-$ARCH"
+  local hash
+  hash=$(bash scripts/native-hash.sh)
+  if [ -f "$built" ] && [ "$(cat "$stamp" 2>/dev/null)" = "$hash" ]; then
     echo "Audio module is up to date."
+    return 0
   fi
+
+  local url="https://github.com/$(github_repo)/releases/download/native-$hash/index.darwin-$ARCH.node"
+  echo "Downloading the ready-made audio module (native-$hash)..."
+  if curl -fsSL --retry 2 -o "$built.download" "$url"; then
+    mv "$built.download" "$built"
+    echo "$hash" > "$stamp"
+    echo "Audio module ready."
+    return 0
+  fi
+  rm -f "$built.download"
+
+  echo "GitHub hasn't built the audio module for this code yet. Compiling it here instead."
+  ensure_rust_and_xcode
+  ( cd native-module && npm install --no-audit --no-fund && npx napi build --platform --release )
+  echo "$hash" > "$stamp"
 }

@@ -38,6 +38,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Fingerprint the audio module source
+        shell: bash
+        run: echo "NATIVE_TAG=native-$(bash scripts/native-hash.sh)" >> "$GITHUB_ENV"
+
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -59,6 +63,21 @@ jobs:
 
       - name: Build native audio module
         run: npm run build:native
+
+      - name: Publish ready-made audio module (for the Mac double-click scripts)
+        if: matrix.name == 'macOS' && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="$NATIVE_TAG"
+          ls -la native-module/*.node
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" native-module/index.darwin-*.node --clobber
+          else
+            gh release create "$TAG" native-module/index.darwin-*.node --prerelease \
+              --title "Audio module $TAG" \
+              --notes "Ready-made native audio module for the Mac double-click build scripts, built from Rust source with fingerprint ${TAG#native-}. Not an app release."
+          fi
 
       - name: Build interface and main process
         run: |
