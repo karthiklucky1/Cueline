@@ -76,6 +76,8 @@ interface CuelineInterfaceProps {
 // onEndMeeting is no longer used here: ending keeps the top bar (see handleEndSession)
 const CuelineInterface: React.FC<CuelineInterfaceProps> = () => {
     const [isExpanded, setIsExpanded] = useState(true);
+    // Cueline: Minimize (isExpanded) only folds the panel; the top bar stays. ⌘B hides the whole window.
+    const [windowShown, setWindowShown] = useState(true);
     const [inputValue, setInputValue] = useState('');
     const { shortcuts, isShortcutPressed } = useShortcuts();
     const [messages, setMessages] = useState<Message[]>([]);
@@ -275,23 +277,21 @@ const CuelineInterface: React.FC<CuelineInterfaceProps> = () => {
         return () => unsubscribe();
     }, []);
 
-    // Sync Window Visibility with Expanded State
+    // Show or hide the whole window (⌘B). Minimize does NOT hide the window: the top bar stays.
     useEffect(() => {
-        if (isExpanded) {
+        if (windowShown) {
             window.electronAPI.showWindow();
         } else {
-            // Slight delay to allow animation to clean up if needed, though immediate is safer for click-through
-            // Using setTimeout to ensure the render cycle completes first
-            // Increased to 400ms to allow "contract to bottom" exit animation to finish
-            setTimeout(() => window.electronAPI.hideWindow(), 400);
+            const t = setTimeout(() => window.electronAPI.hideWindow(), 200);
+            return () => clearTimeout(t);
         }
-    }, [isExpanded]);
+    }, [windowShown]);
 
-    // Keyboard shortcut to toggle expanded state (via Main Process)
+    // Keyboard shortcut (via Main Process): hide or show everything
     useEffect(() => {
         if (!window.electronAPI?.onToggleExpand) return;
         const unsubscribe = window.electronAPI.onToggleExpand(() => {
-            setIsExpanded(prev => !prev);
+            setWindowShown(prev => !prev);
         });
         return () => unsubscribe();
     }, []);
@@ -437,6 +437,7 @@ const CuelineInterface: React.FC<CuelineInterfaceProps> = () => {
         // Cueline auto-answer: show what triggered it, then the answer streams in below
         cleanups.push(window.electronAPI.onAutoAnswer((info) => {
             setIsExpanded(true);
+            setWindowShown(true);
             const q = info.question.length > 160 ? `${info.question.slice(0, 157)}...` : info.question;
             const text = info.kind === 'chat' ? 'From the chat' : info.kind === 'screen' ? 'From your screen' : q;
             setMessages(prev => [...prev.map(m => m.isStreaming && m.intent === 'what_to_answer'

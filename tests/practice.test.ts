@@ -33,7 +33,7 @@ test('practice report: normal speed, heard, answered, echo removed', () => {
     assert.deepEqual([s.total, s.heard, s.rightType, s.answered, s.echoLeaks], [1, 1, 1, 1, 0]);
     const r = rec.report({ systemRate: 48000, sttRate: 48000, finishedAll: true });
     assert.match(r, /1\. OK/);
-    assert.match(r, /1 line\(s\) removed/);
+    assert.match(r, /1 echo line\(s\) removed/);
 });
 
 test('practice report: audio arriving at half the rate is flagged as double speed', () => {
@@ -80,4 +80,16 @@ test('practice report: a failed AI call is not counted as answered', () => {
     const s = rec.summary(48000);
     assert.deepEqual([s.answered, s.rightType], [0, 0]);
     assert.match(rec.report({ systemRate: 48000, sttRate: 48000, finishedAll: true }), /AI FAILED after .*No AI key is set up/);
+});
+
+test('practice report: you reading the answer aloud is not counted as echo', () => {
+    const c = clock();
+    const rec = new PracticeRecorder(c.now);
+    rec.startQuestion(3, 'What is the difference between a process and a thread?', 'Technical');
+    rec.micLine('What is the difference between a process and a thread?');   // the practice voice
+    rec.micLine('A process is a running program with its own memory.');      // you
+    rec.micLine('Okay.');                                                     // you
+    const s = rec.summary(48000);
+    assert.equal(s.echoLeaks, 1);
+    assert.match(rec.report({ systemRate: 48000, sttRate: 48000, finishedAll: true }), /2 line\(s\) of you talking/);
 });

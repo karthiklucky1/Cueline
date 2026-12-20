@@ -2,6 +2,7 @@
 // report you can read (or paste to someone helping you) instead of guessing.
 
 import { classifyQuestion } from './questionDetector';
+import { contentWords } from './echoFilter';
 
 export interface PracticeQuestionRecord {
     index: number;
@@ -15,7 +16,10 @@ export interface PracticeQuestionRecord {
     answered?: { at: number; qtype?: string; ok?: boolean; error?: string };
     skippedAt?: number;
     echoDropped: number;
+    /** Mic lines shown as "You" that were the practice voice (echo that got through). */
     micLines: string[];
+    /** Mic lines shown as "You" that were you talking (e.g. reading the answer aloud). */
+    spokenLines: number;
     soundSamples: number;
     quietSamples: number;
     soundFirstAt?: number;
@@ -42,7 +46,7 @@ export class PracticeRecorder {
     }
 
     startQuestion(index: number, text: string, expect: string): void {
-        this.questions.push({ index, text, expect, startAt: this.now(), heard: [], echoDropped: 0, micLines: [], soundSamples: 0, quietSamples: 0 });
+        this.questions.push({ index, text, expect, startAt: this.now(), heard: [], echoDropped: 0, micLines: [], spokenLines: 0, soundSamples: 0, quietSamples: 0 });
         this.speaking = true;
     }
 
@@ -92,10 +96,19 @@ export class PracticeRecorder {
         if (q) q.echoDropped++;
     }
 
-    /** A mic line that was shown as "You" (during practice, nobody should be talking). */
+    /**
+     * A mic line that was shown as "You". If it's mostly the question's own words, it's the
+     * practice voice coming back through the mic (echo); otherwise it's you talking.
+     */
     micLine(text: string): void {
         const q = this.current;
-        if (q && text.trim()) q.micLines.push(text.trim());
+        if (!q || !text.trim()) return;
+        const words = contentWords(text);
+        const asked = new Set(contentWords(q.text));
+        const hits = words.filter(w => asked.has(w)).length;
+        const isEcho = words.length > 0 && (words.length < 3 ? hits === words.length : hits / words.length >= 0.6);
+        if (isEcho) q.micLines.push(text.trim());
+        else q.spokenLines++;
     }
 
     /**
@@ -170,7 +183,8 @@ export class PracticeRecorder {
         const lines: string[] = [];
         const when = (info.when ?? new Date()).toLocaleString();
         lines.push(`Cueline practice report (${when})${info.finishedAll ? '' : ' (stopped early)'}`);
-        lines.push(`Questions heard: ${s.heard}/${s.total} · handled as expected: ${s.rightType}/${s.total} · answered: ${s.answered} · echo shown as You: ${s.echoLeaks}`);
+        const spoken = this.questions.reduce((n, q) => n + q.spokenLines, 0);
+        lines.push(`Questions heard: ${s.heard}/${s.total} · handled as expected: ${s.rightType}/${s.total} · answered: ${s.answered} · echo shown as You: ${s.echoLeaks} · your own lines: ${spoken}`);
         const speedText = ratio === undefined ? 'not measured (too little sound)'
             : `${Math.round(ratio * 100)}% of expected (${s.speed === 'normal' ? 'normal' : s.speed === 'double' ? 'DOUBLE SPEED' : 'WRONG SPEED'})`;
         lines.push(`System audio: device ${info.systemRate} Hz, speech service told ${info.sttRate} Hz, sound arriving at ${speedText}`);
@@ -187,8 +201,11 @@ export class PracticeRecorder {
             lines.push(`${q.index}. ${this.typeOk(q) ? 'OK  ' : 'FAIL'} expected ${q.expect}, got ${q.expect.startsWith('Repeat') ? (q.skippedAt !== undefined ? 'Repeat (skipped)' : detected) : detected} · ${outcome}`);
             lines.push(`   said:  ${q.text}`);
             lines.push(`   heard: ${heard ? `${heard} (first words after ${delay(q.firstHeardAt)})` : 'NOTHING on the other-side channel'}`);
-            if (q.echoDropped || q.micLines.length) {
-                lines.push(`   mic echo: ${q.echoDropped} line(s) removed${q.micLines.length ? `, ${q.micLines.length} shown as You: ${q.micLines.map(m => `"${m}"`).join(', ')}` : ''}`);
+            if (q.echoDropped || q.micLines.length || q.spokenLines) {
+                const parts = [`${q.echoDropped} echo line(s) removed`];
+                if (q.micLines.length) parts.push(`${q.micLines.length} echo line(s) shown as You: ${q.micLines.map(m => `"${m}"`).join(', ')}`);
+                if (q.spokenLines) parts.push(`${q.spokenLines} line(s) of you talking`);
+                lines.push(`   mic: ${parts.join(', ')}`);
             }
         }
         return lines.join('\n');
