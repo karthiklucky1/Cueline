@@ -68,3 +68,16 @@ test('practice report: the repeat question passes only when skipped', () => {
     rec.skipped();
     assert.equal(rec.summary(48000).rightType, 1);
 });
+
+test('practice report: a failed AI call is not counted as answered', () => {
+    const c = clock();
+    const rec = new PracticeRecorder(c.now);
+    rec.startQuestion(1, 'To start, tell me about yourself.', 'About you');
+    rec.otherSide('To start, tell me about yourself.', true);
+    rec.answered('About you');
+    rec.aiError('No AI key is set up.');
+    rec.answerResult(false);
+    const s = rec.summary(48000);
+    assert.deepEqual([s.answered, s.rightType], [0, 0]);
+    assert.match(rec.report({ systemRate: 48000, sttRate: 48000, finishedAll: true }), /AI FAILED after .*No AI key is set up/);
+});

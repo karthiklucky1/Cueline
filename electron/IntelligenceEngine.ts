@@ -2,6 +2,7 @@
 // LLM mode routing and orchestration.
 // Extracted from IntelligenceManager to decouple LLM logic from state management.
 
+import { describeAiError } from './llm/aiErrors';
 import { EventEmitter } from 'events';
 import { LLMHelper } from './LLMHelper';
 import { SessionTracker, TranscriptSegment, SuggestionTrigger, ContextItem } from './SessionTracker';
@@ -237,7 +238,7 @@ export class IntelligenceEngine extends EventEmitter {
                     this.emit('suggested_answer', answer, question || 'inferred', confidence);
                 }
                 this.setMode('idle');
-                return answer || "Could you repeat that? I want to make sure I address your question properly.";
+                return answer || null;
             }
 
             const contextItems = this.session.getContext(180);
@@ -292,7 +293,7 @@ export class IntelligenceEngine extends EventEmitter {
             }
 
             if (!fullAnswer || fullAnswer.trim().length < 5) {
-                fullAnswer = "Could you repeat that? I want to make sure I address your question properly.";
+                throw new Error('The AI model sent back an empty answer.');
             }
 
             this.session.addAssistantMessage(fullAnswer);
@@ -310,9 +311,11 @@ export class IntelligenceEngine extends EventEmitter {
             return fullAnswer;
 
         } catch (error) {
-            this.emit('error', error as Error, 'what_to_say');
+            // Cueline: show why it failed instead of a made-up "Could you repeat that?" answer
+            console.error('[IntelligenceEngine] Answer failed:', error);
+            this.emit('error', new Error(describeAiError(error)), 'what_to_say');
             this.setMode('idle');
-            return "Could you repeat that? I want to make sure I address your question properly.";
+            return null;
         }
     }
 

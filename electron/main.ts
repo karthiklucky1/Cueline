@@ -1285,6 +1285,7 @@ export class AppState {
     })
 
     this.intelligenceManager.on('error', (error: Error, mode: string) => {
+      if (mode === 'what_to_say') this.liveCall?.practiceAiError(error.message)
       console.error(`[IntelligenceManager] Error in ${mode}:`, error)
       const win = mainWindow()
       if (win) {

@@ -18,6 +18,8 @@ import { CustomProvider, CurlProvider } from './services/CredentialsManager';
 import { exec } from 'child_process';
 import { promisify } from 'util';
 import axios from 'axios';
+import { fetchProviderModels } from './utils/modelFetcher';
+import { isModelMissingError } from './llm/aiErrors';
 import { createProviderRateLimiters, RateLimiter } from './services/RateLimiter';
 const execAsync = promisify(exec);
 
@@ -30,8 +32,10 @@ interface OllamaResponse {
 const GEMINI_FLASH_MODEL = "gemini-3.1-flash-lite-preview"
 const GEMINI_PRO_MODEL = "gemini-3.1-pro-preview"
 const GROQ_MODEL = "llama-3.3-70b-versatile"
-const OPENAI_MODEL = "gpt-5.4-chat"
-const CLAUDE_MODEL = "claude-sonnet-4-6"
+// Cueline: defaults when Settings has no model for that provider. "chat-latest" always points at
+// OpenAI's current fast chat model; a retired name is replaced automatically (withModelRecovery).
+const OPENAI_MODEL = "chat-latest"
+const CLAUDE_MODEL = "claude-sonnet-5-5"
 const MAX_OUTPUT_TOKENS = 65536
 const CLAUDE_MAX_OUTPUT_TOKENS = 64000
 
@@ -194,7 +198,7 @@ export class LLMHelper {
 
   // --- Model Type Checkers ---
   private isOpenAiModel(modelId: string): boolean {
-    return modelId.startsWith("gpt-") || modelId.startsWith("o1-") || modelId.startsWith("o3-") || modelId.includes("openai");
+    return modelId.startsWith("gpt-") || /^o\d/.test(modelId) || modelId === "chat-latest" || modelId.startsWith("chatgpt-") || modelId.includes("openai");
   }
 
   private isClaudeModel(modelId: string): boolean {
@@ -207,6 +211,83 @@ export class LLMHelper {
 
   private isGeminiModel(modelId: string): boolean {
     return modelId.startsWith("gemini-") || modelId.startsWith("models/");
+  }
+
+  // --- Cueline: which model each provider really uses ---
+  // The model picked in Settings wins. Otherwise the defaults above. If the provider says a
+  // model doesn't exist, it is swapped for one the account has (see withModelRecovery).
+  private openaiFallbackModel = OPENAI_MODEL;
+  private claudeFallbackModel = CLAUDE_MODEL;
+  private missingModels = new Set<string>();
+  private lastRouteNote = '';
+
+  private activeOpenAiModel(): string {
+    const id = this.currentModelId;
+    return this.isOpenAiModel(id) && !this.missingModels.has(id) ? id : this.openaiFallbackModel;
+  }
+
+  private activeClaudeModel(): string {
+    const id = this.currentModelId;
+    return this.isClaudeModel(id) && !this.missingModels.has(id) ? id : this.claudeFallbackModel;
+  }
+
+  /** The picked model's provider if it has a key, else the first provider that does. */
+  private pickCloudRoute(): 'openai' | 'claude' | 'groq' | 'gemini' | null {
+    const id = this.currentModelId;
+    let route: 'openai' | 'claude' | 'groq' | 'gemini' | null = null;
+    if (this.isOpenAiModel(id) && this.openaiClient) route = 'openai';
+    else if (this.isClaudeModel(id) && this.claudeClient) route = 'claude';
+    else if (this.isGroqModel(id) && this.groqClient) route = 'groq';
+    else if (this.isGeminiModel(id) && this.client) route = 'gemini';
+    else route = this.openaiClient ? 'openai' : this.claudeClient ? 'claude' : this.groqClient ? 'groq' : this.client ? 'gemini' : null;
+    const note = `${id}->${route}`;
+    if (note !== this.lastRouteNote) {
+      this.lastRouteNote = note;
+      console.log(`[LLMHelper] Answering with ${route ?? 'no provider'} (model picked in Settings: ${id})`);
+    }
+    return route;
+  }
+
+  private async findWorkingModel(provider: 'openai' | 'claude'): Promise<string | null> {
+    const key = provider === 'openai' ? this.openaiApiKey : this.claudeApiKey;
+    if (!key) return null;
+    try {
+      const ids = (await fetchProviderModels(provider, key)).map(m => m.id).filter(id => !this.missingModels.has(id));
+      if (!ids.length) return null;
+      const prefs = provider === 'openai' ? [OPENAI_MODEL] : [CLAUDE_MODEL, 'claude-haiku-5-5', 'claude-opus-5-5'];
+      const preferred = prefs.find(p => ids.includes(p));
+      if (preferred) return preferred;
+      if (provider === 'openai') {
+        const chat = ids.filter(id => !/(audio|realtime|image|tts|transcribe|search|codex|embedding|moderation|instruct)/i.test(id));
+        return chat.find(id => /luna|mini/i.test(id)) ?? chat[chat.length - 1] ?? null;
+      }
+      return ids.find(id => /sonnet/i.test(id)) ?? ids.find(id => /haiku/i.test(id)) ?? ids[0];
+    } catch (e: any) {
+      console.warn(`[LLMHelper] Couldn't list ${provider} models:`, e?.message || e);
+      return null;
+    }
+  }
+
+  /** Run a streaming call; if the model doesn't exist, switch to one the account has and retry once. */
+  private async * withModelRecovery(provider: 'openai' | 'claude', run: () => AsyncGenerator<string, void, unknown>): AsyncGenerator<string, void, unknown> {
+    const model = provider === 'openai' ? this.activeOpenAiModel() : this.activeClaudeModel();
+    let yielded = false;
+    try {
+      for await (const token of run()) {
+        yielded = true;
+        yield token;
+      }
+      return;
+    } catch (e: any) {
+      if (yielded || !isModelMissingError(e)) throw e;
+      this.missingModels.add(model);
+      const replacement = await this.findWorkingModel(provider);
+      if (!replacement) throw e;
+      console.warn(`[LLMHelper] ${provider} model "${model}" isn't available; using "${replacement}" instead.`);
+      if (provider === 'openai') this.openaiFallbackModel = replacement;
+      else this.claudeFallbackModel = replacement;
+    }
+    yield* run();
   }
   // ---------------------------
 
@@ -930,12 +1011,12 @@ ANSWER DIRECTLY:`;
 
     // Priority 1: OpenAI
     if (this.openaiClient) {
-      providers.push({ name: `OpenAI (${OPENAI_MODEL})`, execute: () => this.generateWithOpenai(message) });
+      providers.push({ name: `OpenAI (${this.activeOpenAiModel()})`, execute: () => this.generateWithOpenai(message) });
     }
 
     // Priority 2: Claude
     if (this.claudeClient) {
-      providers.push({ name: `Claude (${CLAUDE_MODEL})`, execute: () => this.generateWithClaude(message) });
+      providers.push({ name: `Claude (${this.activeClaudeModel()})`, execute: () => this.generateWithClaude(message) });
     }
 
     // Priority 3: Gemini Pro (Skip Flash, and don't mutate this.geminiModel to avoid race conditions)
@@ -1032,7 +1113,7 @@ ANSWER DIRECTLY:`;
     }
 
     const response = await this.openaiClient.chat.completions.create({
-      model: OPENAI_MODEL,
+      model: this.activeOpenAiModel(),
       messages,
       max_completion_tokens: MAX_OUTPUT_TOKENS,
     });
@@ -1115,7 +1196,7 @@ ANSWER DIRECTLY:`;
     content.push({ type: "text", text: userMessage });
 
     const response = await this.claudeClient.messages.create({
-      model: CLAUDE_MODEL,
+      model: this.activeClaudeModel(),
       max_tokens: CLAUDE_MAX_OUTPUT_TOKENS,
       ...(systemPrompt ? { system: systemPrompt } : {}),
       messages: [{ role: "user", content }],
@@ -1762,33 +1843,36 @@ ANSWER DIRECTLY:`;
     }
 
     // 3. Cloud Provider Routing
+    // Cueline: if the model picked in Settings has no API key, use a provider that has one
+    // instead of failing ("No LLM provider available").
+    const route = this.pickCloudRoute();
 
     // OpenAI
-    if (this.isOpenAiModel(this.currentModelId) && this.openaiClient) {
+    if (route === 'openai') {
       const openAiSystem = systemPromptOverride || OPENAI_SYSTEM_PROMPT;
       const finalOpenAiSystem = this.injectLanguageInstruction(openAiSystem);
       if (isMultimodal && imagePaths) {
-        yield* this.streamWithOpenaiMultimodal(userContent, imagePaths, finalOpenAiSystem);
+        yield* this.withModelRecovery('openai', () => this.streamWithOpenaiMultimodal(userContent, imagePaths, finalOpenAiSystem));
       } else {
-        yield* this.streamWithOpenai(userContent, finalOpenAiSystem);
+        yield* this.withModelRecovery('openai', () => this.streamWithOpenai(userContent, finalOpenAiSystem));
       }
       return;
     }
 
     // Claude
-    if (this.isClaudeModel(this.currentModelId) && this.claudeClient) {
+    if (route === 'claude') {
       const claudeSystem = systemPromptOverride || CLAUDE_SYSTEM_PROMPT;
       const finalClaudeSystem = this.injectLanguageInstruction(claudeSystem);
       if (isMultimodal && imagePaths) {
-        yield* this.streamWithClaudeMultimodal(userContent, imagePaths, finalClaudeSystem);
+        yield* this.withModelRecovery('claude', () => this.streamWithClaudeMultimodal(userContent, imagePaths, finalClaudeSystem));
       } else {
-        yield* this.streamWithClaude(userContent, finalClaudeSystem);
+        yield* this.withModelRecovery('claude', () => this.streamWithClaude(userContent, finalClaudeSystem));
       }
       return;
     }
 
     // Groq (Text + Multimodal)
-    if (this.isGroqModel(this.currentModelId) && this.groqClient) {
+    if (route === 'groq') {
       if (isMultimodal && imagePaths) {
         // Route multimodal to Groq Llama 4 Scout (vision-capable)
         const groqSystem = systemPromptOverride || OPENAI_SYSTEM_PROMPT;
@@ -1805,7 +1889,7 @@ ANSWER DIRECTLY:`;
     }
 
     // 4. Gemini Routing & Fallback
-    if (this.client) {
+    if (route === 'gemini' && this.client) {
       // Direct model use if specified
       if (this.isGeminiModel(this.currentModelId)) {
         const fullMsg = `${finalSystemPrompt}\n\n${userContent}`;
@@ -1895,7 +1979,7 @@ ANSWER DIRECTLY:`;
     messages.push({ role: "user", content: userMessage });
 
     const stream = await this.openaiClient.chat.completions.create({
-      model: OPENAI_MODEL,
+      model: this.activeOpenAiModel(),
       messages,
       stream: true,
       max_completion_tokens: MAX_OUTPUT_TOKENS,
@@ -1916,7 +2000,7 @@ ANSWER DIRECTLY:`;
     if (!this.claudeClient) throw new Error("Claude client not initialized");
 
     const stream = await this.claudeClient.messages.stream({
-      model: CLAUDE_MODEL,
+      model: this.activeClaudeModel(),
       max_tokens: CLAUDE_MAX_OUTPUT_TOKENS,
       ...(systemPrompt ? { system: systemPrompt } : {}),
       messages: [{ role: "user", content: userMessage }],
@@ -1950,7 +2034,7 @@ ANSWER DIRECTLY:`;
     messages.push({ role: "user", content: contentParts });
 
     const stream = await this.openaiClient.chat.completions.create({
-      model: OPENAI_MODEL,
+      model: this.activeOpenAiModel(),
       messages,
       stream: true,
       max_completion_tokens: MAX_OUTPUT_TOKENS,
@@ -1986,7 +2070,7 @@ ANSWER DIRECTLY:`;
     }
 
     const stream = await this.claudeClient.messages.stream({
-      model: CLAUDE_MODEL,
+      model: this.activeClaudeModel(),
       max_tokens: CLAUDE_MAX_OUTPUT_TOKENS,
       ...(systemPrompt ? { system: systemPrompt } : {}),
       messages: [{

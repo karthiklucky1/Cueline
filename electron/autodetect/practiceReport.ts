@@ -12,7 +12,7 @@ export interface PracticeQuestionRecord {
     firstHeardAt?: number;
     heard: string[];
     lastInterim?: string;
-    answered?: { at: number; qtype?: string };
+    answered?: { at: number; qtype?: string; ok?: boolean; error?: string };
     skippedAt?: number;
     echoDropped: number;
     micLines: string[];
@@ -68,6 +68,18 @@ export class PracticeRecorder {
     answered(qtype?: string): void {
         const q = this.current;
         if (q && !q.answered) q.answered = { at: this.now(), qtype };
+    }
+
+    /** The AI call for the current question finished: ok = an answer came back. */
+    answerResult(ok: boolean): void {
+        const q = [...this.questions].reverse().find(x => x.answered && x.answered.ok === undefined);
+        if (q?.answered) q.answered.ok = ok;
+    }
+
+    /** The reason the AI call failed, as shown in the overlay. */
+    aiError(message: string): void {
+        const q = [...this.questions].reverse().find(x => x.answered);
+        if (q?.answered && !q.answered.error) q.answered.error = message;
     }
 
     skipped(): void {
@@ -134,7 +146,7 @@ export class PracticeRecorder {
 
     private typeOk(q: PracticeQuestionRecord): boolean {
         if (q.expect.startsWith('Repeat')) return q.skippedAt !== undefined && !q.answered;
-        return this.detectedType(q) === q.expect && !!q.answered;
+        return this.detectedType(q) === q.expect && !!q.answered && q.answered.ok !== false;
     }
 
     summary(expectedRate: number): PracticeSummary {
@@ -146,7 +158,7 @@ export class PracticeRecorder {
             total: this.questions.length,
             heard: this.questions.filter(q => this.heardText(q)).length,
             rightType: this.questions.filter(q => this.typeOk(q)).length,
-            answered: this.questions.filter(q => q.answered).length,
+            answered: this.questions.filter(q => q.answered && q.answered.ok !== false).length,
             echoLeaks: this.questions.reduce((n, q) => n + q.micLines.length, 0),
             speed,
         };
@@ -167,7 +179,11 @@ export class PracticeRecorder {
             const heard = this.heardText(q);
             const delay = (at?: number) => at === undefined ? '-' : `${((at - q.startAt) / 1000).toFixed(1)}s`;
             const detected = this.detectedType(q) ?? '-';
-            const outcome = q.answered ? `answered after ${delay(q.answered.at)}` : q.skippedAt !== undefined ? `skipped as repeat after ${delay(q.skippedAt)}` : 'NO ANSWER';
+            const outcome = q.answered
+                ? (q.answered.ok === false
+                    ? `AI FAILED after ${delay(q.answered.at)}${q.answered.error ? `: ${q.answered.error}` : ''}`
+                    : `answered after ${delay(q.answered.at)}`)
+                : q.skippedAt !== undefined ? `skipped as repeat after ${delay(q.skippedAt)}` : 'NO ANSWER';
             lines.push(`${q.index}. ${this.typeOk(q) ? 'OK  ' : 'FAIL'} expected ${q.expect}, got ${q.expect.startsWith('Repeat') ? (q.skippedAt !== undefined ? 'Repeat (skipped)' : detected) : detected} · ${outcome}`);
             lines.push(`   said:  ${q.text}`);
             lines.push(`   heard: ${heard ? `${heard} (first words after ${delay(q.firstHeardAt)})` : 'NOTHING on the other-side channel'}`);

@@ -684,7 +684,7 @@ const CuelineInterface: React.FC<CuelineInterfaceProps> = ({ onEndMeeting }) => 
             setMessages(prev => [...prev, {
                 id: Date.now().toString(),
                 role: 'system',
-                text: `❌ Error (${data.mode}): ${data.error}`
+                text: data.mode === 'what_to_say' ? `⚠️ **Couldn't get an answer.** ${data.error}` : `❌ Error (${data.mode}): ${data.error}`
             }]);
         }));
         // Screenshot taken - attach to chat input instead of auto-analyzing

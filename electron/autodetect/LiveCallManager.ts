@@ -198,6 +198,7 @@ export class LiveCallManager {
     practiceOtherSide(text: string, final: boolean): void { this.practiceRec?.otherSide(text, final); }
     practiceEchoDropped(): void { this.practiceRec?.echoDropped(); }
     practiceMicLine(text: string): void { this.practiceRec?.micLine(text); }
+    practiceAiError(message: string): void { this.practiceRec?.aiError(message); }
     practiceSystemAudio(samples: number, hasSound: boolean): void { this.practiceRec?.systemAudio(samples, hasSound); }
 
     private speak(text: string): Promise<void> {
@@ -267,7 +268,8 @@ export class LiveCallManager {
         this.practiceRec?.answered(qtype);
         this.notify({ kind: trigger.kind, question: trigger.question, imagePath: imagePaths?.[0], qtype });
         const hint = trigger.kind === 'question' ? questionHint(trigger.question, qtype!) : HINTS[trigger.kind];
-        await this.host.runWhatToAnswer(trigger.question, imagePaths, hint);
+        const answer = await this.host.runWhatToAnswer(trigger.question, imagePaths, hint);
+        this.practiceRec?.answerResult(!!answer);
     }
 
     private async onChatChanged(imagePath: string): Promise<void> {

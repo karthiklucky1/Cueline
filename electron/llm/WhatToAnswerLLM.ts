@@ -79,8 +79,9 @@ ANSWER SHAPE: ${intentResult.answerShape}
             yield* this.llmHelper.streamChat(fullMessage, imagePaths, undefined, UNIVERSAL_WHAT_TO_ANSWER_PROMPT);
 
         } catch (error) {
+            // Cueline: pass the real error on so the overlay can say what went wrong
             console.error("[WhatToAnswerLLM] Stream failed:", error);
-            yield "Could you repeat that? I want to make sure I address your question properly.";
+            throw error;
         }
     }
 }
