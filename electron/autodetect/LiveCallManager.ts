@@ -7,6 +7,8 @@
 
 import { BrowserWindow, ipcMain, screen, app, nativeImage } from 'electron';
 import path from 'path';
+import { spawn, ChildProcess } from 'child_process';
+import { PRACTICE_QUESTIONS } from './practiceQuestions';
 import { SettingsManager } from '../services/SettingsManager';
 import { AutoAnswerController, AutoTrigger, AutoSkip, TranscriptInput } from './AutoAnswerController';
 import { ChatArea, ChatAreaWatcher, captureDisplay } from './ChatAreaWatcher';
@@ -49,6 +51,10 @@ export class LiveCallManager {
     private clickThrough = false;
     private pickerWindow: BrowserWindow | null = null;
     private lastChatAnswerAt = 0;
+    // Practice mode: the computer reads interview questions aloud
+    private practiceRun = 0;
+    private practiceChild: ChildProcess | null = null;
+    private practiceWake: (() => void) | null = null;
 
     constructor(private readonly host: LiveCallHost) {
         this.controller = new AutoAnswerController(t => void this.runTrigger(t), s => this.onSkip(s));
@@ -117,6 +123,70 @@ export class LiveCallManager {
     onMeetingEnd(): void {
         this.controller.reset();
         this.watcher.stop();
+        this.stopPractice();
+    }
+
+    // ---------------------------------------------------------------- practice mode
+
+    /** Read the practice questions aloud, one by one, like an interviewer. */
+    startPractice(): { ok: boolean; error?: string } {
+        if (!this.host.isMeetingActive()) {
+            return { ok: false, error: 'Click Start Cueline first, then start the practice.' };
+        }
+        this.stopPractice();
+        const run = ++this.practiceRun;
+        void (async () => {
+            const total = PRACTICE_QUESTIONS.length;
+            for (let i = 0; i < total; i++) {
+                if (run !== this.practiceRun || !this.host.isMeetingActive()) return;
+                const q = PRACTICE_QUESTIONS[i];
+                this.host.broadcast('cueline:practice', { running: true, index: i + 1, total, question: q.text, expect: q.expect });
+                await this.speak(q.text);
+                if (run !== this.practiceRun) return;
+                await this.pause(q.waitSeconds * 1000);
+            }
+            if (run === this.practiceRun) {
+                this.practiceRun++;
+                this.host.broadcast('cueline:practice', { running: false, finished: true });
+            }
+        })();
+        return { ok: true };
+    }
+
+    stopPractice(): void {
+        const wasRunning = this.practiceChild !== null || this.practiceWake !== null;
+        this.practiceRun++;
+        try { this.practiceChild?.kill(); } catch { /* already gone */ }
+        this.practiceChild = null;
+        this.practiceWake?.();
+        this.practiceWake = null;
+        if (wasRunning) this.host.broadcast('cueline:practice', { running: false });
+    }
+
+    private speak(text: string): Promise<void> {
+        return new Promise(resolve => {
+            let child: ChildProcess;
+            if (process.platform === 'darwin') {
+                child = spawn('say', ['-r', '175', text]);
+            } else if (process.platform === 'win32') {
+                const safe = text.replace(/'/g, "''");
+                child = spawn('powershell', ['-NoProfile', '-Command',
+                    `Add-Type -AssemblyName System.Speech; (New-Object System.Speech.Synthesis.SpeechSynthesizer).Speak('${safe}')`]);
+            } else {
+                child = spawn('spd-say', ['--wait', text]);
+            }
+            this.practiceChild = child;
+            const done = () => { if (this.practiceChild === child) this.practiceChild = null; resolve(); };
+            child.on('exit', done);
+            child.on('error', (e) => { console.error('[Practice] Speech failed:', e); done(); });
+        });
+    }
+
+    private pause(ms: number): Promise<void> {
+        return new Promise(resolve => {
+            const t = setTimeout(() => { this.practiceWake = null; resolve(); }, ms);
+            this.practiceWake = () => { clearTimeout(t); resolve(); };
+        });
     }
 
     onTranscript(segment: TranscriptInput): void {
@@ -287,6 +357,8 @@ export class LiveCallManager {
             return this.getSettings();
         });
         ipcMain.handle('cueline:pick-chat-area', () => { this.openAreaPicker(); return true; });
+        ipcMain.handle('cueline:practice-start', () => this.startPractice());
+        ipcMain.handle('cueline:practice-stop', () => { this.stopPractice(); return true; });
         ipcMain.on('cueline:area-picked', (_e, rect) => this.finishPick(isRect(rect) ? rect : null));
         ipcMain.on('cueline:area-cancelled', () => this.finishPick(null));
     }

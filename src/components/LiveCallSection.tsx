@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Sparkles, BellRing, Eye, MousePointer2, SquareDashedMousePointer } from 'lucide-react';
+import { Sparkles, BellRing, Eye, MousePointer2, SquareDashedMousePointer, GraduationCap } from 'lucide-react';
 import type { CuelineLiveSettings } from '../types/electron';
 
 // "Live call" controls in the quick settings popup: auto-answer, pop-up,
@@ -41,12 +41,30 @@ const Row: React.FC<{ icon: React.ReactNode; label: string; active?: boolean; ch
 
 const LiveCallSection: React.FC = () => {
     const [s, setS] = useState<CuelineLiveSettings | null>(null);
+    const [practiceOn, setPracticeOn] = useState(false);
+    const [practiceMsg, setPracticeMsg] = useState('');
 
     useEffect(() => {
         window.electronAPI?.getLiveSettings?.().then(setS).catch(() => { });
         const off = window.electronAPI?.onLiveSettings?.(setS);
-        return () => { off?.(); };
+        const offPractice = window.electronAPI?.onPractice?.(state => {
+            setPracticeOn(state.running);
+            setPracticeMsg(state.finished ? 'Practice finished.' : '');
+        });
+        return () => { off?.(); offPractice?.(); };
     }, []);
+
+    const togglePractice = async () => {
+        setPracticeMsg('');
+        if (practiceOn) {
+            await window.electronAPI.practiceStop();
+            setPracticeOn(false);
+            return;
+        }
+        const r = await window.electronAPI.practiceStart();
+        if (r.ok) setPracticeOn(true);
+        else setPracticeMsg(r.error || 'Could not start the practice.');
+    };
 
     if (!s) return null;
 
@@ -117,6 +135,20 @@ const LiveCallSection: React.FC = () => {
                 }
             >
                 {s.chatArea && <Toggle on={s.chatWatch} onClick={() => set('chatWatch', !s.chatWatch)} />}
+            </Row>
+
+            <Row
+                icon={<GraduationCap className="w-3.5 h-3.5" />}
+                label="Practice interview"
+                active={practiceOn}
+                sub={practiceMsg ? <div className="mt-1 pl-7 text-[10.5px] text-amber-300/90 leading-snug">{practiceMsg}</div> : undefined}
+            >
+                <button
+                    onClick={togglePractice}
+                    className={`px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors ${practiceOn ? 'bg-red-500/15 text-red-300 hover:bg-red-500/25' : 'bg-amber-500/15 text-amber-300 hover:bg-amber-500/25'}`}
+                >
+                    {practiceOn ? 'Stop' : 'Start'}
+                </button>
             </Row>
 
             <div className="h-px bg-white/[0.04] my-0.5 mx-2" />

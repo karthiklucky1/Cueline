@@ -73,6 +73,8 @@ const CuelineInterface: React.FC<CuelineInterfaceProps> = ({ onEndMeeting }) => 
     const [heardOtherSide, setHeardOtherSide] = useState(false);
     // Cueline: left column — both speakers, merged into turns
     const [conversation, setConversation] = useState<ConversationLine[]>([]);
+    // Cueline practice mode: the computer reads interview questions aloud
+    const [practice, setPractice] = useState<{ running: boolean; index?: number; total?: number; expect?: string; finished?: boolean }>({ running: false });
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
     const [conversationContext, setConversationContext] = useState<string>('');
     const [isManualRecording, setIsManualRecording] = useState(false);
@@ -429,6 +431,11 @@ const CuelineInterface: React.FC<CuelineInterfaceProps> = ({ onEndMeeting }) => 
                 text: `Same question as before ("${prevQ}"), so the answer above still works.`,
                 intent: 'auto_skip'
             }]);
+        }));
+
+        cleanups.push(window.electronAPI.onPractice((state) => {
+            setPractice(state);
+            if (state.running) setIsExpanded(true);
         }));
 
         cleanups.push(window.electronAPI.onAudioStatus((status) => {
@@ -1567,6 +1574,24 @@ Provide only the answer, nothing else.`;
                 </div>
             )}
 
+            {(practice.running || practice.finished) && (
+                <div className="px-3 py-1 rounded-full text-[11px] font-medium bg-black/70 text-slate-200 border border-amber-500/30 flex items-center gap-2">
+                    {practice.running ? (
+                        <>
+                            <span className="text-amber-300 font-semibold">Practice {practice.index}/{practice.total}</span>
+                            <span className="text-slate-400">should show:</span>
+                            <span className="text-amber-200">{practice.expect}</span>
+                            <button onClick={() => window.electronAPI.practiceStop()} className="ml-1 px-2 py-[1px] rounded-md bg-red-500/20 text-red-200 hover:bg-red-500/30">Stop</button>
+                        </>
+                    ) : (
+                        <>
+                            <span className="text-amber-300">Practice finished.</span>
+                            <button onClick={() => setPractice({ running: false })} className="text-slate-400 hover:text-white">✕</button>
+                        </>
+                    )}
+                </div>
+            )}
+
             {clickThrough && (
                 <div className="px-3 py-1 rounded-full text-[11px] font-medium bg-black/70 text-amber-300 border border-amber-500/40 pointer-events-none">
                     Click-through on: clicks go to the app behind. {/Mac/i.test(navigator.platform) ? '⌘⌥G' : 'Ctrl+Alt+G'} to turn off.
@@ -1691,7 +1716,17 @@ Provide only the answer, nothing else.`;
                                     </div>
                                 )}
                                     {showTranscript && messages.length === 0 && !isManualRecording && !isProcessing && (
-                                        <div className="px-4 py-3 text-[11.5px] text-slate-500">Answers show up here when a question is asked.</div>
+                                        <div className="px-4 py-3 text-[11.5px] text-slate-500">
+                                            Answers show up here when a question is asked.{' '}
+                                            {!practice.running && (
+                                                <button
+                                                    onClick={async () => { const r = await window.electronAPI.practiceStart(); if (!r.ok && r.error) setAudioIssue({ source: 'Practice', message: r.error }); }}
+                                                    className="text-amber-300/90 hover:text-amber-200 underline underline-offset-2"
+                                                >
+                                                    Try a practice interview
+                                                </button>
+                                            )}
+                                        </div>
                                     )}
                                 </div>
                             </div>

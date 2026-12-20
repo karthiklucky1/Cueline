@@ -200,6 +200,9 @@ export interface ElectronAPI {
   onAutoAnswer: (callback: (info: { kind: 'question' | 'chat' | 'screen'; question: string; qtype?: string; preview?: string }) => void) => () => void
   onAutoSkip: (callback: (info: { question: string; previous: string }) => void) => () => void
   onAudioStatus: (callback: (status: { level: 'error'; source: string; message: string }) => void) => () => void
+  practiceStart: () => Promise<{ ok: boolean; error?: string }>
+  practiceStop: () => Promise<boolean>
+  onPractice: (callback: (state: { running: boolean; finished?: boolean; index?: number; total?: number; question?: string; expect?: string }) => void) => () => void
   onUndetectableChanged: (callback: (state: boolean) => void) => () => void;
   onGroqFastTextChanged: (callback: (enabled: boolean) => void) => () => void;
   onModelChanged: (callback: (modelId: string) => void) => () => void;

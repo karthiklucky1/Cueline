@@ -60,6 +60,8 @@ const COMPARE_STOPWORDS = new Set([
     // generic request words, so rephrasings of the same question match
     'tell', 'walk', 'explain', 'describe', 'talk', 'give', 'example', 'please', 'mind', 'again', 'just', 'like', 'kind', 'sort',
     'okay', 'ok', 'so', 'um', 'uh', 'well', 'right', 'yeah', 'bit', 'little', 'more', 'some', 'any', 'once', 'repeat', 'mean', 'meant', 'asking',
+    // greetings and transitions around a question
+    'hi', 'hello', 'thanks', 'thank', 'joining', 'today', 'start', 'sorry', 'first', 'next', 'last', 'lastly', 'question', 'now', 'let', 'let\'s',
 ]);
 
 export function words(text: string): string[] {
@@ -126,6 +128,13 @@ export function questionSimilarity(a: string, b: string): number {
     const containment = inter / Math.min(A.size, B.size);
     // Containment only counts when the shorter question still says something specific.
     return Math.max(jaccard, Math.min(A.size, B.size) >= 3 ? containment * 0.9 : 0);
+}
+
+/** The question itself, without an intro sentence before it (for repeat checks). */
+export function questionPart(text: string): string {
+    const tail = splitSentences(text).slice(-2);
+    const qs = tail.filter(isQuestionSentence);
+    return (qs.length ? qs : tail.slice(-1)).join(' ');
 }
 
 export const REPEAT_THRESHOLD = 0.6;

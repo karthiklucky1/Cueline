@@ -6,7 +6,7 @@
 // - "I put it in the chat" / "look at my screen" fire a screen-based answer.
 // - A rephrased question that was already answered is skipped.
 
-import { ContentCue, detectContentCue, isLikelyQuestion, isRepeatOf, lastSentences, words } from './questionDetector';
+import { ContentCue, detectContentCue, isLikelyQuestion, isRepeatOf, lastSentences, questionPart, words } from './questionDetector';
 
 export type AutoTriggerKind = 'question' | ContentCue;
 
@@ -109,7 +109,7 @@ export class AutoAnswerController {
     /** You pressed "What to Answer" yourself: count the current question as answered. */
     markAnsweredNow(): void {
         this.cancel();
-        const q = lastSentences(this.turnText, 2);
+        const q = questionPart(this.turnText);
         if (q) this.remember(q);
         this.turnText = '';
     }
@@ -127,7 +127,7 @@ export class AutoAnswerController {
         if (!isLikelyQuestion(this.turnText)) return; // still explaining; keep listening
 
         const question = lastSentences(this.turnText, 2);
-        const previous = this.findRepeat(question);
+        const previous = this.findRepeat(questionPart(question));
         if (previous) {
             this.turnText = '';
             this.onSkip({ question, previous });
@@ -137,7 +137,7 @@ export class AutoAnswerController {
     }
 
     private fire(trigger: AutoTrigger): void {
-        this.remember(trigger.question);
+        this.remember(questionPart(trigger.question));
         this.turnText = '';
         this.onTrigger(trigger);
     }

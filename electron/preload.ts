@@ -181,6 +181,9 @@ interface ElectronAPI {
   onAutoAnswer: (callback: (info: { kind: 'question' | 'chat' | 'screen'; question: string; qtype?: string; preview?: string }) => void) => () => void
   onAutoSkip: (callback: (info: { question: string; previous: string }) => void) => () => void
   onAudioStatus: (callback: (status: { level: 'error'; source: string; message: string }) => void) => () => void
+  practiceStart: () => Promise<{ ok: boolean; error?: string }>
+  practiceStop: () => Promise<boolean>
+  onPractice: (callback: (state: { running: boolean; finished?: boolean; index?: number; total?: number; question?: string; expect?: string }) => void) => () => void
   onUndetectableChanged: (callback: (state: boolean) => void) => () => void
   onGroqFastTextChanged: (callback: (enabled: boolean) => void) => () => void
   onModelChanged: (callback: (modelId: string) => void) => () => void
@@ -895,6 +898,13 @@ contextBridge.exposeInMainWorld("electronAPI", {
     const subscription = (_: any, info: any) => callback(info)
     ipcRenderer.on('cueline:auto-skip', subscription)
     return () => { ipcRenderer.removeListener('cueline:auto-skip', subscription) }
+  },
+  practiceStart: () => ipcRenderer.invoke('cueline:practice-start'),
+  practiceStop: () => ipcRenderer.invoke('cueline:practice-stop'),
+  onPractice: (callback: (state: any) => void) => {
+    const subscription = (_: any, state: any) => callback(state)
+    ipcRenderer.on('cueline:practice', subscription)
+    return () => { ipcRenderer.removeListener('cueline:practice', subscription) }
   },
   onAudioStatus: (callback: (status: any) => void) => {
     const subscription = (_: any, status: any) => callback(status)

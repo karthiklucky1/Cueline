@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { detectContentCue, isLikelyQuestion, isQuestionSentence, questionSimilarity, isRepeatOf } from '../electron/autodetect/questionDetector';
+import { detectContentCue, isLikelyQuestion, isQuestionSentence, questionSimilarity, isRepeatOf, lastSentences } from '../electron/autodetect/questionDetector';
 import { AutoAnswerController, AutoTrigger, AutoSkip } from '../electron/autodetect/AutoAnswerController';
 import { ChangeDetector, bgraToGray } from '../electron/autodetect/ChangeDetector';
 
@@ -216,4 +216,26 @@ test('echo filter: catches the other side while it is still being recognised', (
   f.noteOtherSide('how do you handle stressful', false);
   t = 200;
   assert.ok(f.isEcho('how do you handle stressful'));
+});
+
+import { PRACTICE_QUESTIONS } from '../electron/autodetect/practiceQuestions';
+
+test('practice script: each question is detected with the type it expects', () => {
+  for (const q of PRACTICE_QUESTIONS) {
+    assert.ok(isLikelyQuestion(q.text), `should be a question: ${q.text}`);
+    if (q.expect !== 'Repeat (skipped)') {
+      assert.equal(classifyQuestion(lastSentences(q.text, 2)), q.expect, q.text);
+    }
+  }
+});
+
+test('practice script: the rephrased question is skipped as a repeat', () => {
+  const h = harness();
+  for (const q of PRACTICE_QUESTIONS) {
+    h.say('interviewer', q.text);
+    h.advance(1100);
+  }
+  assert.equal(h.skipped.length, 1);
+  assert.match(h.skipped[0].question, /tell me about yourself once more/);
+  assert.equal(h.fired.length, PRACTICE_QUESTIONS.length - 1);
 });
