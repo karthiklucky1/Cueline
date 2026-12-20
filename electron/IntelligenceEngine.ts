@@ -78,6 +78,9 @@ export class IntelligenceEngine extends EventEmitter {
     // Timestamps for tracking
     private lastTranscriptTime: number = 0;
     private lastTriggerTime: number = 0;
+    // Cueline: each answer gets a number; a newer question stops the older answer mid-stream
+    private answerRunId = 0;
+    private lastTriggerQuestion = '';
     private readonly triggerCooldown: number = 3000; // 3 seconds
 
     constructor(llmHelper: LLMHelper, session: SessionTracker) {
@@ -210,12 +213,23 @@ export class IntelligenceEngine extends EventEmitter {
      * Manual trigger - uses clean transcript pipeline for question inference
      * NEVER returns null - always provides a usable response
      */
+    /** Stop the answer that is streaming now (a new question came in). */
+    cancelWhatToSay(): void {
+        this.answerRunId++;
+    }
+
     async runWhatShouldISay(question?: string, confidence: number = 0.8, imagePaths?: string[], screenHint?: string): Promise<string | null> {
         const now = Date.now();
 
-        if (now - this.lastTriggerTime < this.triggerCooldown) {
+        // Cueline: only block the same question fired twice in a row. A different question
+        // (the interviewer moved on, or added to it) always gets a fresh answer.
+        const questionKey = (question || '').trim().toLowerCase();
+        if (now - this.lastTriggerTime < this.triggerCooldown && questionKey === this.lastTriggerQuestion) {
             return null;
         }
+        this.lastTriggerQuestion = questionKey;
+        const runId = ++this.answerRunId;
+        const isCurrent = () => runId === this.answerRunId;
 
         if (this.assistCancellationToken) {
             this.assistCancellationToken.abort();
@@ -276,21 +290,33 @@ export class IntelligenceEngine extends EventEmitter {
             );
 
             const lastInterviewerTurn = this.session.getLastInterviewerTurn();
-            const intentResult = await classifyIntent(
+            // Auto-answers already know the question type (screenHint); skip the slower intent model
+            const intentResult = screenHint ? undefined : await classifyIntent(
                 lastInterviewerTurn,
                 preparedTranscript,
                 this.session.getAssistantResponseHistory().length
             );
+            if (!isCurrent()) return null;
 
-            console.log(`[IntelligenceEngine] Temporal RAG: ${temporalContext.previousResponses.length} responses, tone: ${temporalContext.toneSignals[0]?.type || 'neutral'}, intent: ${intentResult.intent}${imagePaths?.length ? `, with ${imagePaths.length} image(s)` : ''}`);
+            console.log(`[IntelligenceEngine] Temporal RAG: ${temporalContext.previousResponses.length} responses, tone: ${temporalContext.toneSignals[0]?.type || 'neutral'}, intent: ${intentResult?.intent ?? 'from question type'}${imagePaths?.length ? `, with ${imagePaths.length} image(s)` : ''}`);
 
             let fullAnswer = "";
             const stream = this.whatToAnswerLLM.generateStream(preparedTranscript, temporalContext, intentResult, imagePaths, screenHint);
 
+            const startedAt = Date.now();
+            let firstTokenAt = 0;
             for await (const token of stream) {
+                // A newer question took over: stop this answer (leaving the loop also closes the request)
+                if (!isCurrent()) {
+                    console.log('[IntelligenceEngine] Answer replaced by a newer question.');
+                    return null;
+                }
+                if (!firstTokenAt) firstTokenAt = Date.now();
                 this.emit('suggested_answer_token', token, question || 'inferred', confidence);
                 fullAnswer += token;
             }
+            if (!isCurrent()) return null;
+            console.log(`[IntelligenceEngine] Answer: first words after ${firstTokenAt ? firstTokenAt - startedAt : -1} ms, done after ${Date.now() - startedAt} ms`);
 
             if (!fullAnswer || fullAnswer.trim().length < 5) {
                 throw new Error('The AI model sent back an empty answer.');
@@ -311,6 +337,7 @@ export class IntelligenceEngine extends EventEmitter {
             return fullAnswer;
 
         } catch (error) {
+            if (!isCurrent()) return null;
             // Cueline: show why it failed instead of a made-up "Could you repeat that?" answer
             console.error('[IntelligenceEngine] Answer failed:', error);
             this.emit('error', new Error(describeAiError(error)), 'what_to_say');

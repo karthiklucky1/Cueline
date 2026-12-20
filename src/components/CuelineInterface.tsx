@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useLayoutEffect } from 'react';
+import React, { useState, useEffect, useRef, useLayoutEffect, useMemo } from 'react';
 import {
     Sparkles,
     Pencil,
@@ -25,7 +25,10 @@ import {
     Link,
     Code,
     Copy,
-    Check
+    Check,
+    ChevronLeft,
+    ChevronRight,
+    Keyboard
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
@@ -34,7 +37,7 @@ import { vscDarkPlus } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import TopPill from './ui/TopPill';
 import RollingTranscript from './ui/RollingTranscript';
 import ConversationPane, { ConversationLine } from './ui/ConversationPane';
-import { classifyQuestion, isLikelyQuestion, lastSentences } from '../../electron/autodetect/questionDetector';
+import { classifyQuestion, isLikelyQuestion, lastSentences, questionSimilarity } from '../../electron/autodetect/questionDetector';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
@@ -53,13 +56,25 @@ interface Message {
     isCode?: boolean;
     intent?: string;
     qtype?: string;
+    /** auto_skip: the earlier question this one repeats */
+    skipOf?: string;
+}
+
+/** Cueline: one question and its answer, shown one at a time in the answer column. */
+interface AnswerCard {
+    id: string;
+    question?: string;
+    qtype?: string;
+    preview?: string;
+    body: Message[];
 }
 
 interface CuelineInterfaceProps {
     onEndMeeting?: () => void;
 }
 
-const CuelineInterface: React.FC<CuelineInterfaceProps> = ({ onEndMeeting }) => {
+// onEndMeeting is no longer used here: ending keeps the top bar (see handleEndSession)
+const CuelineInterface: React.FC<CuelineInterfaceProps> = () => {
     const [isExpanded, setIsExpanded] = useState(true);
     const [inputValue, setInputValue] = useState('');
     const { shortcuts, isShortcutPressed } = useShortcuts();
@@ -76,6 +91,12 @@ const CuelineInterface: React.FC<CuelineInterfaceProps> = ({ onEndMeeting }) => 
     // Cueline practice mode: the computer reads interview questions aloud
     const [practice, setPractice] = useState<{ running: boolean; index?: number; total?: number; expect?: string; finished?: boolean; summary?: { total: number; heard: number; rightType: number; answered: number; echoLeaks: number; speed?: 'normal' | 'double' | 'off' }; report?: string }>({ running: false });
     const [reportCopied, setReportCopied] = useState(false);
+    // Cueline top bar and answer column
+    const [listeningPaused, setListeningPaused] = useState(false);
+    const [sessionEnded, setSessionEnded] = useState(false);
+    const [viewIndex, setViewIndex] = useState<number | null>(null); // null = newest answer
+    const [showComposer, setShowComposer] = useState(false);
+    const [repeatNoteFor, setRepeatNoteFor] = useState<string | null>(null);
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
     const [conversationContext, setConversationContext] = useState<string>('');
     const [isManualRecording, setIsManualRecording] = useState(false);
@@ -281,6 +302,11 @@ const CuelineInterface: React.FC<CuelineInterfaceProps> = ({ onEndMeeting }) => 
         const unsubscribe = window.electronAPI.onSessionReset(() => {
             console.log('[CuelineInterface] Resetting session state...');
             setMessages([]);
+            setConversation([]);
+            setViewIndex(null);
+            setRepeatNoteFor(null);
+            setSessionEnded(false);
+            setListeningPaused(false);
             setInputValue('');
             setAttachedContext([]);
             setManualTranscript('');
@@ -413,7 +439,8 @@ const CuelineInterface: React.FC<CuelineInterfaceProps> = ({ onEndMeeting }) => 
             setIsExpanded(true);
             const q = info.question.length > 160 ? `${info.question.slice(0, 157)}...` : info.question;
             const text = info.kind === 'chat' ? 'From the chat' : info.kind === 'screen' ? 'From your screen' : q;
-            setMessages(prev => [...prev, {
+            setMessages(prev => [...prev.map(m => m.isStreaming && m.intent === 'what_to_answer'
+                ? { ...m, isStreaming: false, text: `${m.text} …` } : m), {
                 id: `auto-${Date.now()}`,
                 role: 'user',
                 text,
@@ -429,8 +456,9 @@ const CuelineInterface: React.FC<CuelineInterfaceProps> = ({ onEndMeeting }) => 
             setMessages(prev => [...prev, {
                 id: `skip-${Date.now()}`,
                 role: 'system',
-                text: `Same question as before ("${prevQ}"), so the answer above still works.`,
-                intent: 'auto_skip'
+                text: `Same question as before ("${prevQ}").`,
+                intent: 'auto_skip',
+                skipOf: info.previous
             }]);
         }));
 
@@ -438,6 +466,8 @@ const CuelineInterface: React.FC<CuelineInterfaceProps> = ({ onEndMeeting }) => 
             setPractice(state);
             if (state.running) setIsExpanded(true);
         }));
+
+        cleanups.push(window.electronAPI.onListening((state) => setListeningPaused(state.paused)));
 
         cleanups.push(window.electronAPI.onAudioStatus((status) => {
             setAudioIssue({ source: status.source, message: status.message });
@@ -1284,11 +1314,9 @@ Provide only the answer, nothing else.`;
             const parts = msg.text.split(/(```[\s\S]*?(?:```|$))/g);
 
             return (
-                <div className="bg-white/5 border border-white/10 rounded-lg p-3 my-1">
-                    <div className="flex items-center gap-2 mb-2 text-emerald-400 font-semibold text-xs uppercase tracking-wide">
-                        <span>Say this</span>
-                    </div>
-                    <div className="text-slate-100 text-[14px] leading-relaxed">
+                <div>
+                    {/* Cueline: no "Say this" box; the answer column header already says what this is */}
+                    <div className="text-slate-100 text-[13.5px] leading-[1.6]">
                         {parts.map((part, i) => {
                             if (part.startsWith('```')) {
                                 // Robust matching: handles unclosed blocks for streaming (```...$)
@@ -1346,8 +1374,8 @@ Provide only the answer, nothing else.`;
                                         remarkPlugins={[remarkGfm, remarkMath]}
                                         rehypePlugins={[rehypeKatex]}
                                         components={{
-                                            p: ({ node, ...props }: any) => <p className="mb-2 last:mb-0" {...props} />,
-                                            strong: ({ node, ...props }: any) => <strong className="font-bold text-emerald-100" {...props} />,
+                                            p: ({ node, ...props }: any) => <p className="mb-2.5 last:mb-0" {...props} />,
+                                            strong: ({ node, ...props }: any) => <strong className="font-semibold text-amber-200" {...props} />,
                                             em: ({ node, ...props }: any) => <em className="italic text-emerald-200/80" {...props} />,
                                             ul: ({ node, ...props }: any) => <ul className="list-disc ml-4 mb-2 space-y-1" {...props} />,
                                             ol: ({ node, ...props }: any) => <ol className="list-decimal ml-4 mb-2 space-y-1" {...props} />,
@@ -1559,8 +1587,115 @@ Provide only the answer, nothing else.`;
         return () => window.removeEventListener('keydown', handleGeneralKeyDown);
     }, [isShortcutPressed]);
 
+    // ---- Cueline: answers as cards, one shown at a time ----
+    const cards = useMemo<AnswerCard[]>(() => {
+        const out: AnswerCard[] = [];
+        for (const m of messages) {
+            if (m.intent === 'auto_skip') continue;
+            if (m.intent === 'auto_trigger') {
+                out.push({
+                    id: m.id, question: m.text, preview: m.screenshotPreview, body: [],
+                    qtype: m.qtype || (m.text === 'From the chat' ? 'Chat' : m.text === 'From your screen' ? 'Screen' : 'Question'),
+                });
+                continue;
+            }
+            if (m.role === 'user') {
+                out.push({ id: m.id, question: m.text, qtype: 'You asked', preview: m.screenshotPreview, body: [] });
+                continue;
+            }
+            const last = out[out.length - 1];
+            const startsNew = !last || (m.intent === 'what_to_answer' && last.body.some(b => b.intent === 'what_to_answer'));
+            if (startsNew) out.push({ id: m.id, qtype: m.intent === 'what_to_answer' ? 'Answer' : undefined, body: [m] });
+            else last.body.push(m);
+        }
+        return out;
+    }, [messages]);
+
+    const shownIndex = cards.length === 0 ? -1 : viewIndex === null ? cards.length - 1 : Math.min(viewIndex, cards.length - 1);
+    const shownCard = shownIndex >= 0 ? cards[shownIndex] : undefined;
+
+    // A new question always brings you to the newest answer
+    useEffect(() => {
+        setViewIndex(null);
+    }, [cards.length]);
+
+    // Each answer starts at its top; it doesn't scroll away while it is being written
+    useEffect(() => {
+        scrollContainerRef.current?.scrollTo({ top: 0 });
+    }, [shownCard?.id]);
+
+    // Asked again: show the earlier answer instead of a new one
+    useEffect(() => {
+        const last = messages[messages.length - 1];
+        if (!last || last.intent !== 'auto_skip' || !last.skipOf) return;
+        let best = -1, bestScore = 0;
+        cards.forEach((c, i) => {
+            const score = c.question ? questionSimilarity(c.question, last.skipOf!) : 0;
+            if (score > bestScore) { best = i; bestScore = score; }
+        });
+        if (best >= 0) {
+            setViewIndex(best);
+            setRepeatNoteFor(cards[best].id);
+            setIsExpanded(true);
+        }
+    }, [messages]);
+
+    const cardText = (c: AnswerCard) => c.body.map(b => b.text).join('\n\n');
+
+    const handleEndSession = async () => {
+        setIsExpanded(false);
+        setSessionEnded(true);
+        setListeningPaused(false);
+        try {
+            await window.electronAPI.endMeeting();
+        } catch (e) {
+            console.error('[CuelineInterface] End session failed:', e);
+        }
+    };
+
+    const handleStartNewSession = async () => {
+        const inputDeviceId = localStorage.getItem('preferredInputDeviceId');
+        let outputDeviceId = localStorage.getItem('preferredOutputDeviceId');
+        if (localStorage.getItem('useExperimentalSckBackend') === 'true') outputDeviceId = 'sck';
+        localStorage.setItem('cueline_last_meeting_start', Date.now().toString());
+        const r = await window.electronAPI.startMeeting({ audio: { inputDeviceId, outputDeviceId } });
+        if (r?.success) {
+            setSessionEnded(false);
+            setIsExpanded(true);
+        } else {
+            setAudioIssue({ source: 'New session', message: r?.error || 'Could not start a new session.' });
+        }
+    };
+
+    const handlePauseToggle = async () => {
+        try {
+            setListeningPaused(listeningPaused ? await window.electronAPI.resumeListening() : await window.electronAPI.pauseListening());
+        } catch (e) {
+            console.error('[CuelineInterface] Pause/continue failed:', e);
+        }
+    };
+
+    const thinkingDots = (
+        <div className="px-4 py-3 flex gap-1.5">
+            <div className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+            <div className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+            <div className="w-1.5 h-1.5 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+        </div>
+    );
+
     return (
         <div ref={contentRef} className="flex flex-col items-center w-fit mx-auto h-fit min-h-0 bg-transparent p-0 rounded-[24px] font-sans text-slate-200 gap-2">
+
+            <TopPill
+                expanded={isExpanded}
+                paused={listeningPaused}
+                ended={sessionEnded}
+                onToggle={() => setIsExpanded(!isExpanded)}
+                onPauseToggle={handlePauseToggle}
+                onEnd={handleEndSession}
+                onStartNew={handleStartNewSession}
+                onClose={() => window.electronAPI.setWindowMode('launcher')}
+            />
 
             {audioIssue && (
                 <div className="max-w-[560px] px-3 py-1.5 rounded-xl text-[11px] font-medium bg-red-950/85 text-red-200 border border-red-500/40 flex items-start gap-2">
@@ -1614,124 +1749,88 @@ Provide only the answer, nothing else.`;
                 </div>
             )}
 
+            {/* Cueline: the panel. Minimize keeps only the top bar (listening goes on). */}
             <AnimatePresence>
-                {isExpanded && (
+                {isExpanded && !sessionEnded && (
                     <motion.div
-                        initial={{ opacity: 0, y: 20, scale: 0.95 }}
+                        initial={{ opacity: 0, y: 12, scale: 0.97 }}
                         animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={{ opacity: 0, y: 20, scale: 0.95 }}
-                        transition={{ duration: 0.3, ease: "easeInOut" }}
+                        exit={{ opacity: 0, y: 12, scale: 0.97 }}
+                        transition={{ duration: 0.25, ease: "easeInOut" }}
                         className="flex flex-col items-center gap-2 w-full"
                     >
-                        <TopPill
-                            expanded={isExpanded}
-                            onToggle={() => setIsExpanded(!isExpanded)}
-                            onQuit={() => onEndMeeting ? onEndMeeting() : window.electronAPI.quitApp()}
-                        />
                         <div className={`
                     relative ${showTranscript ? 'w-[860px]' : 'w-[600px]'} max-w-full
                     bg-[#1E1E1E]/95
                     backdrop-blur-2xl
                     border border-white/10
                     shadow-2xl shadow-black/40
-                    rounded-[24px] 
-                    overflow-hidden 
+                    rounded-[24px]
+                    overflow-hidden
                     flex flex-col
                     draggable-area
                 `}>
-
-
-
-
-                            {/* Rolling Transcript Bar - Single-line interviewer speech */}
-                            {/* Cueline: two columns — conversation on the left, answers on the right */}
-                            <div className={`flex w-full min-h-0 ${showTranscript && (conversation.length > 0 || messages.length > 0) ? 'h-[clamp(240px,36vh,400px)]' : ''}`}>
+                            {/* Left: who said what. Right: one answer at a time, fixed size so nothing jumps. */}
+                            <div className={`flex w-full min-h-0 ${showTranscript || cards.length > 0 || isProcessing ? 'h-[clamp(280px,40vh,420px)]' : ''}`}>
                                 {showTranscript && <ConversationPane lines={conversation} />}
                                 <div className="flex-1 min-w-0 flex flex-col min-h-0">
-                                {/* Chat History - Only show if there are messages OR active states */}
-                                {(messages.length > 0 || isManualRecording || isProcessing) && (
-                                    <div ref={scrollContainerRef} className="flex-1 overflow-y-auto p-4 space-y-3 max-h-[clamp(300px,35vh,450px)] no-drag" style={{ scrollbarWidth: 'none' }}>
-                                        {messages.map((msg) => msg.intent === 'auto_trigger' ? (
-                                            <div key={msg.id} className="flex items-start gap-2 text-[11.5px] text-amber-200/80 animate-fade-in-up">
-                                                <span className="shrink-0 px-1.5 py-[1px] rounded bg-amber-500/15 text-amber-300 text-[9.5px] font-semibold uppercase tracking-wider">{msg.qtype || (msg.text === 'From the chat' ? 'Chat' : msg.text === 'From your screen' ? 'Screen' : 'Question')}</span>
-                                                <span className="leading-snug">{msg.text}</span>
-                                            </div>
-                                        ) : (
-                                            <div key={msg.id} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'} animate-fade-in-up`}>
-                                                <div className={`
-                          ${msg.role === 'user' ? 'max-w-[72.25%] px-[13.6px] py-[10.2px]' : 'max-w-[95%] px-1 py-1'} text-[13px] leading-relaxed relative group whitespace-pre-wrap
-                          ${msg.role === 'user'
-                                                        ? 'bg-amber-600/20 backdrop-blur-md border border-amber-500/30 text-amber-100 rounded-[20px] rounded-tr-[4px] shadow-sm font-medium'
-                                                        : ''
-                                                    }
-                          ${msg.role === 'system'
-                                                        ? 'text-slate-200 font-normal'
-                                                        : ''
-                                                    }
-                          ${msg.role === 'interviewer'
-                                                        ? 'text-white/40 italic pl-0 text-[13px]'
-                                                        : ''
-                                                    }
-                        `}>
-                                                    {msg.role === 'interviewer' && (
-                                                        <div className="flex items-center gap-1.5 mb-1 text-[10px] text-slate-600 font-medium uppercase tracking-wider">
-                                                            Interviewer
-                                                            {msg.isStreaming && <span className="w-1 h-1 bg-green-500 rounded-full animate-pulse" />}
-                                                        </div>
+                                    {shownCard ? (
+                                        <>
+                                            <div className="flex items-start gap-2 px-4 pt-3 pb-2 border-b border-white/[0.06]">
+                                                {shownCard.qtype && (
+                                                    <span className="shrink-0 mt-[1px] px-1.5 py-[1px] rounded bg-amber-500/15 text-amber-300 text-[9.5px] font-semibold uppercase tracking-wider">{shownCard.qtype}</span>
+                                                )}
+                                                <span
+                                                    className="flex-1 min-w-0 text-[11.5px] leading-snug text-amber-100/80"
+                                                    style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}
+                                                    title={shownCard.question}
+                                                >
+                                                    {shownCard.question || 'Suggested answer'}
+                                                </span>
+                                                <div className="shrink-0 flex items-center gap-0.5 text-[10.5px] text-slate-400 no-drag">
+                                                    {cards.length > 1 && (
+                                                        <>
+                                                            <button
+                                                                disabled={shownIndex <= 0}
+                                                                onClick={() => { setRepeatNoteFor(null); setViewIndex(shownIndex - 1); }}
+                                                                className="p-0.5 rounded hover:bg-white/10 hover:text-white disabled:opacity-25 disabled:hover:bg-transparent"
+                                                                title="Earlier answer"
+                                                            >
+                                                                <ChevronLeft className="w-3.5 h-3.5" />
+                                                            </button>
+                                                            <span className="tabular-nums min-w-[28px] text-center">{shownIndex + 1}/{cards.length}</span>
+                                                            <button
+                                                                disabled={shownIndex >= cards.length - 1}
+                                                                onClick={() => { setRepeatNoteFor(null); setViewIndex(shownIndex + 1 >= cards.length - 1 ? null : shownIndex + 1); }}
+                                                                className="p-0.5 rounded hover:bg-white/10 hover:text-white disabled:opacity-25 disabled:hover:bg-transparent"
+                                                                title="Newer answer"
+                                                            >
+                                                                <ChevronRight className="w-3.5 h-3.5" />
+                                                            </button>
+                                                        </>
                                                     )}
-                                                    {msg.role === 'user' && msg.hasScreenshot && (
-                                                        <div className="flex items-center gap-1 text-[10px] opacity-70 mb-1 border-b border-white/10 pb-1">
-                                                            <Image className="w-2.5 h-2.5" />
-                                                            <span>Screenshot attached</span>
-                                                        </div>
-                                                    )}
-                                                    {msg.role === 'system' && !msg.isStreaming && (
-                                                        <button
-                                                            onClick={() => handleCopy(msg.text)}
-                                                            className="absolute top-2 right-2 p-1.5 bg-black/40 hover:bg-black/60 text-slate-400 hover:text-white rounded-md opacity-0 group-hover:opacity-100 transition-opacity"
-                                                            title="Copy to clipboard"
-                                                        >
-                                                            <Copy className="w-3.5 h-3.5" />
+                                                    {shownCard.body.length > 0 && (
+                                                        <button onClick={() => handleCopy(cardText(shownCard))} className="ml-1 p-1 rounded hover:bg-white/10 hover:text-white" title="Copy answer">
+                                                            <Copy className="w-3 h-3" />
                                                         </button>
                                                     )}
-                                                    {renderMessageText(msg)}
                                                 </div>
                                             </div>
-                                        ))}
-
-                                        {/* Active Recording State with Live Transcription */}
-                                        {isManualRecording && (
-                                            <div className="flex flex-col items-end gap-1 animate-in fade-in slide-in-from-bottom-2 duration-300">
-                                                {/* Live transcription preview */}
-                                                {(manualTranscript || voiceInput) && (
-                                                    <div className="max-w-[85%] px-3.5 py-2.5 bg-emerald-500/10 border border-emerald-500/20 rounded-[18px] rounded-tr-[4px]">
-                                                        <span className="text-[13px] text-emerald-300">
-                                                            {voiceInput}{voiceInput && manualTranscript ? ' ' : ''}{manualTranscript}
-                                                        </span>
-                                                    </div>
+                                            {repeatNoteFor === shownCard.id && (
+                                                <div className="px-4 pt-2 text-[10.5px] text-emerald-300/90">Asked again, so here's your earlier answer.</div>
+                                            )}
+                                            <div ref={scrollContainerRef} className="flex-1 overflow-y-auto px-4 py-3 no-drag" style={{ scrollbarWidth: 'thin' }}>
+                                                {shownCard.preview && (
+                                                    <img src={shownCard.preview} alt="" className="max-h-20 rounded-md border border-white/10 mb-2" />
                                                 )}
-                                                <div className="px-3 py-2 flex gap-1.5 items-center">
-                                                    <div className="w-2 h-2 bg-emerald-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                                                    <div className="w-2 h-2 bg-emerald-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                                                    <div className="w-2 h-2 bg-emerald-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
-                                                    <span className="text-[10px] text-emerald-400/70 ml-1">Listening...</span>
-                                                </div>
+                                                {shownCard.body.length === 0 ? thinkingDots : shownCard.body.map(m => (
+                                                    <div key={m.id} className="text-[13px] leading-relaxed text-slate-200">
+                                                        {renderMessageText(m)}
+                                                    </div>
+                                                ))}
                                             </div>
-                                        )}
-
-                                        {isProcessing && (
-                                            <div className="flex justify-start">
-                                                <div className="px-3 py-2 flex gap-1.5">
-                                                    <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-                                                    <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-                                                    <div className="w-2 h-2 bg-slate-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
-                                                </div>
-                                            </div>
-                                        )}
-                                        <div ref={messagesEndRef} />
-                                    </div>
-                                )}
-                                    {showTranscript && messages.length === 0 && !isManualRecording && !isProcessing && (
+                                        </>
+                                    ) : isProcessing ? thinkingDots : (
                                         <div className="px-4 py-3 text-[11.5px] text-slate-500">
                                             Answers show up here when a question is asked.{' '}
                                             {!practice.running && (
@@ -1747,41 +1846,9 @@ Provide only the answer, nothing else.`;
                                 </div>
                             </div>
 
-                            {/* Quick Actions - Minimal & Clean */}
-                            <div className={`flex flex-nowrap justify-center items-center gap-1.5 px-4 pb-3 overflow-x-hidden ${rollingTranscript && showTranscript ? 'pt-1' : 'pt-3'}`}>
-                                <button onClick={handleWhatToSay} className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-medium text-slate-400 bg-white/5 border border-white/0 hover:text-slate-200 hover:bg-white/10 hover:border-white/5 transition-all active:scale-95 duration-200 interaction-base interaction-press whitespace-nowrap shrink-0">
-                                    <Pencil className="w-3 h-3 opacity-70" /> What to answer?
-                                </button>
-                                <button onClick={() => handleFollowUp('shorten')} className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-medium text-slate-400 bg-white/5 border border-white/0 hover:text-slate-200 hover:bg-white/10 hover:border-white/5 transition-all active:scale-95 duration-200 interaction-base interaction-press whitespace-nowrap shrink-0">
-                                    <MessageSquare className="w-3 h-3 opacity-70" /> Shorten
-                                </button>
-                                <button onClick={handleRecap} className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-medium text-slate-400 bg-white/5 border border-white/0 hover:text-slate-200 hover:bg-white/10 hover:border-white/5 transition-all active:scale-95 duration-200 interaction-base interaction-press whitespace-nowrap shrink-0">
-                                    <RefreshCw className="w-3 h-3 opacity-70" /> Recap
-                                </button>
-                                <button onClick={handleFollowUpQuestions} className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-medium text-slate-400 bg-white/5 border border-white/0 hover:text-slate-200 hover:bg-white/10 hover:border-white/5 transition-all active:scale-95 duration-200 interaction-base interaction-press whitespace-nowrap shrink-0">
-                                    <HelpCircle className="w-3 h-3 opacity-70" /> Follow Up Question
-                                </button>
-                                <button
-                                    onClick={handleAnswerNow}
-                                    className={`flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-medium transition-all active:scale-95 duration-200 interaction-base interaction-press min-w-[74px] whitespace-nowrap shrink-0 ${isManualRecording
-                                        ? 'bg-red-500/10 text-red-400 ring-1 ring-red-500/20'
-                                        : 'bg-white/5 text-slate-400 hover:text-emerald-400 hover:bg-emerald-500/10'
-                                        }`}
-                                >
-                                    {isManualRecording ? (
-                                        <>
-                                            <div className="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" />
-                                            Stop
-                                        </>
-                                    ) : (
-                                        <><Zap className="w-3 h-3 opacity-70" /> Answer</>
-                                    )}
-                                </button>
-                            </div>
-
-                            {/* Input Area */}
-                            <div className="p-3 pt-0">
-                                {/* Latent Context Preview (Attached Screenshot) */}
+                            {/* Typing box: hidden until you need it */}
+                            {(showComposer || attachedContext.length > 0) && (
+                                <div className="px-3 pt-2 border-t border-white/[0.06] no-drag">
                                 {attachedContext.length > 0 && (
                                     <div className="mb-2 bg-white/5 border border-white/10 rounded-lg p-2 transition-all duration-200">
                                         <div className="flex items-center justify-between mb-1.5">
@@ -1814,62 +1881,48 @@ Provide only the answer, nothing else.`;
                                                 </div>
                                             ))}
                                         </div>
-                                        <span className="text-[10px] text-slate-400">Ask a question or click Answer</span>
+                                        <span className="text-[10px] text-slate-400">Type a question, or click Answer now</span>
                                     </div>
                                 )}
-
-                                <div className="relative group">
-                                    <input
-                                        ref={textInputRef}
-                                        type="text"
-                                        value={inputValue}
-                                        onChange={(e) => setInputValue(e.target.value)}
-                                        onKeyDown={(e) => e.key === 'Enter' && handleManualSubmit()}
-
-                                        className="
-                                    w-full 
-                                    bg-[#1E1E1E] 
-                                    hover:bg-[#252525] 
-                                    focus:bg-[#1E1E1E]
-                                    border border-white/5 
-                                    focus:border-white/10
-                                    focus:ring-1 focus:ring-white/10
-                                    rounded-xl 
-                                    pl-3 pr-10 py-2.5 
-                                    text-slate-200 
-                                    focus:outline-none 
-                                    transition-all duration-200 ease-sculpted
-                                    text-[13px] leading-relaxed
-                                    placeholder:text-slate-500
-                                "
-                                    />
-
-                                    {/* Custom Rich Placeholder */}
-                                    {!inputValue && (
-                                        <div className="absolute left-3 top-1/2 -translate-y-1/2 flex items-center gap-1.5 pointer-events-none text-[13px] text-slate-400">
-                                            <span>Ask anything on screen or conversation, or</span>
-                                            <div className="flex items-center gap-1 opacity-80">
-                                                {(shortcuts.selectiveScreenshot || ['⌘', 'Shift', 'H']).map((key, i) => (
-                                                    <React.Fragment key={i}>
-                                                        {i > 0 && <span className="text-[10px]">+</span>}
-                                                        <kbd className="px-1.5 py-0.5 rounded border border-white/10 bg-white/5 text-[10px] font-sans min-w-[20px] text-center">{key}</kbd>
-                                                    </React.Fragment>
-                                                ))}
-                                            </div>
-                                            <span>for selective screenshot</span>
-                                        </div>
-                                    )}
-
-                                    {!inputValue && (
-                                        <div className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1 pointer-events-none opacity-20">
-                                            <span className="text-[10px]">↵</span>
-                                        </div>
-                                    )}
+                                    <div className="flex items-center gap-2">
+                                        <input
+                                            ref={textInputRef}
+                                            type="text"
+                                            value={inputValue}
+                                            onChange={(e) => setInputValue(e.target.value)}
+                                            onKeyDown={(e) => e.key === 'Enter' && handleManualSubmit()}
+                                            placeholder="Type a question or paste a coding problem, then Enter"
+                                            className="flex-1 bg-[#161616] border border-white/5 focus:border-white/15 rounded-lg px-3 py-2 text-[12.5px] text-slate-200 placeholder:text-slate-500 focus:outline-none"
+                                        />
+                                        <button
+                                            onClick={handleManualSubmit}
+                                            disabled={!inputValue.trim()}
+                                            className={`w-7 h-7 rounded-full flex items-center justify-center interaction-base interaction-press ${inputValue.trim() ? 'bg-[#F5A524] text-white hover:bg-[#B86E00]' : 'bg-white/5 text-white/20 cursor-not-allowed'}`}
+                                            title="Send"
+                                        >
+                                            <ArrowRight className="w-3.5 h-3.5" />
+                                        </button>
+                                    </div>
                                 </div>
+                            )}
 
-                                {/* Bottom Row */}
-                                <div className="flex items-center justify-between mt-3 px-0.5">
-                                    <div className="flex items-center gap-1.5">
+                            {/* Footer: one main action, the rest tucked away */}
+                            <div className="flex items-center gap-1.5 px-3 py-2 border-t border-white/[0.06]">
+                                <button
+                                    onClick={handleWhatToSay}
+                                    className="flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium text-amber-200 bg-amber-500/10 hover:bg-amber-500/20 transition-colors interaction-base interaction-press whitespace-nowrap"
+                                    title="Answer the latest question now"
+                                >
+                                    <Zap className="w-3 h-3" /> Answer now
+                                </button>
+                                <button
+                                    onClick={() => { const next = !showComposer; setShowComposer(next); if (next) setTimeout(() => textInputRef.current?.focus(), 50); }}
+                                    className={`flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium transition-colors interaction-base interaction-press whitespace-nowrap ${showComposer ? 'bg-white/10 text-white' : 'text-slate-400 bg-white/5 hover:bg-white/10 hover:text-slate-200'}`}
+                                    title="Type a question"
+                                >
+                                    <Keyboard className="w-3 h-3" /> Type
+                                </button>
+                                <div className="flex-1" />
                                         <button
                                             onClick={(e) => {
                                                 // Calculate position for detached window
@@ -1884,9 +1937,9 @@ Provide only the answer, nothing else.`;
                                                 window.electronAPI.toggleModelSelector({ x, y });
                                             }}
                                             className={`
-                                                flex items-center gap-2 px-3 py-1.5 
+                                                flex items-center gap-2 px-2.5 py-1 
                                                 border border-white/10 rounded-lg transition-colors 
-                                                text-xs font-medium w-[140px]
+                                                text-xs font-medium w-[130px]
                                                 interaction-base interaction-press
                                                 bg-black/20 text-white/70 hover:bg-white/5 hover:text-white
                                             `}
@@ -1905,9 +1958,6 @@ Provide only the answer, nothing else.`;
                                             </span>
                                             <ChevronDown size={14} className="shrink-0 transition-transform" />
                                         </button>
-
-                                        <div className="w-px h-3 bg-white/10 mx-1" />
-
                                         {/* Settings Gear */}
                                         <div className="relative">
                                             <button
@@ -1945,23 +1995,6 @@ Provide only the answer, nothing else.`;
                                             </button>
                                         </div>
 
-                                    </div>
-
-                                    <button
-                                        onClick={handleManualSubmit}
-                                        disabled={!inputValue.trim()}
-                                        className={`
-                                    w-7 h-7 rounded-full flex items-center justify-center 
-                                    interaction-base interaction-press
-                                    ${inputValue.trim()
-                                                ? 'bg-[#F5A524] text-white shadow-lg shadow-amber-500/20 hover:bg-[#B86E00]'
-                                                : 'bg-white/5 text-white/10 cursor-not-allowed'
-                                            }
-                                `}
-                                    >
-                                        <ArrowRight className="w-3.5 h-3.5" />
-                                    </button>
-                                </div>
                             </div>
                         </div>
                     </motion.div>

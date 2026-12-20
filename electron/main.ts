@@ -140,6 +140,8 @@ export class AppState {
   // When the other side last made a sound, and since when their words are still coming in
   private lastSystemSoundAt = 0
   private otherSidePendingSince = 0
+  // Top bar Pause: audio off, session (transcript, answers) kept
+  private isListeningPaused = false
   // Sample rates the speech services were told (must match the audio, or it plays at the wrong speed)
   private sysSttRate = 0
   private micSttRate = 0
@@ -281,6 +283,7 @@ export class AppState {
       showOverlayInactive: () => this.getWindowHelper().showOverlayInactive(),
       setOverlayOpacity: (opacity) => this.getWindowHelper().setOverlayOpacity(opacity),
       broadcast: (channel, payload) => this.broadcast(channel, payload),
+      cancelAnswer: () => this.intelligenceManager.cancelWhatToSay(),
       getAudioRates: () => ({ systemRate: this.systemAudioCapture?.getSampleRate() ?? 0, sttRate: this.sysSttRate }),
     })
 
@@ -1056,6 +1059,8 @@ export class AppState {
     console.log('[Main] Starting Meeting...', metadata);
 
     this.isMeetingActive = true;
+    this.isListeningPaused = false;
+    this.broadcast('cueline:listening', { paused: false });
     this.echoFilter.reset();
     this.liveCall?.onMeetingStart();
     if (metadata) {
@@ -1104,9 +1109,43 @@ export class AppState {
     }, 0); // Defer to next event loop tick — ensures IPC response reaches renderer before audio init
   }
 
+  /** Top bar Pause: stop listening but keep this session (transcript and answers). */
+  public pauseListening(): boolean {
+    if (!this.isMeetingActive || this.isListeningPaused) return this.isListeningPaused;
+    console.log('[Main] Listening paused');
+    this.isListeningPaused = true;
+    this.liveCall?.onListeningPaused();
+    this.systemAudioCapture?.stop();
+    this.googleSTT?.stop();
+    this.microphoneCapture?.stop();
+    this.googleSTT_User?.stop();
+    this.broadcast('cueline:listening', { paused: true });
+    return true;
+  }
+
+  /** Top bar Continue: listen again in the same session. */
+  public resumeListening(): boolean {
+    if (!this.isMeetingActive || !this.isListeningPaused) return false;
+    console.log('[Main] Listening resumed');
+    this.isListeningPaused = false;
+    this.echoFilter.reset();
+    try {
+      this.systemAudioCapture?.start();
+      this.googleSTT?.start();
+      this.microphoneCapture?.start();
+      this.googleSTT_User?.start();
+      for (const ms of [1500, 4000]) setTimeout(() => this.syncAudioRates(), ms);
+    } catch (err) {
+      this.reportAudioIssue('Audio start', err as Error);
+    }
+    this.broadcast('cueline:listening', { paused: false });
+    return false;
+  }
+
   public async endMeeting(): Promise<void> {
     console.log('[Main] Ending Meeting...');
     this.isMeetingActive = false; // Block new data immediately
+    this.isListeningPaused = false;
     this.liveCall?.onMeetingEnd();
 
     // 3. Stop System Audio

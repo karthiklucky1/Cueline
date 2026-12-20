@@ -54,13 +54,14 @@ test('rephrased questions are repeats; different questions are not', () => {
 });
 
 // --- controller with a fake clock -------------------------------------------
-function harness() {
+function harness(quickPauseMs = 1000) {
   let now = 0;
   let pending: { fn: () => void; at: number } | null = null;
   const fired: AutoTrigger[] = [];
   const skipped: AutoSkip[] = [];
   const c = new AutoAnswerController(t => fired.push(t), s => skipped.push(s), {
     pauseMs: 1000,
+    quickPauseMs,
     now: () => now,
     setTimer: (fn, ms) => (pending = { fn, at: now + ms }),
     clearTimer: () => { pending = null; },
@@ -245,4 +246,16 @@ test('a misheard verb still counts as a question', () => {
     assert.equal(isLikelyQuestion('Could you introduce yourself.'), true);
     assert.equal(isLikelyQuestion('Thanks for telling us about yourself.'), false);
     assert.equal(isLikelyQuestion('My manager told me about your project.'), false);
+});
+
+test('a clear question mark gets a quicker answer; a statement still waits the full pause', () => {
+  const h = harness(300);
+  h.say('interviewer', 'How did you handle it?');
+  h.advance(300);
+  assert.equal(h.fired.length, 1, 'quick after a clear question');
+  h.say('interviewer', 'Walk me through your last project.');
+  h.advance(300);
+  assert.equal(h.fired.length, 1, 'no question mark: normal pause');
+  h.advance(700);
+  assert.equal(h.fired.length, 2);
 });

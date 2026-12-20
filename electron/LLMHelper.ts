@@ -231,6 +231,15 @@ export class LLMHelper {
     return this.isClaudeModel(id) && !this.missingModels.has(id) ? id : this.claudeFallbackModel;
   }
 
+  /**
+   * Claude system prompt. Long ones (instructions + resume + job description) are marked for
+   * prompt caching, so later answers in the same interview start faster and cost less.
+   */
+  private claudeSystem(systemPrompt: string): any {
+    if (systemPrompt.length < 3000) return systemPrompt;
+    return [{ type: 'text', text: systemPrompt, cache_control: { type: 'ephemeral' } }];
+  }
+
   /** The picked model's provider if it has a key, else the first provider that does. */
   private pickCloudRoute(): 'openai' | 'claude' | 'groq' | 'gemini' | null {
     const id = this.currentModelId;
@@ -1198,7 +1207,7 @@ ANSWER DIRECTLY:`;
     const response = await this.claudeClient.messages.create({
       model: this.activeClaudeModel(),
       max_tokens: CLAUDE_MAX_OUTPUT_TOKENS,
-      ...(systemPrompt ? { system: systemPrompt } : {}),
+      ...(systemPrompt ? { system: this.claudeSystem(systemPrompt) } : {}),
       messages: [{ role: "user", content }],
     });
 
@@ -2002,7 +2011,7 @@ ANSWER DIRECTLY:`;
     const stream = await this.claudeClient.messages.stream({
       model: this.activeClaudeModel(),
       max_tokens: CLAUDE_MAX_OUTPUT_TOKENS,
-      ...(systemPrompt ? { system: systemPrompt } : {}),
+      ...(systemPrompt ? { system: this.claudeSystem(systemPrompt) } : {}),
       messages: [{ role: "user", content: userMessage }],
     });
 
@@ -2072,7 +2081,7 @@ ANSWER DIRECTLY:`;
     const stream = await this.claudeClient.messages.stream({
       model: this.activeClaudeModel(),
       max_tokens: CLAUDE_MAX_OUTPUT_TOKENS,
-      ...(systemPrompt ? { system: systemPrompt } : {}),
+      ...(systemPrompt ? { system: this.claudeSystem(systemPrompt) } : {}),
       messages: [{
         role: "user",
         content: [

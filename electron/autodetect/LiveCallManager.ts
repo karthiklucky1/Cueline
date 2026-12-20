@@ -33,6 +33,8 @@ export interface LiveCallHost {
     showOverlayInactive(): void;
     setOverlayOpacity(opacity: number): void;
     broadcast(channel: string, payload: unknown): void;
+    /** Stop the answer that is streaming now (a newer question takes over). */
+    cancelAnswer?(): void;
     /** Rates for the practice report: what the speaker device runs at, and what the speech service was told. */
     getAudioRates?(): { systemRate: number; sttRate: number };
 }
@@ -124,6 +126,12 @@ export class LiveCallManager {
     onMeetingStart(): void {
         this.controller.reset();
         this.syncWatcher();
+    }
+
+    /** Listening paused (top bar): stop practice and drop any half-heard question. */
+    onListeningPaused(): void {
+        this.controller.clearPending();
+        this.stopPractice();
     }
 
     onMeetingEnd(): void {
@@ -247,6 +255,8 @@ export class LiveCallManager {
 
     private async runTrigger(trigger: AutoTrigger): Promise<void> {
         if (!this.host.isMeetingActive()) return;
+        // A new question replaces the answer that may still be streaming
+        this.host.cancelAnswer?.();
         let imagePaths: string[] | undefined;
         try {
             if (trigger.kind === 'screen') {
@@ -407,14 +417,14 @@ export class LiveCallManager {
 }
 
 const TYPE_GUIDE: Record<QuestionType, string> = {
-    'About you': 'Answer as the candidate from the resume: current role, years of experience, and the strengths that match the job description.',
-    'Behavioral': 'Tell one real story from the resume in STAR form (situation, task, action, result), with a concrete result.',
-    'Situational': 'Give a clear, practical approach: first steps, then how you would follow through.',
-    'Coding': 'Give the approach first, then the code, then time and space complexity.',
-    'System design': 'Outline the main components, the data flow, and the key scaling and trade-off choices.',
-    'Experience': 'Use specific projects, tools and numbers from the resume.',
-    'Technical': 'Explain clearly and correctly, with one concrete example.',
-    'General': 'Answer naturally and briefly.',
+    'About you': 'Follow the "About you" shape.',
+    'Behavioral': 'Follow the "Behavioral" shape with one real story from the resume.',
+    'Situational': 'Follow the "Situational" shape.',
+    'Coding': 'Follow the "Coding" shape: approach, code block, complexity.',
+    'System design': 'Follow the "System design" shape.',
+    'Experience': 'Follow the "Experience with a tool or skill" shape, using the resume.',
+    'Technical': 'Follow the "Technical concept" shape.',
+    'General': 'Answer naturally and briefly in the same two-paragraph format.',
 };
 
 function questionHint(question: string, qtype: QuestionType): string {

@@ -1380,6 +1380,10 @@ export function initializeIpcHandlers(appState: AppState): void {
     }
   });
 
+  // Cueline top bar: pause / continue listening without ending the session
+  safeHandle("cueline:pause-listening", async () => appState.pauseListening());
+  safeHandle("cueline:resume-listening", async () => appState.resumeListening());
+
   safeHandle("end-meeting", async () => {
     try {
       await appState.endMeeting();

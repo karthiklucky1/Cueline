@@ -137,6 +137,11 @@ export class IntelligenceManager extends EventEmitter {
         return this.engine.runAssistMode();
     }
 
+    /** Stop the answer that is streaming now, because a newer question came in. */
+    cancelWhatToSay(): void {
+        this.engine.cancelWhatToSay();
+    }
+
     async runWhatShouldISay(question?: string, confidence?: number, imagePaths?: string[], screenHint?: string): Promise<string | null> {
         return this.engine.runWhatShouldISay(question, confidence, imagePaths, screenHint);
     }

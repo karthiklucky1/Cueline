@@ -41,42 +41,42 @@ export class WhatToAnswerLLM {
             // Note: We can't easily inject the complex temporal/intent logic into universal prompt *variables* 
             // but we can prepend it to the message.
 
-            let contextParts: string[] = [];
+            // Cueline: the parts that stay the same between answers (instructions, resume, job
+            // description) go in the system prompt, so the AI provider can cache them and start
+            // answering sooner. The parts that change go in the message, newest last.
+            const profileContext = getProfileContext();
+            const systemPrompt = profileContext
+                ? `${UNIVERSAL_WHAT_TO_ANSWER_PROMPT}\n\n${profileContext}`
+                : UNIVERSAL_WHAT_TO_ANSWER_PROMPT;
 
-            if (intentResult) {
+            const contextParts: string[] = [];
+
+            if (temporalContext && temporalContext.hasRecentResponses) {
+                // What the candidate was told to say recently, so answers stay consistent and don't repeat
+                const recent = temporalContext.previousResponses.slice(-3).map((r, i) => {
+                    const t = r.replace(/\s+/g, ' ').trim();
+                    return `${i + 1}. "${t.length > 300 ? t.slice(0, 297) + '...' : t}"`;
+                }).join('\n');
+                contextParts.push(`EARLIER ANSWERS (stay consistent, don't repeat them word for word):\n${recent}`);
+            }
+
+            // The question-type guidance from auto-answer replaces the generic intent guess
+            if (intentResult && !screenHint) {
                 contextParts.push(`<intent_and_shape>
 DETECTED INTENT: ${intentResult.intent}
 ANSWER SHAPE: ${intentResult.answerShape}
 </intent_and_shape>`);
             }
 
-            if (temporalContext && temporalContext.hasRecentResponses) {
-                // ... simplify temporal context injection for universal prompt ...
-                // Just dump it in context if possible
-                const history = temporalContext.previousResponses.map((r, i) => `${i + 1}. "${r}"`).join('\n');
-                contextParts.push(`PREVIOUS RESPONSES (Avoid Repetition):\n${history}`);
-            }
-
-            // Cueline: your resume and job description, when uploaded and switched on
-            const profileContext = getProfileContext();
-            if (profileContext) {
-                contextParts.push(profileContext);
-            }
+            contextParts.push(`CONVERSATION:\n${cleanedTranscript}`);
 
             if (screenHint) {
                 contextParts.push(screenHint);
             }
 
-            const extraContext = contextParts.join('\n\n');
-            const fullMessage = extraContext
-                ? `${extraContext}\n\nCONVERSATION:\n${cleanedTranscript}`
-                : cleanedTranscript;
+            const fullMessage = contextParts.join('\n\n');
 
-            // Use Universal Prompt
-            // Note: WhatToAnswer has a very specific prompt. 
-            // We should use UNIVERSAL_WHAT_TO_ANSWER_PROMPT as override
-
-            yield* this.llmHelper.streamChat(fullMessage, imagePaths, undefined, UNIVERSAL_WHAT_TO_ANSWER_PROMPT);
+            yield* this.llmHelper.streamChat(fullMessage, imagePaths, undefined, systemPrompt);
 
         } catch (error) {
             // Cueline: pass the real error on so the overlay can say what went wrong

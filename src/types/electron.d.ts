@@ -204,6 +204,9 @@ export interface ElectronAPI {
   practiceStop: () => Promise<boolean>
   onPractice: (callback: (state: { running: boolean; finished?: boolean; index?: number; total?: number; question?: string; expect?: string; summary?: { total: number; heard: number; rightType: number; answered: number; echoLeaks: number; speed?: 'normal' | 'double' | 'off' }; report?: string }) => void) => () => void
   practiceReport: () => Promise<string>
+  pauseListening: () => Promise<boolean>
+  resumeListening: () => Promise<boolean>
+  onListening: (callback: (state: { paused: boolean }) => void) => () => void
   onUndetectableChanged: (callback: (state: boolean) => void) => () => void;
   onGroqFastTextChanged: (callback: (enabled: boolean) => void) => () => void;
   onModelChanged: (callback: (modelId: string) => void) => () => void;

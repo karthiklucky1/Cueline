@@ -30,6 +30,8 @@ export interface TranscriptInput {
 export interface AutoAnswerOptions {
     /** Quiet time after the interviewer's last words before answering. */
     pauseMs?: number;
+    /** Shorter wait when the last sentence clearly ends with a question mark. */
+    quickPauseMs?: number;
     /** How long an answered question counts for repeat detection. */
     repeatWindowMs?: number;
     now?: () => number;
@@ -46,6 +48,7 @@ export class AutoAnswerController {
     private answered: { question: string; at: number }[] = [];
 
     private readonly pauseMs: number;
+    private readonly quickPauseMs: number;
     private readonly repeatWindowMs: number;
     private readonly now: () => number;
     private readonly setTimer: (fn: () => void, ms: number) => unknown;
@@ -58,6 +61,7 @@ export class AutoAnswerController {
     ) {
         // Deepgram already waits ~400ms of silence before a final; keep our extra wait short
         this.pauseMs = options.pauseMs ?? 800;
+        this.quickPauseMs = Math.min(options.quickPauseMs ?? 300, this.pauseMs);
         this.repeatWindowMs = options.repeatWindowMs ?? 10 * 60 * 1000;
         this.now = options.now ?? Date.now;
         this.setTimer = options.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
@@ -100,10 +104,19 @@ export class AutoAnswerController {
         if (!segment.final) return;
 
         this.turnText = `${this.turnText} ${text}`.trim().slice(-MAX_TURN_CHARS);
+        // "...how did you handle it?" is clearly finished: answer sooner. If they keep talking,
+        // the next words cancel this, and a follow-up question gets its own fresh answer.
+        const wait = /\?\s*$/.test(text) && isLikelyQuestion(text) ? this.quickPauseMs : this.pauseMs;
         this.timer = this.setTimer(() => {
             this.timer = null;
             this.evaluate();
-        }, this.pauseMs);
+        }, wait);
+    }
+
+    /** Listening paused: drop the half-heard turn, keep the answered-questions memory. */
+    clearPending(): void {
+        this.cancel();
+        this.turnText = '';
     }
 
     /** You pressed "What to Answer" yourself: count the current question as answered. */
