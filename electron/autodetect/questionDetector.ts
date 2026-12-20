@@ -18,6 +18,9 @@ const INTERROGATIVES = new Set([
 const REQUEST_CUES: RegExp[] = [
     /\btell (me|us) (about|more|how|why|what|a bit|a little)\b/,
     /\bwalk (me|us) through\b/,
+    // Still a question when speech-to-text mishears the verb ("join me about yourself")
+    /(?<!\b(told|telling|reminded) )\b(me|us) about (yourself|your (background|experience|journey|career|current|last|previous|role)|a time|the time)\b/,
+    /\bintroduce yourself\b/,
     /\b(explain|describe|elaborate on)\b/,
     /\btalk (me |us )?(about|through)\b/,
     /\bgive (me|us) (an? )?(example|overview|sense|rundown|quick)\b/,

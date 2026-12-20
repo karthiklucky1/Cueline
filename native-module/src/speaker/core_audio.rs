@@ -3,6 +3,7 @@ use cidre::{arc, av, cat, cf, core_audio as ca, ns, os};
 use ringbuf::{traits::{Producer, Split}, HeapProd, HeapRb, HeapCons};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
+use std::time::Instant;
 use ca::aggregate_device_keys as agg_keys;
 
 struct Ctx {
@@ -10,6 +11,45 @@ struct Ctx {
     producer: HeapProd<f32>,
     channels: u32,
     current_sample_rate: Arc<AtomicU32>,
+    // Cueline: channel count measured from how many samples arrive per second.
+    // The old code assumed 2 channels whenever macOS reported 1. If the tap really is
+    // mono, that averaged neighbouring samples and the audio played at double speed.
+    calib_start: Option<Instant>,
+    calib_floats: u64,
+    calib_done: bool,
+    measured_ch: u32,
+}
+
+impl Ctx {
+    fn channels_for(&mut self, float_count: usize, buffer_channels: u32) -> u32 {
+        if !self.calib_done {
+            let now = Instant::now();
+            match self.calib_start {
+                None => self.calib_start = Some(now),
+                Some(start) => {
+                    self.calib_floats += float_count as u64;
+                    let secs = now.duration_since(start).as_secs_f64();
+                    if secs >= 1.0 {
+                        let rate = self.current_sample_rate.load(Ordering::Acquire).max(1) as f64;
+                        let per_frame = self.calib_floats as f64 / secs / rate;
+                        let est = per_frame.round();
+                        if (1.0..=8.0).contains(&est) && (per_frame - est).abs() < 0.2 {
+                            self.measured_ch = est as u32;
+                            self.calib_done = true;
+                            println!("[CoreAudioTap] Measured {:.2} samples per frame -> {} channel(s)", per_frame, self.measured_ch);
+                        } else if secs >= 6.0 {
+                            self.calib_done = true;
+                            println!("[CoreAudioTap] Channel measurement unclear ({:.2}); using reported layout", per_frame);
+                        }
+                    }
+                }
+            }
+        }
+        if self.measured_ch >= 1 {
+            return self.measured_ch;
+        }
+        if buffer_channels > 1 { buffer_channels } else { 2 }
+    }
 }
 
 pub struct SpeakerInput {
@@ -99,6 +139,10 @@ impl SpeakerInput {
             producer,
             channels,
             current_sample_rate: current_sample_rate.clone(),
+            calib_start: None,
+            calib_floats: 0,
+            calib_done: false,
+            measured_ch: 0,
         });
 
         let agg_device = ca::AggregateDevice::with_desc(&agg_desc)?;
@@ -154,7 +198,7 @@ extern "C" fn proc(
     {
         if let Some(data) = view.data_f32_at(0) {
              let buffer_channels = input_data.buffers[0].number_channels;
-             let actual_ch = if buffer_channels > 1 { buffer_channels } else { 2 };
+             let actual_ch = ctx.channels_for(data.len(), buffer_channels);
              push_audio(ctx, data, actual_ch);
         }
     } else if ctx.format.common_format() == av::audio::CommonFormat::PcmF32 {
@@ -170,7 +214,7 @@ extern "C" fn proc(
             // BUGFIX: macOS CoreAudio Tap notoriously ignores mono ASBD requests 
             // and secretly returns interleaved stereo (L,R,L,R).
             let buffer_channels = first_buffer.number_channels;
-            let actual_ch = if buffer_channels > 1 { buffer_channels } else { 2 };
+            let actual_ch = ctx.channels_for(data.len(), buffer_channels);
             
             push_audio(ctx, data, actual_ch);
         }

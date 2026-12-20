@@ -61,8 +61,23 @@ export class DeepgramStreamingSTT extends EventEmitter {
     // =========================================================================
 
     public setSampleRate(rate: number): void {
+        const changed = rate !== this.sampleRate;
         this.sampleRate = rate;
         console.log(`[DeepgramStreaming] Sample rate set to ${rate}`);
+        // Cueline: already connected with another rate -> reconnect, or the audio plays at the wrong speed
+        if (changed && this.ws && this.shouldReconnect) {
+            const old = this.ws;
+            this.ws = null;
+            old.removeAllListeners();
+            old.on('error', () => { /* closing anyway */ });
+            try {
+                if (old.readyState === WebSocket.OPEN) old.send(JSON.stringify({ type: 'CloseStream' }));
+                old.close();
+            } catch { /* already closed */ }
+            this.clearKeepAlive();
+            this.isConnecting = false;
+            this.connect();
+        }
     }
 
     public setAudioChannelCount(count: number): void {

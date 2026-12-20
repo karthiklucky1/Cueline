@@ -40,7 +40,7 @@ Open quick settings (the gear on the overlay) and find **Live call**.
 | Click-through | Clicks pass through the overlay to the app behind | ⌘⌥G / Ctrl+Alt+G |
 | Chat area | Pick the chat area once; new messages there get answered | |
 | Show / hide | Open or close the overlay | ⌘B / Ctrl+B |
-| Practice interview | Your computer reads 9 interview questions aloud so you can test everything alone | |
+| Practice interview | Your computer reads 9 interview questions aloud so you can test everything alone. Ends with a report (Copy report, also saved as practice-report.txt next to cueline.log) | |
 
 ## Planned (see the feature spec)
 

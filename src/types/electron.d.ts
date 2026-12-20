@@ -202,7 +202,8 @@ export interface ElectronAPI {
   onAudioStatus: (callback: (status: { level: 'error'; source: string; message: string }) => void) => () => void
   practiceStart: () => Promise<{ ok: boolean; error?: string }>
   practiceStop: () => Promise<boolean>
-  onPractice: (callback: (state: { running: boolean; finished?: boolean; index?: number; total?: number; question?: string; expect?: string }) => void) => () => void
+  onPractice: (callback: (state: { running: boolean; finished?: boolean; index?: number; total?: number; question?: string; expect?: string; summary?: { total: number; heard: number; rightType: number; answered: number; echoLeaks: number; speed?: 'normal' | 'double' | 'off' }; report?: string }) => void) => () => void
+  practiceReport: () => Promise<string>
   onUndetectableChanged: (callback: (state: boolean) => void) => () => void;
   onGroqFastTextChanged: (callback: (enabled: boolean) => void) => () => void;
   onModelChanged: (callback: (modelId: string) => void) => () => void;

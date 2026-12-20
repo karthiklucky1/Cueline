@@ -239,3 +239,10 @@ test('practice script: the rephrased question is skipped as a repeat', () => {
   assert.match(h.skipped[0].question, /tell me about yourself once more/);
   assert.equal(h.fired.length, PRACTICE_QUESTIONS.length - 1);
 });
+
+test('a misheard verb still counts as a question', () => {
+    assert.equal(isLikelyQuestion('Hi. Thanks for joining us today. To start, join me about yourself.'), true);
+    assert.equal(isLikelyQuestion('Could you introduce yourself.'), true);
+    assert.equal(isLikelyQuestion('Thanks for telling us about yourself.'), false);
+    assert.equal(isLikelyQuestion('My manager told me about your project.'), false);
+});

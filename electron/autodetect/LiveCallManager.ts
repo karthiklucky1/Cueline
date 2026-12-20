@@ -8,7 +8,9 @@
 import { BrowserWindow, ipcMain, screen, app, nativeImage } from 'electron';
 import path from 'path';
 import { spawn, ChildProcess } from 'child_process';
+import fs from 'fs';
 import { PRACTICE_QUESTIONS } from './practiceQuestions';
+import { PracticeRecorder } from './practiceReport';
 import { SettingsManager } from '../services/SettingsManager';
 import { AutoAnswerController, AutoTrigger, AutoSkip, TranscriptInput } from './AutoAnswerController';
 import { ChatArea, ChatAreaWatcher, captureDisplay } from './ChatAreaWatcher';
@@ -31,6 +33,8 @@ export interface LiveCallHost {
     showOverlayInactive(): void;
     setOverlayOpacity(opacity: number): void;
     broadcast(channel: string, payload: unknown): void;
+    /** Rates for the practice report: what the speaker device runs at, and what the speech service was told. */
+    getAudioRates?(): { systemRate: number; sttRate: number };
 }
 
 export const MIN_OPACITY = 0.3;
@@ -55,6 +59,8 @@ export class LiveCallManager {
     private practiceRun = 0;
     private practiceChild: ChildProcess | null = null;
     private practiceWake: (() => void) | null = null;
+    private practiceRec: PracticeRecorder | null = null;
+    private lastPracticeReport = '';
 
     constructor(private readonly host: LiveCallHost) {
         this.controller = new AutoAnswerController(t => void this.runTrigger(t), s => this.onSkip(s));
@@ -135,33 +141,64 @@ export class LiveCallManager {
         }
         this.stopPractice();
         const run = ++this.practiceRun;
+        const rec = new PracticeRecorder();
+        this.practiceRec = rec;
         void (async () => {
             const total = PRACTICE_QUESTIONS.length;
             for (let i = 0; i < total; i++) {
                 if (run !== this.practiceRun || !this.host.isMeetingActive()) return;
                 const q = PRACTICE_QUESTIONS[i];
+                rec.startQuestion(i + 1, q.text, q.expect);
                 this.host.broadcast('cueline:practice', { running: true, index: i + 1, total, question: q.text, expect: q.expect });
                 await this.speak(q.text);
                 if (run !== this.practiceRun) return;
+                rec.speechEnded();
                 await this.pause(q.waitSeconds * 1000);
             }
             if (run === this.practiceRun) {
                 this.practiceRun++;
-                this.host.broadcast('cueline:practice', { running: false, finished: true });
+                this.finishPractice(true);
             }
         })();
         return { ok: true };
     }
 
     stopPractice(): void {
-        const wasRunning = this.practiceChild !== null || this.practiceWake !== null;
         this.practiceRun++;
         try { this.practiceChild?.kill(); } catch { /* already gone */ }
         this.practiceChild = null;
         this.practiceWake?.();
         this.practiceWake = null;
-        if (wasRunning) this.host.broadcast('cueline:practice', { running: false });
+        if (this.practiceRec) this.finishPractice(false);
     }
+
+    private finishPractice(finishedAll: boolean): void {
+        const rec = this.practiceRec;
+        this.practiceRec = null;
+        if (!rec) return;
+        if (!rec.questions.length) {
+            this.host.broadcast('cueline:practice', { running: false });
+            return;
+        }
+        const rates = this.host.getAudioRates?.() ?? { systemRate: 0, sttRate: 0 };
+        const report = rec.report({ ...rates, finishedAll });
+        const summary = rec.summary(rates.sttRate);
+        this.lastPracticeReport = report;
+        console.log('[Practice] Report\n' + report);
+        try {
+            fs.writeFileSync(path.join(app.getPath('logs'), 'practice-report.txt'), report + '\n');
+        } catch (e) {
+            console.warn('[Practice] Could not save the report:', e);
+        }
+        this.host.broadcast('cueline:practice', { running: false, finished: true, summary, report });
+    }
+
+    // Practice bookkeeping, fed from the audio pipeline in main.ts
+    isPracticeRunning(): boolean { return this.practiceRec !== null; }
+    practiceOtherSide(text: string, final: boolean): void { this.practiceRec?.otherSide(text, final); }
+    practiceEchoDropped(): void { this.practiceRec?.echoDropped(); }
+    practiceMicLine(text: string): void { this.practiceRec?.micLine(text); }
+    practiceSystemAudio(samples: number, hasSound: boolean): void { this.practiceRec?.systemAudio(samples, hasSound); }
 
     private speak(text: string): Promise<void> {
         return new Promise(resolve => {
@@ -227,6 +264,7 @@ export class LiveCallManager {
             console.error('[LiveCall] Screen capture failed:', e);
         }
         const qtype = trigger.kind === 'question' ? classifyQuestion(trigger.question) : undefined;
+        this.practiceRec?.answered(qtype);
         this.notify({ kind: trigger.kind, question: trigger.question, imagePath: imagePaths?.[0], qtype });
         const hint = trigger.kind === 'question' ? questionHint(trigger.question, qtype!) : HINTS[trigger.kind];
         await this.host.runWhatToAnswer(trigger.question, imagePaths, hint);
@@ -240,6 +278,7 @@ export class LiveCallManager {
     }
 
     private onSkip(skip: AutoSkip): void {
+        this.practiceRec?.skipped();
         this.host.broadcast('cueline:auto-skip', skip);
     }
 
@@ -359,6 +398,7 @@ export class LiveCallManager {
         ipcMain.handle('cueline:pick-chat-area', () => { this.openAreaPicker(); return true; });
         ipcMain.handle('cueline:practice-start', () => this.startPractice());
         ipcMain.handle('cueline:practice-stop', () => { this.stopPractice(); return true; });
+        ipcMain.handle('cueline:practice-report', () => this.lastPracticeReport);
         ipcMain.on('cueline:area-picked', (_e, rect) => this.finishPick(isRect(rect) ? rect : null));
         ipcMain.on('cueline:area-cancelled', () => this.finishPick(null));
     }

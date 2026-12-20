@@ -137,6 +137,12 @@ export class AppState {
   private intelligenceManager: IntelligenceManager
   private liveCall: LiveCallManager | null = null
   private echoFilter = new EchoFilter()
+  // When the other side last made a sound, and since when their words are still coming in
+  private lastSystemSoundAt = 0
+  private otherSidePendingSince = 0
+  // Sample rates the speech services were told (must match the audio, or it plays at the wrong speed)
+  private sysSttRate = 0
+  private micSttRate = 0
   private themeManager: ThemeManager
   private ragManager: RAGManager | null = null
   private knowledgeOrchestrator: any = null
@@ -275,6 +281,7 @@ export class AppState {
       showOverlayInactive: () => this.getWindowHelper().showOverlayInactive(),
       setOverlayOpacity: (opacity) => this.getWindowHelper().setOverlayOpacity(opacity),
       broadcast: (channel, payload) => this.broadcast(channel, payload),
+      getAudioRates: () => ({ systemRate: this.systemAudioCapture?.getSampleRate() ?? 0, sttRate: this.sysSttRate }),
     })
 
     // Pre-warm the zero-shot intent classifier in background
@@ -663,19 +670,14 @@ export class AppState {
       // Drop mic text that is just an echo of what the other side said.
       if (speaker === 'interviewer') {
         this.echoFilter.noteOtherSide(segment.text, segment.isFinal);
+        this.otherSidePendingSince = segment.isFinal ? 0 : (this.otherSidePendingSince || Date.now());
+        this.liveCall?.practiceOtherSide(segment.text, segment.isFinal);
         this.routeTranscript(speaker, segment);
       } else if (!segment.isFinal) {
-        if (!this.echoFilter.isEcho(segment.text)) this.routeTranscript(speaker, segment);
+        // Live mic text while the other side is talking is most likely their voice from your speakers
+        if (!this.echoFilter.isEcho(segment.text) && !this.otherSideBusy()) this.routeTranscript(speaker, segment);
       } else {
-        // Give the other side's copy of the same words a moment to arrive, then compare
-        setTimeout(() => {
-          if (!this.isMeetingActive) return;
-          if (this.echoFilter.isEcho(segment.text)) {
-            console.log('[Main] Dropped mic echo of the other side:', segment.text.slice(0, 80));
-            return;
-          }
-          this.routeTranscript(speaker, segment);
-        }, 700);
+        this.checkMicFinal(segment, 0);
       }
     });
 
@@ -685,6 +687,76 @@ export class AppState {
     });
 
     return stt;
+  }
+
+  /** The other side is making sound, or their words are still being transcribed. */
+  private otherSideBusy(): boolean {
+    const now = Date.now();
+    return now - this.lastSystemSoundAt < 1000 || (this.otherSidePendingSince > 0 && now - this.otherSidePendingSince < 6000);
+  }
+
+  /**
+   * A finished mic line. Without headphones the mic also hears the other side, and their own
+   * channel can be a second or two behind. Wait while they are still talking (up to 5 s),
+   * then drop the line if it's just their words.
+   */
+  private checkMicFinal(segment: { text: string, isFinal: boolean, confidence: number }, waited: number): void {
+    const step = waited === 0 ? 700 : 300;
+    setTimeout(() => {
+      if (!this.isMeetingActive) return;
+      const total = waited + step;
+      if (this.echoFilter.isEcho(segment.text)) {
+        console.log(`[Main] Dropped mic echo of the other side (after ${total} ms):`, segment.text.slice(0, 80));
+        this.liveCall?.practiceEchoDropped();
+        return;
+      }
+      if (this.otherSideBusy() && total < 5000) {
+        this.checkMicFinal(segment, total);
+        return;
+      }
+      this.liveCall?.practiceMicLine(segment.text);
+      this.routeTranscript('user', segment);
+    }, step);
+  }
+
+  /** Every chunk of the other side's audio passes here on its way to speech-to-text. */
+  private noteSystemAudio(chunk: Buffer): void {
+    // Quiet stretches arrive as all-zero chunks; check every 16th sample
+    let hasSound = false;
+    for (let i = 0; i + 1 < chunk.length; i += 32) {
+      if (chunk[i] !== 0 || chunk[i + 1] !== 0) { hasSound = true; break; }
+    }
+    if (hasSound) this.lastSystemSoundAt = Date.now();
+    if (this.liveCall?.isPracticeRunning()) this.liveCall.practiceSystemAudio(chunk.length / 2, hasSound);
+  }
+
+  private setSystemSttRate(rate: number): void {
+    this.sysSttRate = rate;
+    this.googleSTT?.setSampleRate(rate);
+  }
+
+  private setMicSttRate(rate: number): void {
+    this.micSttRate = rate;
+    this.googleSTT_User?.setSampleRate(rate);
+  }
+
+  /**
+   * The audio module reports the device's real rate only once capture is running, which can be
+   * after speech-to-text connected with a guess (48 kHz). A wrong rate makes the audio play
+   * too fast or too slow for the speech service, so re-check a few times after starting.
+   */
+  private syncAudioRates(): void {
+    if (!this.isMeetingActive) return;
+    const sys = this.systemAudioCapture?.getSampleRate();
+    if (sys && sys !== this.sysSttRate) {
+      console.log(`[Main] Other side's audio runs at ${sys} Hz (speech-to-text had ${this.sysSttRate}); updating.`);
+      this.setSystemSttRate(sys);
+    }
+    const mic = this.microphoneCapture?.getSampleRate();
+    if (mic && mic !== this.micSttRate) {
+      console.log(`[Main] Mic audio runs at ${mic} Hz (speech-to-text had ${this.micSttRate}); updating.`);
+      this.setMicSttRate(mic);
+    }
   }
 
   /** Send one transcript segment everywhere it's used: AI context, auto-answer, search index, windows. */
@@ -731,6 +803,7 @@ export class AppState {
         this.systemAudioCapture = new SystemAudioCapture();
         // Wire Capture -> STT
         this.systemAudioCapture.on('data', (chunk: Buffer) => {
+          this.noteSystemAudio(chunk);
           this.googleSTT?.write(chunk);
         });
         this.systemAudioCapture.on('speech_ended', () => {
@@ -771,13 +844,13 @@ export class AppState {
       // 1. Sync System Audio Rate
       const sysRate = this.systemAudioCapture?.getSampleRate() || 48000;
       console.log(`[Main] Configuring Interviewer STT to ${sysRate}Hz`);
-      this.googleSTT?.setSampleRate(sysRate);
+      this.setSystemSttRate(sysRate);
       this.googleSTT?.setAudioChannelCount?.(1);
 
       // 2. Sync Mic Rate
       const micRate = this.microphoneCapture?.getSampleRate() || 48000;
       console.log(`[Main] Configuring User STT to ${micRate}Hz`);
-      this.googleSTT_User?.setSampleRate(micRate);
+      this.setMicSttRate(micRate);
       this.googleSTT_User?.setAudioChannelCount?.(1);
 
       console.log('[Main] Full Audio Pipeline (System + Mic) Initialized (Ready)');
@@ -801,10 +874,11 @@ export class AppState {
       this.systemAudioCapture = new SystemAudioCapture(outputDeviceId || undefined);
       const rate = this.systemAudioCapture.getSampleRate();
       console.log(`[Main] SystemAudioCapture rate: ${rate}Hz`);
-      this.googleSTT?.setSampleRate(rate);
+      this.setSystemSttRate(rate);
 
       this.systemAudioCapture.on('data', (chunk: Buffer) => {
         // console.log('[Main] SysAudio chunk', chunk.length);
+        this.noteSystemAudio(chunk);
         this.googleSTT?.write(chunk);
       });
       this.systemAudioCapture.on('speech_ended', () => {
@@ -821,9 +895,10 @@ export class AppState {
         this.systemAudioCapture = new SystemAudioCapture(); // Default
         const rate = this.systemAudioCapture.getSampleRate();
         console.log(`[Main] SystemAudioCapture (Default) rate: ${rate}Hz`);
-        this.googleSTT?.setSampleRate(rate);
+        this.setSystemSttRate(rate);
 
         this.systemAudioCapture.on('data', (chunk: Buffer) => {
+          this.noteSystemAudio(chunk);
           this.googleSTT?.write(chunk);
         });
         this.systemAudioCapture.on('speech_ended', () => {
@@ -849,7 +924,7 @@ export class AppState {
       this.microphoneCapture = new MicrophoneCapture(inputDeviceId || undefined);
       const rate = this.microphoneCapture.getSampleRate();
       console.log(`[Main] MicrophoneCapture rate: ${rate}Hz`);
-      this.googleSTT_User?.setSampleRate(rate);
+      this.setMicSttRate(rate);
 
       this.microphoneCapture.on('data', (chunk: Buffer) => {
         // console.log('[Main] Mic chunk', chunk.length);
@@ -869,7 +944,7 @@ export class AppState {
         this.microphoneCapture = new MicrophoneCapture(); // Default
         const rate = this.microphoneCapture.getSampleRate();
         console.log(`[Main] MicrophoneCapture (Default) rate: ${rate}Hz`);
-        this.googleSTT_User?.setSampleRate(rate);
+        this.setMicSttRate(rate);
 
         this.microphoneCapture.on('data', (chunk: Buffer) => {
           this.googleSTT_User?.write(chunk);
@@ -1019,6 +1094,7 @@ export class AppState {
         }
 
         console.log('[Main] Audio pipeline started successfully.');
+        for (const ms of [1500, 4000, 8000]) setTimeout(() => this.syncAudioRates(), ms);
       } catch (err) {
         console.error('[Main] Error initializing audio pipeline:', err);
         // Notify UI so user knows microphone/audio failed to start

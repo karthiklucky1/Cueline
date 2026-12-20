@@ -74,7 +74,8 @@ const CuelineInterface: React.FC<CuelineInterfaceProps> = ({ onEndMeeting }) => 
     // Cueline: left column — both speakers, merged into turns
     const [conversation, setConversation] = useState<ConversationLine[]>([]);
     // Cueline practice mode: the computer reads interview questions aloud
-    const [practice, setPractice] = useState<{ running: boolean; index?: number; total?: number; expect?: string; finished?: boolean }>({ running: false });
+    const [practice, setPractice] = useState<{ running: boolean; index?: number; total?: number; expect?: string; finished?: boolean; summary?: { total: number; heard: number; rightType: number; answered: number; echoLeaks: number; speed?: 'normal' | 'double' | 'off' }; report?: string }>({ running: false });
+    const [reportCopied, setReportCopied] = useState(false);
     const [isSettingsOpen, setIsSettingsOpen] = useState(false);
     const [conversationContext, setConversationContext] = useState<string>('');
     const [isManualRecording, setIsManualRecording] = useState(false);
@@ -1585,7 +1586,22 @@ Provide only the answer, nothing else.`;
                         </>
                     ) : (
                         <>
-                            <span className="text-amber-300">Practice finished.</span>
+                            <span className="text-amber-300">Practice done</span>
+                            {practice.summary && (
+                                <span className="text-slate-300">
+                                    heard {practice.summary.heard}/{practice.summary.total} · OK {practice.summary.rightType}/{practice.summary.total}
+                                    {practice.summary.echoLeaks > 0 && <span className="text-red-300"> · echo {practice.summary.echoLeaks}</span>}
+                                    {practice.summary.speed && practice.summary.speed !== 'normal' && <span className="text-red-300"> · audio speed wrong</span>}
+                                </span>
+                            )}
+                            {practice.report && (
+                                <button
+                                    onClick={() => { navigator.clipboard.writeText(practice.report!); setReportCopied(true); setTimeout(() => setReportCopied(false), 2000); }}
+                                    className="ml-1 px-2 py-[1px] rounded-md bg-amber-500/20 text-amber-200 hover:bg-amber-500/30"
+                                >
+                                    {reportCopied ? 'Copied' : 'Copy report'}
+                                </button>
+                            )}
                             <button onClick={() => setPractice({ running: false })} className="text-slate-400 hover:text-white">✕</button>
                         </>
                     )}
