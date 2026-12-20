@@ -248,6 +248,10 @@ export class WindowHelper {
         console.error('[WindowHelper] Failed to load Overlay URL:', e);
     })
 
+    // Cueline: a window whose page crashed stays black. Log why and reload it by itself.
+    this.watchForCrashes(this.launcherWindow, 'launcher');
+    this.watchForCrashes(this.overlayWindow, 'overlay');
+
     // --- 3. Startup Sequence ---
     this.launcherWindow.once('ready-to-show', () => {
       this.switchToLauncher()
@@ -415,6 +419,35 @@ export class WindowHelper {
     }
   }
 
+  /** Log page errors and crashes to cueline.log, and reload a crashed page instead of leaving it black. */
+  private watchForCrashes(win: BrowserWindow | null, name: string): void {
+    if (!win) return;
+    const wc = win.webContents;
+    wc.on('render-process-gone', (_e, details) => {
+      console.error(`[WindowHelper] ${name} page crashed (${details.reason}, exit ${details.exitCode}); reloading`);
+      setTimeout(() => {
+        if (!win.isDestroyed()) win.webContents.reload();
+      }, 500);
+    });
+    wc.on('unresponsive', () => console.warn(`[WindowHelper] ${name} page is not responding`));
+    wc.on('responsive', () => console.log(`[WindowHelper] ${name} page is responding again`));
+    wc.on('console-message', (_e, level, message, line, sourceId) => {
+      // 2 = warning, 3 = error
+      if (level >= 3) console.error(`[Page:${name}] ${message} (${sourceId}:${line})`);
+    });
+  }
+
+  /** After a long time hidden, macOS can show the window black until it repaints. */
+  private repaint(win: BrowserWindow | null): void {
+    if (!win || win.isDestroyed()) return;
+    if (win.webContents.isCrashed()) {
+      console.error('[WindowHelper] Page was crashed when shown; reloading');
+      win.webContents.reload();
+      return;
+    }
+    win.webContents.invalidate();
+  }
+
   public switchToLauncher(): void {
     console.log('[WindowHelper] Switching to LAUNCHER');
     this.currentWindowMode = 'launcher';
@@ -439,6 +472,7 @@ export class WindowHelper {
         this.launcherWindow.show();
         this.launcherWindow.focus();
       }
+      this.repaint(this.launcherWindow);
       this.isWindowVisible = true;
     }
 
