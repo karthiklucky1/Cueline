@@ -185,6 +185,13 @@ interface ElectronAPI {
   practiceStop: () => Promise<boolean>
   onPractice: (callback: (state: { running: boolean; finished?: boolean; index?: number; total?: number; question?: string; expect?: string; summary?: { total: number; heard: number; rightType: number; answered: number; echoLeaks: number; speed?: 'normal' | 'double' | 'off' }; report?: string }) => void) => () => void
   practiceReport: () => Promise<string>
+  stealthGet: () => Promise<{ platform: string; osVersion: string; autoHideOnShare: boolean; signatures: Array<{ key: string; minCount: number; label: string }>; variant: string; sharing: boolean; shareReason: string; watching: boolean; watcherError: string; lastTest: string }>
+  stealthSet: (key: 'autoHideOnShare', value: boolean) => Promise<boolean>
+  stealthTest: () => Promise<{ text: string; hiddenInMeetingApps: boolean | null; applied?: string }>
+  shareLearnBegin: () => Promise<{ ok: boolean; error?: string }>
+  shareLearnFinish: () => Promise<{ ok: boolean; learned?: Array<{ key: string; minCount: number; label: string }>; error?: string }>
+  shareForget: () => Promise<boolean>
+  onShareState: (callback: (state: { sharing: boolean; reason: string }) => void) => () => void
   pauseListening: () => Promise<boolean>
   resumeListening: () => Promise<boolean>
   onListening: (callback: (state: { paused: boolean }) => void) => () => void
@@ -906,6 +913,17 @@ contextBridge.exposeInMainWorld("electronAPI", {
   practiceStart: () => ipcRenderer.invoke('cueline:practice-start'),
   practiceStop: () => ipcRenderer.invoke('cueline:practice-stop'),
   practiceReport: () => ipcRenderer.invoke('cueline:practice-report'),
+  stealthGet: () => ipcRenderer.invoke('cueline:stealth-get'),
+  stealthSet: (key: 'autoHideOnShare', value: boolean) => ipcRenderer.invoke('cueline:stealth-set', key, value),
+  stealthTest: () => ipcRenderer.invoke('cueline:stealth-test'),
+  shareLearnBegin: () => ipcRenderer.invoke('cueline:share-learn-begin'),
+  shareLearnFinish: () => ipcRenderer.invoke('cueline:share-learn-finish'),
+  shareForget: () => ipcRenderer.invoke('cueline:share-forget'),
+  onShareState: (callback: (state: { sharing: boolean; reason: string }) => void) => {
+    const subscription = (_: any, state: any) => callback(state)
+    ipcRenderer.on('cueline:share-state', subscription)
+    return () => { ipcRenderer.removeListener('cueline:share-state', subscription) }
+  },
   pauseListening: () => ipcRenderer.invoke('cueline:pause-listening'),
   resumeListening: () => ipcRenderer.invoke('cueline:resume-listening'),
   onListening: (callback: (state: { paused: boolean }) => void) => {

@@ -16,6 +16,8 @@
     "./**/*.test.ts",
     "../electron/autodetect/**/*.ts",
     "../electron/profile/profileText.ts",
-    "../electron/llm/aiErrors.ts"
+    "../electron/llm/aiErrors.ts",
+    "../electron/stealth/captureAnalysis.ts",
+    "../electron/stealth/shareSignals.ts"
   ]
 }

@@ -1,5 +1,6 @@
 
 import { BrowserWindow, screen, app } from "electron"
+import { loadStealthStore } from "./stealth/StealthManager"
 import { AppState } from "./main"
 import path from "node:path"
 
@@ -235,13 +236,17 @@ export class WindowHelper {
       hasShadow: false, // Prevent shadow from adding perceived size/artifacts
     }
 
+    // Cueline: the screen-share test found that a panel window stays out of captures on this Mac
+    if (process.platform === 'darwin' && loadStealthStore().variant === 'panel') {
+      overlaySettings.type = 'panel'
+    }
     this.overlayWindow = new BrowserWindow(overlaySettings)
     this.overlayWindow.setContentProtection(this.contentProtection)
 
     if (process.platform === "darwin") {
       this.overlayWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
       this.overlayWindow.setHiddenInMissionControl(true)
-      this.overlayWindow.setAlwaysOnTop(true, "floating")
+      this.overlayWindow.setAlwaysOnTop(true, this.overlayLevel)
     }
 
     this.overlayWindow.loadURL(`${startUrl}?window=overlay`).catch(e => {
@@ -323,6 +328,17 @@ export class WindowHelper {
   }
 
   // Specific getters if needed
+  // Cueline: window level for the overlay. The screen-share test can pick 'screen-saver' if this
+  // Mac keeps that level out of captures (see stealth/StealthManager.ts).
+  private overlayLevel: 'floating' | 'screen-saver' =
+    process.platform === 'darwin' && loadStealthStore().variant === 'saver' ? 'screen-saver' : 'floating'
+
+  public setOverlayLevel(level: 'floating' | 'screen-saver'): void {
+    this.overlayLevel = level
+    const win = this.overlayWindow
+    if (win && !win.isDestroyed() && process.platform === 'darwin') win.setAlwaysOnTop(true, level)
+  }
+
   public getLauncherWindow(): BrowserWindow | null { return this.launcherWindow }
   public getOverlayWindow(): BrowserWindow | null { return this.overlayWindow }
   public getCurrentWindowMode(): 'launcher' | 'overlay' { return this.currentWindowMode }
@@ -400,7 +416,7 @@ export class WindowHelper {
           if (this.overlayWindow && !this.overlayWindow.isDestroyed()) {
             this.overlayWindow.setOpacity(this.overlayOpacity);
             this.overlayWindow.focus();
-            this.overlayWindow.setAlwaysOnTop(true, "floating");
+            this.overlayWindow.setAlwaysOnTop(true, this.overlayLevel);
           }
         }, 60);
       } else {
@@ -408,7 +424,7 @@ export class WindowHelper {
         this.overlayWindow.setOpacity(this.overlayOpacity);
         this.overlayWindow.show();
         this.overlayWindow.focus();
-        this.overlayWindow.setAlwaysOnTop(true, "floating");
+        this.overlayWindow.setAlwaysOnTop(true, this.overlayLevel);
       }
       this.isWindowVisible = true;
     }
@@ -512,7 +528,7 @@ export class WindowHelper {
     win.setContentProtection(this.contentProtection)
     win.setOpacity(this.overlayOpacity)
     win.showInactive()
-    win.setAlwaysOnTop(true, "floating")
+    win.setAlwaysOnTop(true, this.overlayLevel)
     this.isWindowVisible = true
   }
 

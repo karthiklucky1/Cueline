@@ -204,6 +204,13 @@ export interface ElectronAPI {
   practiceStop: () => Promise<boolean>
   onPractice: (callback: (state: { running: boolean; finished?: boolean; index?: number; total?: number; question?: string; expect?: string; summary?: { total: number; heard: number; rightType: number; answered: number; echoLeaks: number; speed?: 'normal' | 'double' | 'off' }; report?: string }) => void) => () => void
   practiceReport: () => Promise<string>
+  stealthGet: () => Promise<{ platform: string; osVersion: string; autoHideOnShare: boolean; signatures: Array<{ key: string; minCount: number; label: string }>; variant: string; sharing: boolean; shareReason: string; watching: boolean; watcherError: string; lastTest: string }>
+  stealthSet: (key: 'autoHideOnShare', value: boolean) => Promise<boolean>
+  stealthTest: () => Promise<{ text: string; hiddenInMeetingApps: boolean | null; applied?: string }>
+  shareLearnBegin: () => Promise<{ ok: boolean; error?: string }>
+  shareLearnFinish: () => Promise<{ ok: boolean; learned?: Array<{ key: string; minCount: number; label: string }>; error?: string }>
+  shareForget: () => Promise<boolean>
+  onShareState: (callback: (state: { sharing: boolean; reason: string }) => void) => () => void
   pauseListening: () => Promise<boolean>
   resumeListening: () => Promise<boolean>
   onListening: (callback: (state: { paused: boolean }) => void) => () => void

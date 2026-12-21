@@ -31,6 +31,8 @@ export interface LiveCallHost {
     runWhatToAnswer(question: string | undefined, imagePaths: string[] | undefined, hint: string | undefined): Promise<string | null>;
     getOverlayWindow(): BrowserWindow | null;
     showOverlayInactive(): void;
+    /** Undetectable is on: Cueline's windows should stay out of screen shares. */
+    isUndetectable?(): boolean;
     setOverlayOpacity(opacity: number): void;
     broadcast(channel: string, payload: unknown): void;
     /** Stop the answer that is streaming now (a newer question takes over). */
@@ -369,6 +371,7 @@ export class LiveCallManager {
             },
         });
         win.setAlwaysOnTop(true, 'screen-saver');
+        win.setContentProtection(this.host.isUndetectable?.() ?? false);
         if (process.platform === 'darwin') win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
         win.loadURL(`${startUrl}?window=area-picker`).catch(e => console.error('[LiveCall] Picker failed to load:', e));
         win.once('ready-to-show', () => { win.show(); win.focus(); });

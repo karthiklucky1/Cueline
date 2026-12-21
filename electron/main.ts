@@ -90,6 +90,7 @@ import { ProcessingHelper } from "./ProcessingHelper"
 import { IntelligenceManager } from "./IntelligenceManager"
 import { LiveCallManager } from "./autodetect/LiveCallManager"
 import { EchoFilter } from "./autodetect/echoFilter"
+import { StealthManager } from './stealth/StealthManager'
 import { SystemAudioCapture } from "./audio/SystemAudioCapture"
 import { MicrophoneCapture } from "./audio/MicrophoneCapture"
 import { GoogleSTT } from "./audio/GoogleSTT"
@@ -137,6 +138,7 @@ export class AppState {
   private intelligenceManager: IntelligenceManager
   private liveCall: LiveCallManager | null = null
   private echoFilter = new EchoFilter()
+  private stealth: StealthManager | null = null
   // When the other side last made a sound, and since when their words are still coming in
   private lastSystemSoundAt = 0
   private otherSidePendingSince = 0
@@ -280,11 +282,27 @@ export class AppState {
       isMeetingActive: () => this.isMeetingActive,
       runWhatToAnswer: (question, imagePaths, hint) => this.intelligenceManager.runWhatShouldISay(question, 0.8, imagePaths, hint),
       getOverlayWindow: () => this.getWindowHelper().getOverlayWindow(),
-      showOverlayInactive: () => this.getWindowHelper().showOverlayInactive(),
+      // Never pop up while Cueline is hidden for a screen share
+      showOverlayInactive: () => { if (!this.stealth?.isHiddenForShare()) this.getWindowHelper().showOverlayInactive() },
+      isUndetectable: () => this.isUndetectable,
       setOverlayOpacity: (opacity) => this.getWindowHelper().setOverlayOpacity(opacity),
       broadcast: (channel, payload) => this.broadcast(channel, payload),
       cancelAnswer: () => this.intelligenceManager.cancelWhatToSay(),
       getAudioRates: () => ({ systemRate: this.systemAudioCapture?.getSampleRate() ?? 0, sttRate: this.sysSttRate }),
+    })
+
+    // Cueline: staying out of screen shares (test, Mac share watcher)
+    this.stealth = new StealthManager({
+      isMeetingActive: () => this.isMeetingActive,
+      isUndetectable: () => this.isUndetectable,
+      getShareWindows: () => [
+        this.getWindowHelper().getOverlayWindow(),
+        this.settingsWindowHelper.getSettingsWindow(),
+        this.modelSelectorWindowHelper.getWindow(),
+      ],
+      getOverlayWindow: () => this.getWindowHelper().getOverlayWindow(),
+      setOverlayLevel: (level) => this.getWindowHelper().setOverlayLevel(level),
+      broadcast: (channel, payload) => this.broadcast(channel, payload),
     })
 
     // Pre-warm the zero-shot intent classifier in background
@@ -1063,6 +1081,7 @@ export class AppState {
     this.broadcast('cueline:listening', { paused: false });
     this.echoFilter.reset();
     this.liveCall?.onMeetingStart();
+    this.stealth?.onMeetingStart();
     if (metadata) {
       this.intelligenceManager.setMeetingMetadata(metadata);
     }
@@ -1147,6 +1166,7 @@ export class AppState {
     this.isMeetingActive = false; // Block new data immediately
     this.isListeningPaused = false;
     this.liveCall?.onMeetingEnd();
+    this.stealth?.onMeetingEnd();
 
     // 3. Stop System Audio
     this.systemAudioCapture?.stop();
