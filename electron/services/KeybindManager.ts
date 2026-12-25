@@ -33,6 +33,8 @@ export const DEFAULT_KEYBINDS: KeybindConfig[] = [
     { id: 'overlay:click-through', label: 'Click-Through On/Off', accelerator: 'CommandOrControl+Alt+G', isGlobal: true, defaultAccelerator: 'CommandOrControl+Alt+G' },
     { id: 'auto:toggle', label: 'Auto-Answer On/Off', accelerator: 'CommandOrControl+Alt+A', isGlobal: true, defaultAccelerator: 'CommandOrControl+Alt+A' },
 
+    { id: 'answer:short', label: 'Short Answer', accelerator: 'CommandOrControl+Alt+S', isGlobal: true, defaultAccelerator: 'CommandOrControl+Alt+S' },
+
     // Window Movement
     { id: 'window:move-up', label: 'Move Window Up', accelerator: 'CommandOrControl+Up', isGlobal: false, defaultAccelerator: 'CommandOrControl+Up' },
     { id: 'window:move-down', label: 'Move Window Down', accelerator: 'CommandOrControl+Down', isGlobal: false, defaultAccelerator: 'CommandOrControl+Down' },

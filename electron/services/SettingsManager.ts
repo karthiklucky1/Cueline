@@ -1,3 +1,4 @@
+import type { MeetingType } from '../meeting/meetingTypes';
 import type { ChatArea } from '../autodetect/ChatAreaWatcher';
 import { app } from 'electron';
 import fs from 'fs';
@@ -11,6 +12,8 @@ export interface AppSettings {
     disguiseMode?: 'terminal' | 'settings' | 'activity' | 'none';
 
     // Eagle live-call settings
+    /** interview, coding, presentation or board; see electron/meeting/meetingTypes.ts */
+    meetingType?: MeetingType;
     autoAnswer?: boolean;
     autoPopup?: boolean;
     overlayOpacity?: number;

@@ -5,6 +5,7 @@
 //   - the chat-area picker
 // Settings are saved in settings.json through SettingsManager.
 
+import { MeetingType, toMeetingType } from '../meeting/meetingTypes';
 import { BrowserWindow, ipcMain, screen, app, nativeImage } from 'electron';
 import path from 'path';
 import { spawn, ChildProcess } from 'child_process';
@@ -17,6 +18,7 @@ import { ChatArea, ChatAreaWatcher, captureDisplay } from './ChatAreaWatcher';
 import { classifyQuestion, QuestionType } from './questionDetector';
 
 export interface LiveSettings {
+    meetingType: MeetingType;
     autoAnswer: boolean;
     autoPopup: boolean;
     overlayOpacity: number;
@@ -28,7 +30,9 @@ export interface LiveSettings {
 /** What LiveCallManager needs from the app; kept small to avoid importing main.ts. */
 export interface LiveCallHost {
     isMeetingActive(): boolean;
-    runWhatToAnswer(question: string | undefined, imagePaths: string[] | undefined, hint: string | undefined): Promise<string | null>;
+    runWhatToAnswer(question: string | undefined, imagePaths: string[] | undefined, hint: string | undefined, short?: boolean): Promise<string | null>;
+    /** The last thing the other side said. */
+    getLastQuestion(): string | null;
     getOverlayWindow(): BrowserWindow | null;
     showOverlayInactive(): void;
     /** Undetectable is on: Eagle's windows should stay out of screen shares. */
@@ -82,6 +86,7 @@ export class LiveCallManager {
         const sm = SettingsManager.getInstance();
         const opacity = sm.get('overlayOpacity');
         return {
+            meetingType: toMeetingType(sm.get('meetingType')),
             autoAnswer: sm.get('autoAnswer') ?? true,
             autoPopup: sm.get('autoPopup') ?? true,
             overlayOpacity: typeof opacity === 'number' ? clampOpacity(opacity) : 1,
@@ -94,6 +99,9 @@ export class LiveCallManager {
     setSetting<K extends keyof LiveSettings>(key: K, value: LiveSettings[K]): void {
         const sm = SettingsManager.getInstance();
         switch (key) {
+            case 'meetingType':
+                sm.set('meetingType', toMeetingType(value));
+                break;
             case 'autoAnswer':
                 sm.set('autoAnswer', Boolean(value));
                 this.controller.setEnabled(Boolean(value));
@@ -279,7 +287,7 @@ export class LiveCallManager {
         const qtype = trigger.kind === 'question' ? classifyQuestion(trigger.question) : undefined;
         this.practiceRec?.answered(qtype);
         this.notify({ kind: trigger.kind, question: trigger.question, imagePath: imagePaths?.[0], qtype });
-        const hint = trigger.kind === 'question' ? questionHint(trigger.question, qtype!) : HINTS[trigger.kind];
+        const hint = trigger.kind === 'question' ? this.questionHint(trigger.question, qtype!) : HINTS[trigger.kind];
         const answer = await this.host.runWhatToAnswer(trigger.question, imagePaths, hint);
         this.practiceRec?.answerResult(!!answer);
     }
@@ -291,6 +299,25 @@ export class LiveCallManager {
         await this.host.runWhatToAnswer('New message in the chat', [imagePath], HINTS.chat);
     }
 
+    /** The button or shortcut for a short answer to whatever was asked last. */
+    async quickAnswer(): Promise<{ ok: boolean; error?: string }> {
+        if (!this.host.isMeetingActive()) return { ok: false, error: 'Start a session first.' };
+        const question = this.host.getLastQuestion()?.trim();
+        if (!question) return { ok: false, error: 'Nothing has been heard from the other side yet.' };
+        this.controller.markAnsweredNow();
+        this.host.cancelAnswer?.();
+        this.host.showOverlayInactive();
+        this.broadcastTrigger({ kind: 'question', question, qtype: 'Short answer' });
+        const answer = await this.host.runWhatToAnswer(question, undefined, questionText(question), true);
+        return { ok: !!answer };
+    }
+
+    /** The interview answer shapes only make sense in an interview. */
+    private questionHint(question: string, qtype: QuestionType): string {
+        const text = questionText(question);
+        return this.getSettings().meetingType === 'interview' ? `${text}\nQUESTION TYPE: ${qtype}. ${TYPE_GUIDE[qtype]}` : text;
+    }
+
     private onSkip(skip: AutoSkip): void {
         this.practiceRec?.skipped();
         this.host.broadcast('eagle:auto-skip', skip);
@@ -298,6 +325,10 @@ export class LiveCallManager {
 
     private notify(info: { kind: AutoTrigger['kind']; question: string; imagePath?: string; qtype?: QuestionType }): void {
         if (this.getSettings().autoPopup) this.host.showOverlayInactive();
+        this.broadcastTrigger(info);
+    }
+
+    private broadcastTrigger(info: { kind: AutoTrigger['kind']; question: string; imagePath?: string; qtype?: string }): void {
         let preview: string | undefined;
         if (info.imagePath) {
             try {
@@ -328,6 +359,9 @@ export class LiveCallManager {
                 return true;
             case 'overlay:less-transparent':
                 this.setSetting('overlayOpacity', s.overlayOpacity + OPACITY_STEP);
+                return true;
+            case 'answer:short':
+                void this.quickAnswer();
                 return true;
             case 'overlay:click-through':
                 this.setSetting('clickThrough', !s.clickThrough);
@@ -410,6 +444,7 @@ export class LiveCallManager {
             this.setSetting(key, value);
             return this.getSettings();
         });
+        ipcMain.handle('eagle:short-answer', () => this.quickAnswer());
         ipcMain.handle('eagle:pick-chat-area', () => { this.openAreaPicker(); return true; });
         ipcMain.handle('eagle:practice-start', () => this.startPractice());
         ipcMain.handle('eagle:practice-stop', () => { this.stopPractice(); return true; });
@@ -430,9 +465,8 @@ const TYPE_GUIDE: Record<QuestionType, string> = {
     'General': 'Answer naturally and briefly in the same two-paragraph format.',
 };
 
-function questionHint(question: string, qtype: QuestionType): string {
-    return `QUESTION TO ANSWER NOW (heard live; speech-to-text may have garbled a few words, so infer the most likely intended question and answer that): "${question}"
-QUESTION TYPE: ${qtype}. ${TYPE_GUIDE[qtype]}`;
+function questionText(question: string): string {
+    return `QUESTION TO ANSWER NOW (heard live; speech-to-text may have garbled a few words, so infer the most likely intended question and answer that): "${question}"`;
 }
 
 function clampOpacity(v: number): number {

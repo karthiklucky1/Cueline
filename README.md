@@ -37,6 +37,8 @@ Open quick settings (the gear on the overlay) and find **Live call**.
 | Control | What it does | Shortcut (Mac / Windows) |
 | --- | --- | --- |
 | Auto-answer | Answer questions without pressing anything | ⌘⌥A / Ctrl+Alt+A |
+| Meeting type | Interview, coding, presenting or board: changes how answers look ([more](docs/MEETING_TYPES.md)) | |
+| Short answer | One or two sentences on the last question | ⌘⌥S / Ctrl+Alt+S |
 | Pop up for answers | Show the overlay for a new answer without taking focus | |
 | See-through | Make the overlay more or less transparent | ⌘⌥↓ / ⌘⌥↑ (Ctrl+Alt+↓/↑) |
 | Click-through | Clicks pass through the overlay to the app behind | ⌘⌥G / Ctrl+Alt+G |

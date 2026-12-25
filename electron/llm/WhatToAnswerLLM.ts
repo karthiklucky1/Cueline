@@ -2,6 +2,13 @@ import { LLMHelper } from "../LLMHelper";
 import { UNIVERSAL_WHAT_TO_ANSWER_PROMPT } from "./prompts";
 import { TemporalContext } from "./TemporalContextBuilder";
 import { IntentResult } from "./IntentClassifier";
+import { MeetingType, SHORT_ANSWER_RULE, meetingPrompt } from "../meeting/meetingTypes";
+
+export interface AnswerOptions {
+    meetingType?: MeetingType;
+    /** One or two sentences instead of the usual format. */
+    short?: boolean;
+}
 
 function getProfileContext(): string {
     try {
@@ -34,7 +41,8 @@ export class WhatToAnswerLLM {
         temporalContext?: TemporalContext,
         intentResult?: IntentResult,
         imagePaths?: string[],
-        screenHint?: string
+        screenHint?: string,
+        options: AnswerOptions = {}
     ): AsyncGenerator<string> {
         try {
             // Build a rich message context
@@ -45,9 +53,8 @@ export class WhatToAnswerLLM {
             // description) go in the system prompt, so the AI provider can cache them and start
             // answering sooner. The parts that change go in the message, newest last.
             const profileContext = getProfileContext();
-            const systemPrompt = profileContext
-                ? `${UNIVERSAL_WHAT_TO_ANSWER_PROMPT}\n\n${profileContext}`
-                : UNIVERSAL_WHAT_TO_ANSWER_PROMPT;
+            const instructions = meetingPrompt(options.meetingType ?? 'interview') ?? UNIVERSAL_WHAT_TO_ANSWER_PROMPT;
+            const systemPrompt = profileContext ? `${instructions}\n\n${profileContext}` : instructions;
 
             const contextParts: string[] = [];
 
@@ -72,6 +79,10 @@ ANSWER SHAPE: ${intentResult.answerShape}
 
             if (screenHint) {
                 contextParts.push(screenHint);
+            }
+
+            if (options.short) {
+                contextParts.push(SHORT_ANSWER_RULE);
             }
 
             const fullMessage = contextParts.join('\n\n');

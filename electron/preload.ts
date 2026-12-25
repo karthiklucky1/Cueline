@@ -2,6 +2,7 @@ import { contextBridge, ipcRenderer } from "electron"
 
 // Types for the exposed Electron API
 export interface EagleLiveSettings {
+  meetingType: 'interview' | 'coding' | 'presentation' | 'board'
   autoAnswer: boolean
   autoPopup: boolean
   overlayOpacity: number
@@ -173,6 +174,7 @@ interface ElectronAPI {
   profileAddText: (kind: 'resume' | 'jd', title: string, text: string) => Promise<{ success: boolean; error?: string }>
   // Eagle live-call features
   getLiveSettings: () => Promise<EagleLiveSettings>
+  shortAnswer: () => Promise<{ ok: boolean; error?: string }>
   setLiveSetting: (key: keyof EagleLiveSettings, value: any) => Promise<EagleLiveSettings>
   pickChatArea: () => Promise<boolean>
   chatAreaPicked: (rect: { x: number; y: number; width: number; height: number }) => void
@@ -890,6 +892,7 @@ contextBridge.exposeInMainWorld("electronAPI", {
 
   profileAddText: (kind: 'resume' | 'jd', title: string, text: string) => ipcRenderer.invoke('eagle:profile-add-text', kind, title, text),
   // Eagle live-call features
+  shortAnswer: () => ipcRenderer.invoke('eagle:short-answer'),
   getLiveSettings: () => ipcRenderer.invoke('eagle:get-live-settings'),
   setLiveSetting: (key: string, value: any) => ipcRenderer.invoke('eagle:set-live-setting', key, value),
   pickChatArea: () => ipcRenderer.invoke('eagle:pick-chat-area'),

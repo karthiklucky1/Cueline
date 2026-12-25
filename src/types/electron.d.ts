@@ -1,4 +1,5 @@
 export interface EagleLiveSettings {
+  meetingType: 'interview' | 'coding' | 'presentation' | 'board'
   autoAnswer: boolean
   autoPopup: boolean
   overlayOpacity: number
@@ -192,6 +193,7 @@ export interface ElectronAPI {
   profileAddText: (kind: 'resume' | 'jd', title: string, text: string) => Promise<{ success: boolean; error?: string }>
   // Eagle live-call features
   getLiveSettings: () => Promise<EagleLiveSettings>
+  shortAnswer: () => Promise<{ ok: boolean; error?: string }>
   setLiveSetting: (key: keyof EagleLiveSettings, value: any) => Promise<EagleLiveSettings>
   pickChatArea: () => Promise<boolean>
   chatAreaPicked: (rect: { x: number; y: number; width: number; height: number }) => void

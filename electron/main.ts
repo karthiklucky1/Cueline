@@ -281,7 +281,8 @@ export class AppState {
     // Eagle live-call features: auto answers, chat watching, overlay transparency
     this.liveCall = new LiveCallManager({
       isMeetingActive: () => this.isMeetingActive,
-      runWhatToAnswer: (question, imagePaths, hint) => this.intelligenceManager.runWhatShouldISay(question, 0.8, imagePaths, hint),
+      runWhatToAnswer: (question, imagePaths, hint, short) => this.intelligenceManager.runWhatShouldISay(question, 0.8, imagePaths, hint, short),
+      getLastQuestion: () => this.intelligenceManager.getLastInterviewerTurn(),
       getOverlayWindow: () => this.getWindowHelper().getOverlayWindow(),
       // Never pop up while Eagle is hidden for a screen share
       showOverlayInactive: () => { if (!this.stealth?.isHiddenForShare()) this.getWindowHelper().showOverlayInactive() },

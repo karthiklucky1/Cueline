@@ -737,6 +737,15 @@ const EagleInterface: React.FC<EagleInterfaceProps> = () => {
         // Optional: Trigger a small toast or state change for visual feedback
     };
 
+    const handleShortAnswer = async () => {
+        setIsExpanded(true);
+        analytics.trackCommandExecuted('short_answer');
+        const result = await window.electronAPI.shortAnswer();
+        if (result.error) {
+            setMessages(prev => [...prev, { id: `short-${Date.now()}`, role: 'system', text: result.error! }]);
+        }
+    };
+
     const handleWhatToSay = async () => {
         setIsExpanded(true);
         setIsProcessing(true);
@@ -1915,6 +1924,13 @@ Provide only the answer, nothing else.`;
                                     title="Answer the latest question now"
                                 >
                                     <Zap className="w-3 h-3" /> Answer now
+                                </button>
+                                <button
+                                    onClick={handleShortAnswer}
+                                    className="flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium text-slate-400 bg-white/5 hover:bg-white/10 hover:text-slate-200 transition-colors interaction-base interaction-press whitespace-nowrap"
+                                    title="One or two sentences to say right now (⌘⌥S / Ctrl+Alt+S)"
+                                >
+                                    <MessageSquare className="w-3 h-3" /> Short
                                 </button>
                                 <button
                                     onClick={() => { const next = !showComposer; setShowComposer(next); if (next) setTimeout(() => textInputRef.current?.focus(), 50); }}
