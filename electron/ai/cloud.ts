@@ -1,0 +1,83 @@
+// Talks to OpenAI, Claude, Groq and Gemini through their own libraries.
+
+import Anthropic from '@anthropic-ai/sdk';
+import { GoogleGenAI } from '@google/genai';
+import OpenAI from 'openai';
+import { GROQ_PICTURES, type CloudService } from './models';
+import type { AiRequest, Ask, Words } from './request';
+
+const GROQ_ADDRESS = 'https://api.groq.com/openai/v1';
+/** A live answer that hasn't started by then is of no use any more. */
+const PATIENCE = { timeout: 30_000, maxRetries: 1 };
+/** Includes what Claude thinks before it answers. */
+const CLAUDE_MOST_TOKENS = 16_000;
+/** Shorter instructions are not worth keeping on Claude's side. */
+const CACHE_FROM_CHARS = 3000;
+
+export interface CloudClient {
+    ask: Ask;
+    /** The library's own client, for web research. */
+    raw: any;
+}
+
+export function connect(service: CloudService, key: string): CloudClient {
+    switch (service) {
+        case 'openai': { const raw = new OpenAI({ apiKey: key, ...PATIENCE }); return { raw, ask: r => askOpenAi(raw, r) }; }
+        case 'groq': { const raw = new OpenAI({ apiKey: key, baseURL: GROQ_ADDRESS, ...PATIENCE }); return { raw, ask: r => askGroq(raw, r) }; }
+        case 'claude': { const raw = new Anthropic({ apiKey: key, ...PATIENCE }); return { raw, ask: r => askClaude(raw, r) }; }
+        case 'gemini': { const raw = new GoogleGenAI({ apiKey: key }); return { raw, ask: r => askGemini(raw, r) }; }
+    }
+}
+
+export async function* askOpenAi(client: any, { model, system, message, pictures }: AiRequest, extra: object = {}): Words {
+    const content = pictures.length
+        ? [{ type: 'text', text: message }, ...pictures.map(p => ({ type: 'image_url', image_url: { url: `data:${p.type};base64,${p.base64}` } }))]
+        : message;
+    const parts = await client.chat.completions.create({
+        model, stream: true, ...extra,
+        messages: [...(system ? [{ role: 'system', content: system }] : []), { role: 'user', content }],
+    });
+    for await (const part of parts) {
+        const text = part.choices?.[0]?.delta?.content;
+        if (text) yield text;
+    }
+}
+
+export function askGroq(client: any, request: AiRequest): Words {
+    const pictures = request.pictures.slice(-GROQ_PICTURES.most);
+    const model = pictures.length ? GROQ_PICTURES.model : request.model;
+    // Without these, thinking takes time or ends up in the answer
+    const extra = /gpt-oss/.test(model) ? { reasoning_effort: 'low', include_reasoning: false }
+        : /qwen/.test(model) ? { reasoning_effort: 'none', reasoning_format: 'hidden' } : {};
+    return askOpenAi(client, { ...request, model, pictures }, extra);
+}
+
+export async function* askClaude(client: any, { model, system, message, pictures }: AiRequest): Words {
+    const instructions = system.length < CACHE_FROM_CHARS ? system
+        : [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }];
+    const events = await client.messages.create({
+        model, stream: true, max_tokens: CLAUDE_MOST_TOKENS,
+        ...(system ? { system: instructions } : {}),
+        // These always think first; "low" gets to the answer soonest
+        ...(/^claude-[a-z]+-5/.test(model) ? { output_config: { effort: 'low' } } : {}),
+        messages: [{
+            role: 'user',
+            content: [
+                ...pictures.map(p => ({ type: 'image', source: { type: 'base64', media_type: p.type, data: p.base64 } })),
+                { type: 'text', text: message },
+            ],
+        }],
+    });
+    for await (const event of events) {
+        if (event.type === 'content_block_delta' && event.delta.type === 'text_delta') yield event.delta.text;
+    }
+}
+
+export async function* askGemini(client: any, { model, system, message, pictures }: AiRequest): Words {
+    const parts = await client.models.generateContentStream({
+        model,
+        contents: [{ role: 'user', parts: [{ text: message }, ...pictures.map(p => ({ inlineData: { mimeType: p.type, data: p.base64 } }))] }],
+        ...(system ? { config: { systemInstruction: system } } : {}),
+    });
+    for await (const part of parts) if (part.text) yield part.text;
+}

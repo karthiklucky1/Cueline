@@ -1,16 +1,10 @@
 // Which AI models can be picked, given the keys that are saved.
 
+import { CLOUD, CLOUD_SERVICES, type CloudService } from '../../electron/ai/models';
+
 export interface Model { id: string; name: string; from: string }
 
-export type CloudService = 'gemini' | 'openai' | 'claude' | 'groq';
-
-export const CLOUD: Record<CloudService, { name: string; models: [id: string, name: string][] }> = {
-    gemini: { name: 'Gemini', models: [['gemini-3.1-flash-lite-preview', 'Gemini 3.1 Flash'], ['gemini-3.1-pro-preview', 'Gemini 3.1 Pro']] },
-    openai: { name: 'OpenAI', models: [['gpt-5.3-chat-latest', 'GPT 5.3']] },
-    claude: { name: 'Claude', models: [['claude-sonnet-4-6', 'Sonnet 4.6']] },
-    groq: { name: 'Groq', models: [['llama-3.3-70b-versatile', 'Llama 3.3 on Groq']] },
-};
-export const CLOUD_SERVICES = Object.keys(CLOUD) as CloudService[];
+export { CLOUD, CLOUD_SERVICES, type CloudService };
 
 /** "gpt-5.3-mini" -> "Gpt 5.3 Mini", for models Eagle has no name for. */
 export function readableName(id: string): string {
@@ -18,7 +12,7 @@ export function readableName(id: string): string {
         const known = CLOUD[service].models.find(m => m[0] === id);
         if (known) return known[1];
     }
-    return id.replace(/^ollama-/, '').split(/[-_\s]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
+    return id.replace(/^ollama-|^.*\//, '').split(/[-_\s]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join(' ');
 }
 
 const capital = (s: string) => s[0].toUpperCase() + s.slice(1);

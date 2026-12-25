@@ -5,7 +5,7 @@ export function isModelMissingError(e: any): boolean {
     const status = e?.status ?? e?.response?.status;
     const msg = String(e?.message || '');
     return status === 404
-        || /model_not_found|not_found_error|does not exist|model[^.]{0,60}not (found|available|supported)|unknown model|invalid model/i.test(msg);
+        || /model_not_found|not_found_error|does not exist|model[^.]{0,60}not (found|available|supported)|unknown model|invalid model|decommissioned|model.{0,80}no longer (available|supported)/i.test(msg);
 }
 
 export function describeAiError(e: any): string {

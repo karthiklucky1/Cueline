@@ -4,6 +4,7 @@
 
 import fs from 'fs';
 import path from 'path';
+import { usualModel } from '../ai/models';
 import type { SpeechProvider } from '../speech';
 import { isRecord, readJson, replaceFile, setAside } from './files';
 
@@ -51,7 +52,7 @@ export interface StoredKeys {
 }
 
 const DEFAULTS: StoredKeys = {
-    defaultModel: 'gemini-3.1-flash-lite-preview',
+    defaultModel: usualModel('gemini'),
     customProviders: [],
     curlProviders: [],
     aiResponseLanguage: 'English',

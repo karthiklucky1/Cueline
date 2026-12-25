@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { Pace } from '../electron/ai/Pace';
 import { meetingLink, reminders, toEvents } from '../electron/calendar/events';
 import { defaultShortcuts, withSaved } from '../electron/shortcuts/shortcutList';
 import { guideMeeting } from '../electron/storage/guideMeeting';
@@ -197,17 +196,4 @@ test('calendar: which events count, their link and people', () => {
     const start = Date.parse('2026-01-02T10:00:00Z');
     assert.deepEqual(reminders(events, start - 300_000).map(r => r.waitMs), [180_000]);
     assert.equal(reminders(events, start - 60_000).length, 0);
-});
-
-test('requests over the limit wait, and closing lets them go', async () => {
-    const pace = new Pace(2);
-    await pace.acquire();
-    await pace.acquire();
-    let third = false;
-    const waiting = pace.acquire().then(() => { third = true; });
-    await new Promise(resolve => setTimeout(resolve, 20));
-    assert.equal(third, false);
-    pace.destroy();
-    await waiting;
-    assert.equal(third, true);
 });

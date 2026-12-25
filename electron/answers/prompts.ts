@@ -1,6 +1,6 @@
 // One prompt per task, the same for every AI provider. See docs/ANSWERS.md.
 
-export const TASKS = ['live', 'question', 'change', 'recap', 'ask', 'now', 'title', 'notes', 'email', 'memory', 'words'] as const;
+export const TASKS = ['live', 'question', 'change', 'recap', 'ask', 'now', 'title', 'notes', 'memory', 'words'] as const;
 export type Task = typeof TASKS[number];
 
 const SHARED = `ALWAYS
@@ -95,15 +95,6 @@ Reply with one JSON object and nothing around it:
 - keyPoints: 3 to 6 short, specific points. Fewer if little was said.
 - actionItems: things someone agreed to do or was asked to do, with the person and the date when they were said. Use [] when there are none.
 - Plain, factual wording, in the language of the meeting.`,
-
-    email: `Write the follow-up email the user will send after this meeting. You get the details below.
-
-- Greet the recipient by name if there is one, otherwise just "Hi,".
-- Thank them in one sentence that mentions something specific from the meeting.
-- Then the points that matter to the reader. List next steps as short bullets only if there are any.
-- Close politely, with the sender's name if there is one.
-- 60 to 130 words, plain text, friendly and professional unless a tone is given.
-- No subject line and no [placeholders]. Give only the email.`,
 
     memory: `The user asks about their own past meetings. Answer from the meeting material you get.
 

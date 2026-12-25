@@ -31,7 +31,7 @@
     "../electron/storage/*.ts",
     "../electron/shortcuts/shortcutList.ts",
     "../electron/calendar/events.ts",
-    "../electron/ai/Pace.ts",
+    "../electron/ai/AI.ts",
     "../electron/answers/aiErrors.ts",
     "../electron/answers/conversation.ts",
     "../electron/answers/meetingNotes.ts",
