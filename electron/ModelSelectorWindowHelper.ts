@@ -57,7 +57,8 @@ export class ModelSelectorWindowHelper {
         if (process.platform === "darwin") {
             // Align with parent window behavior
             this.window.setVisibleOnAllWorkspaces(isOverlay, { visibleOnFullScreen: isOverlay });
-            this.window.setAlwaysOnTop(isOverlay, "floating");
+            // Cueline: same level as the overlay (top "screen-saver" level when Undetectable is on)
+            this.window.setAlwaysOnTop(isOverlay, this.contentProtection ? "screen-saver" : "floating");
             // Always hide from MC as it's a dropdown
             this.window.setHiddenInMissionControl(true);
         }
@@ -212,6 +213,7 @@ export class ModelSelectorWindowHelper {
         this.contentProtection = enable;
         if (this.window && !this.window.isDestroyed()) {
             this.window.setContentProtection(enable);
+            if (process.platform === "darwin" && this.window.isAlwaysOnTop()) this.window.setAlwaysOnTop(true, enable ? "screen-saver" : "floating");
         }
     }
 }

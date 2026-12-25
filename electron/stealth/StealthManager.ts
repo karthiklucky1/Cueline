@@ -445,7 +445,7 @@ export class StealthManager {
                 : process.platform === 'darwin'
                     // Seen on macOS 15.7: Apple's own capture respects the protection, but new Teams
                     // still showed Cueline in a whole-screen share. So don't promise more than we measured.
-                    ? "Hidden from Apple's screen capture. New Teams can still show Cueline when you share your ENTIRE screen on a Mac, so share a single window, or keep \"Hide while I share my screen\" on."
+                    ? "Hidden from this test's capture. This test can't reproduce new Teams' capture exactly: to be sure, start Cueline, share your entire screen in Teams and check from another device (or make a screen recording with Cmd+Shift+5)."
                     : 'Cueline is hidden from full-screen sharing on this computer.';
         } else if (process.platform === 'darwin' && (seen(main, 'saver') === false || seen(main, 'panel') === false)) {
             hiddenInMeetingApps = true;

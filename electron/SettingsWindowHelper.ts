@@ -172,7 +172,9 @@ export class SettingsWindowHelper {
         if (process.platform === "darwin") {
             this.settingsWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
             this.settingsWindow.setHiddenInMissionControl(true)
-            this.settingsWindow.setAlwaysOnTop(true, "floating")
+            // Cueline: with Undetectable on, the overlay sits at the top "screen-saver" level, so this
+            // pop-up has to sit there too or it would open behind the overlay
+            this.settingsWindow.setAlwaysOnTop(true, this.contentProtection ? "screen-saver" : "floating")
         }
 
         console.log(`[SettingsWindowHelper] Creating Settings Window with Content Protection: ${this.contentProtection}`);
@@ -235,6 +237,7 @@ export class SettingsWindowHelper {
 
         if (this.settingsWindow && !this.settingsWindow.isDestroyed()) {
             this.settingsWindow.setContentProtection(enable);
+            if (process.platform === "darwin") this.settingsWindow.setAlwaysOnTop(true, enable ? "screen-saver" : "floating");
         }
     }
 }

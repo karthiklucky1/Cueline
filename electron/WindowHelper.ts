@@ -50,6 +50,7 @@ export class WindowHelper {
   public setContentProtection(enable: boolean): void {
     this.contentProtection = enable
     this.applyContentProtection(enable)
+    this.applyOverlayLevel()
   }
 
   private applyContentProtection(enable: boolean): void {
@@ -328,15 +329,27 @@ export class WindowHelper {
   }
 
   // Specific getters if needed
-  // Cueline: window level for the overlay. The screen-share test can pick 'screen-saver' if this
-  // Mac keeps that level out of captures (see stealth/StealthManager.ts).
-  private overlayLevel: 'floating' | 'screen-saver' =
-    process.platform === 'darwin' && loadStealthStore().variant === 'saver' ? 'screen-saver' : 'floating'
+  // Cueline: window level for the overlay on the Mac.
+  // Measured on macOS 15.7.4: a protected window at the normal "floating" level (3) still showed
+  // up in a new-Teams whole-screen share, while HuddleMate's protected window at the top
+  // "screen-saver" level (1000) did not. So with Undetectable on, the overlay sits at that level.
+  private forcedOverlayLevel: 'floating' | 'screen-saver' | null =
+    process.platform === 'darwin' && loadStealthStore().variant === 'saver' ? 'screen-saver' : null
+
+  private get overlayLevel(): 'floating' | 'screen-saver' {
+    if (process.platform !== 'darwin') return 'floating'
+    if (this.forcedOverlayLevel) return this.forcedOverlayLevel
+    return this.contentProtection ? 'screen-saver' : 'floating'
+  }
 
   public setOverlayLevel(level: 'floating' | 'screen-saver'): void {
-    this.overlayLevel = level
+    this.forcedOverlayLevel = level
+    this.applyOverlayLevel()
+  }
+
+  private applyOverlayLevel(): void {
     const win = this.overlayWindow
-    if (win && !win.isDestroyed() && process.platform === 'darwin') win.setAlwaysOnTop(true, level)
+    if (win && !win.isDestroyed() && process.platform === 'darwin') win.setAlwaysOnTop(true, this.overlayLevel)
   }
 
   public getLauncherWindow(): BrowserWindow | null { return this.launcherWindow }
