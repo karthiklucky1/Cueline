@@ -16,6 +16,8 @@
     "./**/*.test.ts",
     "../electron/autodetect/**/*.ts",
     "../electron/meeting/*.ts",
+    "../electron/documents/search.ts",
+    "../electron/prep/*.ts",
     "../electron/profile/profileText.ts",
     "../electron/llm/aiErrors.ts",
     "../electron/stealth/captureAnalysis.ts",

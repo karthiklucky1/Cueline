@@ -438,7 +438,7 @@ export class LiveCallManager {
     private registerIpc(): void {
         ipcMain.handle('eagle:get-live-settings', () => this.getSettings());
         ipcMain.handle('eagle:set-live-setting', (_e, key: keyof LiveSettings, value: any) => {
-            const allowed: (keyof LiveSettings)[] = ['autoAnswer', 'autoPopup', 'overlayOpacity', 'clickThrough', 'chatWatch', 'chatArea'];
+            const allowed: (keyof LiveSettings)[] = ['meetingType', 'autoAnswer', 'autoPopup', 'overlayOpacity', 'clickThrough', 'chatWatch', 'chatArea'];
             if (!allowed.includes(key)) return this.getSettings();
             if (key === 'chatArea' && value !== null) return this.getSettings(); // only the picker sets an area
             this.setSetting(key, value);

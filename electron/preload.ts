@@ -1,6 +1,20 @@
 import { contextBridge, ipcRenderer } from "electron"
 
 // Types for the exposed Electron API
+/** A document used in answers, or prep notes. `text` is only there for drafts. */
+export interface EagleDocument {
+  id: string
+  name: string
+  kind: 'file' | 'prep'
+  status: 'draft' | 'approved'
+  enabled: boolean
+  chars: number
+  text?: string
+  sources?: Array<{ title: string; url: string }>
+  suggestionsHtml?: string
+  addedAt: string
+}
+
 export interface EagleLiveSettings {
   meetingType: 'interview' | 'coding' | 'presentation' | 'board'
   autoAnswer: boolean
@@ -174,6 +188,12 @@ interface ElectronAPI {
   profileAddText: (kind: 'resume' | 'jd', title: string, text: string) => Promise<{ success: boolean; error?: string }>
   // Eagle live-call features
   getLiveSettings: () => Promise<EagleLiveSettings>
+  documentsList: () => Promise<EagleDocument[]>
+  documentsAdd: () => Promise<{ success: boolean; error?: string }>
+  documentsEnable: (id: string, enabled: boolean) => Promise<{ success: boolean; error?: string }>
+  documentsRemove: (id: string) => Promise<{ success: boolean; error?: string }>
+  prepResearch: (topic: string) => Promise<{ success: boolean; error?: string }>
+  prepApprove: (id: string, text: string) => Promise<{ success: boolean; error?: string }>
   shortAnswer: () => Promise<{ ok: boolean; error?: string }>
   setLiveSetting: (key: keyof EagleLiveSettings, value: any) => Promise<EagleLiveSettings>
   pickChatArea: () => Promise<boolean>
@@ -892,6 +912,12 @@ contextBridge.exposeInMainWorld("electronAPI", {
 
   profileAddText: (kind: 'resume' | 'jd', title: string, text: string) => ipcRenderer.invoke('eagle:profile-add-text', kind, title, text),
   // Eagle live-call features
+  documentsList: () => ipcRenderer.invoke('eagle:documents-list'),
+  documentsAdd: () => ipcRenderer.invoke('eagle:documents-add'),
+  documentsEnable: (id: string, enabled: boolean) => ipcRenderer.invoke('eagle:documents-enable', id, enabled),
+  documentsRemove: (id: string) => ipcRenderer.invoke('eagle:documents-remove', id),
+  prepResearch: (topic: string) => ipcRenderer.invoke('eagle:prep-research', topic),
+  prepApprove: (id: string, text: string) => ipcRenderer.invoke('eagle:prep-approve', id, text),
   shortAnswer: () => ipcRenderer.invoke('eagle:short-answer'),
   getLiveSettings: () => ipcRenderer.invoke('eagle:get-live-settings'),
   setLiveSetting: (key: string, value: any) => ipcRenderer.invoke('eagle:set-live-setting', key, value),

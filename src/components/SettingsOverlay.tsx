@@ -11,6 +11,7 @@ import { analytics } from '../lib/analytics/analytics.service';
 import { AboutSection } from './AboutSection';
 import { AIProvidersSettings } from './settings/AIProvidersSettings';
 import PasteTextPanel from './settings/PasteTextPanel';
+import DocumentsSection from './settings/DocumentsSection';
 import ScreenShareSection from './settings/ScreenShareSection';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useShortcuts } from '../hooks/useShortcuts';
@@ -1374,7 +1375,7 @@ const SettingsOverlay: React.FC<SettingsOverlayProps> = ({ isOpen, onClose, init
                                                                 {profileData?.identity?.name || 'Identity Node Inactive'}
                                                             </h4>
                                                             <p className="text-xs text-text-secondary mt-0.5 tracking-wide">
-                                                                {profileData?.identity?.email || 'Upload a resume to begin mapping.'}
+                                                                {profileData?.identity?.email || (profileStatus.hasProfile ? 'Resume added' : 'Add your resume to start.')}
                                                             </p>
                                                         </div>
                                                     </div>
@@ -1720,6 +1721,8 @@ const SettingsOverlay: React.FC<SettingsOverlayProps> = ({ isOpen, onClose, init
                                             </div>
                                         </div>
                                     </div>
+
+                                    <DocumentsSection />
 
                                     {/* Company Research Section */}
                                     {profileData?.hasActiveJD && profileData?.activeJD?.company && (

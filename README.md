@@ -27,6 +27,8 @@ stories. Built for macOS (Intel and Apple Silicon) and Windows.
 - Your resume and job description added to every answer: upload a PDF, Word or
   text file, or paste the text with a title. Stored only on your computer
   (Settings → Profile Intelligence)
+- Answers from your own documents ([docs/DOCUMENTS.md](docs/DOCUMENTS.md)) and web research you approve before a
+  meeting ([docs/PREP.md](docs/PREP.md))
 - Overlay hidden from screen sharing, with adjustable see-through, a
   click-through mode, and pop-up for new answers without stealing focus
 
@@ -50,7 +52,6 @@ Open quick settings (the gear on the overlay) and find **Live call**.
 
 - Fast answer first, checked by a bigger model in the background
 - Story bank for "tell me about a time" questions
-- Prep mode: research the company and role before the call
 - A one-line nudge when you say something that contradicts your notes
 
 ## Run it

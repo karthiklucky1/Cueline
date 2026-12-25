@@ -2,6 +2,8 @@
 
 import { app, ipcMain, shell, dialog, desktopCapturer, systemPreferences, BrowserWindow, screen } from "electron"
 import { ProfileStore } from "./profile/ProfileStore"
+import { DocumentStore } from "./documents/DocumentStore"
+import { registerDocumentIpc } from "./documents/ipc"
 import { AppState } from "./main"
 import { GEMINI_FLASH_MODEL } from "./IntelligenceManager"
 import { DatabaseManager } from "./db/DatabaseManager"; // Import Database Manager
@@ -353,6 +355,11 @@ export function initializeIpcHandlers(appState: AppState): void {
         } catch (ctxErr) {
           console.warn("[IPC] Failed to auto-inject context:", ctxErr);
         }
+      }
+
+      // Eagle: typed questions use the resume, job description and documents too
+      if (!options?.skipSystemPrompt) {
+        context = [ProfileStore.getInstance().getPromptContext(), DocumentStore.getInstance().getContext(message), context].filter(Boolean).join('\n\n') || undefined;
       }
 
       try {
@@ -1760,6 +1767,12 @@ export function initializeIpcHandlers(appState: AppState): void {
   safeHandle("rag:query-live", async (event, { query }: { query: string }) => {
     const ragManager = appState.getRAGManager();
 
+    // Eagle: this search only knows the meeting. When a document fits the question, use the
+    // normal chat, which gets the documents and the conversation.
+    if (DocumentStore.getInstance().getContext(query)) {
+      return { fallback: true };
+    }
+
     if (!ragManager || !ragManager.isReady()) {
       return { fallback: true };
     }
@@ -1897,6 +1910,8 @@ export function initializeIpcHandlers(appState: AppState): void {
     try { require.resolve('../premium/electron/services/LicenseManager'); return true; } catch { return false; }
   })();
   const openProfile = () => ProfileStore.getInstance();
+
+  registerDocumentIpc(() => appState.processingHelper.getLLMHelper());
 
   // Eagle: paste resume or JD text with a title, instead of choosing a file
   safeHandle("eagle:profile-add-text", async (_, kind: 'resume' | 'jd', title: string, text: string) => {

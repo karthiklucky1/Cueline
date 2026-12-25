@@ -8,6 +8,19 @@ export interface AnswerOptions {
     meetingType?: MeetingType;
     /** One or two sentences instead of the usual format. */
     short?: boolean;
+    /** What was asked, to find the right parts of the user's documents. */
+    question?: string;
+}
+
+function getDocumentContext(question: string): string {
+    try {
+        // eslint-disable-next-line @typescript-eslint/no-var-requires
+        const { DocumentStore } = require('../documents/DocumentStore');
+        return DocumentStore.getInstance().getContext(question);
+    } catch (e) {
+        console.error('[WhatToAnswerLLM] Could not read documents:', e);
+        return '';
+    }
 }
 
 function getProfileContext(): string {
@@ -57,6 +70,10 @@ export class WhatToAnswerLLM {
             const systemPrompt = profileContext ? `${instructions}\n\n${profileContext}` : instructions;
 
             const contextParts: string[] = [];
+
+            // The last part of the conversation helps with questions like "and how much is that?"
+            const documents = getDocumentContext(`${options.question ?? ''} ${cleanedTranscript.slice(-300)}`);
+            if (documents) contextParts.push(documents);
 
             if (temporalContext && temporalContext.hasRecentResponses) {
                 // What the candidate was told to say recently, so answers stay consistent and don't repeat
