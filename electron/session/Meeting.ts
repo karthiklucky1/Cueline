@@ -21,8 +21,8 @@ import { Answers } from './Answers';
 import { MeetingSaver } from './saveMeeting';
 import { Talk } from './Talk';
 
-/** The microphone notices a pause after 150 ms, so wait a little in case the person goes on. */
-const MY_PAUSE_MS = 400;
+/** The microphone notices a pause after 700 ms. Wait a little longer in case the person goes on. */
+const MY_PAUSE_MS = 200;
 const PROBLEM_EVERY_MS = 3000;
 
 export class Meeting {

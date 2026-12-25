@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { fromPress, isPressed, isSafe, keyCaps, type KeyPress } from '../src/keys/keys';
 import { availableModels, readableName } from '../src/models/models';
 import { EMPTY, heard, next, shown, wholeText, type Event } from '../src/meeting/session';
-import { answerOf, asText, byDay, dayName, findMeetings, nextEvent } from '../src/home/meetingText';
+import { answerOf, asText, byDay, dayName, findMeetings, nextEvent, withoutMarks } from '../src/home/meetingText';
 
 const MAC = true, WINDOWS = false;
 const press = (key: string, code: string, held: Partial<KeyPress> = {}): KeyPress =>
@@ -128,4 +128,8 @@ test('echo of the speakers in the microphone disappears again', () => {
     let l = heard([], { speaker: 'user', text: 'what is kafka', final: false }, 0);
     l = heard(l, { speaker: 'interviewer', text: 'What is Kafka?', final: true }, 200);
     assert.deepEqual(l.map(x => x.speaker), ['them']);
+});
+
+test('the PDF has no marks for bold and code, and code stays as it is', () => {
+    assert.equal(withoutMarks("It's **O(n)**.\n```python\nx = a**2 + b**2\n```\nTime is **O(n)**."), "It's O(n).\nx = a**2 + b**2\nTime is O(n).");
 });

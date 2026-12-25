@@ -58,3 +58,9 @@ The tests use fake services. Nobody has yet run this with real API keys or a rea
 Try each service you use once: Settings, then Test, then a short practice call.
 
 To add a live service, write one function in `liveServices.ts` and add it to `LIVE` in `index.ts`.
+
+## Hearing names right
+
+Deepgram, Soniox and OpenAI get up to 40 names from the resume and job description as hints
+(`electron/profile/speechTerms.ts`), such as employers and products. Your microphone keeps sending through
+pauses of up to 0.7 seconds, because words that arrive in cut-up pieces are often misheard.

@@ -66,6 +66,11 @@ export function asText(meeting: Meeting, tab: Tab): string {
     ].filter(Boolean).join('\n\n');
 }
 
+/** Without the marks for bold text and code blocks, which a PDF would print as they are. */
+export function withoutMarks(text: string): string {
+    return text.split(/^```.*\n?/m).map((part, i) => (i % 2 ? part : part.replace(/\*\*(.+?)\*\*/g, '$1'))).join('');
+}
+
 export function findMeetings<T extends { title: string; summary?: string }>(meetings: T[], words: string): T[] {
     const wanted = words.toLowerCase().split(/\s+/).filter(Boolean);
     if (!wanted.length) return [];

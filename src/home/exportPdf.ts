@@ -1,4 +1,4 @@
-import { asText, dayName, type Tab } from './meetingText';
+import { asText, dayName, withoutMarks, type Tab } from './meetingText';
 import type { Meeting } from '../../electron/storage/MeetingStore';
 
 const EDGE = 18;     // mm
@@ -27,7 +27,7 @@ export async function exportPdf(meeting: Meeting) {
     write(meeting.title, 18, 'bold');
     write(`${dayName(meeting.date)}, ${meeting.duration} min`, 10, 'normal');
     for (const [tab, heading] of PARTS) {
-        const text = asText(meeting, tab);
+        const text = withoutMarks(asText(meeting, tab));
         if (!text) continue;
         y += LINE;
         write(heading, 13, 'bold');

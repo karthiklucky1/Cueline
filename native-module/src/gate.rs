@@ -27,8 +27,9 @@ pub struct Settings {
 }
 
 impl Settings {
-    /// A person close to a microphone, in a room with typing and fans
-    pub const MICROPHONE: Settings = Settings { quietest: 20.0, hold_ms: 160, lead_ms: 200, lenient: false };
+    /// A person close to a microphone, in a room with typing and fans. The hold spans the short
+    /// pauses inside a sentence: the speech service mishears words that come in cut-up pieces.
+    pub const MICROPHONE: Settings = Settings { quietest: 20.0, hold_ms: 700, lead_ms: 300, lenient: false };
     /// Call sound is clean but can be quiet and heavily compressed. Short pauses stay in the stream.
     pub const COMPUTER: Settings = Settings { quietest: 10.0, hold_ms: 800, lead_ms: 300, lenient: true };
 }

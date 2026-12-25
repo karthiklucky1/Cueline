@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { experienceYears, summarizeResume, summarizeJD, findTechnologies } from '../electron/profile/profileText';
+import { speechTerms } from '../electron/profile/speechTerms';
 
 const RESUME = `Karthik Example
 karthik@example.com | AI/ML Engineer | Florence
@@ -56,4 +57,19 @@ test('years: stated totals, no headings, no dates', () => {
   assert.equal(experienceYears('Engineer with 7+ years of experience\nExperience\nA 2022 - 2024', NOW), 7);
   assert.equal(experienceYears('Acme 2020 - 2024\nUniversity of X 2014 - 2018', NOW), 4);
   assert.equal(experienceYears('No dates here', NOW), 0);
+});
+
+test('speech hints: employers and products, without months, headings, verbs and contact lines', () => {
+  const terms = speechTerms(`Sam Doe
+sam@Example.com | LinkedIn.com/in/Sam
+WORK EXPERIENCE
+Genesys Cloud Consultant, Cardinal Health   January 2024 - Present
+- Built IVR flows in Genesys Cloud and moved callers from Avaya.
+- Improved reports with Amazon Lex, Python and Polly.
+Accenture
+- Worked at Accenture with GitLab CI/CD.`);
+  for (const name of ['Python', 'Genesys Cloud', 'Cardinal Health', 'Avaya', 'Amazon Lex', 'Polly', 'Accenture']) assert.ok(terms.includes(name), `${name} in ${terms.join(', ')}`);
+  for (const other of ['Built', 'Improved', 'Worked', 'January', 'Present', 'WORK EXPERIENCE', 'Example']) assert.ok(!terms.some(t => t.split(' ').includes(other)), `${other} in ${terms.join(', ')}`);
+  assert.deepEqual(speechTerms(''), []);
+  assert.ok(speechTerms(Array.from({ length: 90 }, (_, i) => `we use Tool${i} daily`).join('\n')).length <= 40);
 });
