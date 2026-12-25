@@ -1,3 +1,4 @@
+import { savedKeys } from "./storage/keys"
 import { APP_NAME, showAppName } from "./config/dataIdentity" // must stay first
 import { app, BrowserWindow, Tray, Menu, nativeImage, ipcMain, shell } from "electron"
 import path from "path"
@@ -85,7 +86,7 @@ import { WindowHelper } from "./WindowHelper"
 import { SettingsWindowHelper } from "./SettingsWindowHelper"
 import { ModelSelectorWindowHelper } from "./ModelSelectorWindowHelper"
 import { ScreenshotHelper } from "./ScreenshotHelper"
-import { KeybindManager } from "./services/KeybindManager"
+import { shortcuts } from "./shortcuts/Shortcuts"
 import { ProcessingHelper } from "./ProcessingHelper"
 
 import { IntelligenceManager } from "./IntelligenceManager"
@@ -96,22 +97,11 @@ import { SystemAudioCapture } from "./audio/SystemAudioCapture"
 import { MicrophoneCapture } from "./audio/MicrophoneCapture"
 import { createSpeech, type Heard, type SpeechListener } from "./speech"
 import { ThemeManager } from "./ThemeManager"
-import { DatabaseManager } from "./db/DatabaseManager"
 
-// Premium: Knowledge modules loaded conditionally
-let KnowledgeOrchestratorClass: any = null;
-let KnowledgeDatabaseManagerClass: any = null;
-try {
-    KnowledgeOrchestratorClass = require('../premium/electron/knowledge/KnowledgeOrchestrator').KnowledgeOrchestrator;
-    KnowledgeDatabaseManagerClass = require('../premium/electron/knowledge/KnowledgeDatabaseManager').KnowledgeDatabaseManager;
-} catch {
-    console.log('[Main] Knowledge modules not available — profile intelligence disabled.');
-}
-
-import { CredentialsManager } from "./services/CredentialsManager"
-import { SettingsManager } from "./services/SettingsManager"
+import { appSettings } from "./storage/settings"
 import { ReleaseNotesManager } from "./update/ReleaseNotesManager"
-import { OllamaManager } from './services/OllamaManager'
+import { ensureOllama, stopOllama } from './ai/ollama'
+import { googleCalendar } from './calendar/GoogleCalendar'
 
 export class AppState {
   private static instance: AppState | null = null
@@ -177,7 +167,7 @@ export class AppState {
 
   constructor() {
     // 1. Load boot-critical settings first (used by WindowHelpers)
-    const settingsManager = SettingsManager.getInstance();
+    const settingsManager = appSettings();
     this.isUndetectable = settingsManager.get('isUndetectable') ?? false;
     this.disguiseMode = settingsManager.get('disguiseMode') ?? 'none';
     console.log(`[AppState] Initialized with isUndetectable=${this.isUndetectable}, disguiseMode=${this.disguiseMode}`);
@@ -195,48 +185,11 @@ export class AppState {
     this.settingsWindowHelper.setContentProtection(this.isUndetectable);
     this.modelSelectorWindowHelper.setContentProtection(this.isUndetectable);
 
-    // Initialize KeybindManager
-    const keybindManager = KeybindManager.getInstance();
-    keybindManager.setWindowHelper(this.windowHelper);
-    keybindManager.setupIpcHandlers();
-    keybindManager.onUpdate(() => {
-      this.updateTrayMenu();
-    });
-
-    keybindManager.onShortcutTriggered(async (actionId) => {
-      console.log(`[Main] Global shortcut triggered: ${actionId}`);
-      try {
-        if (this.liveCall?.handleShortcut(actionId)) {
-          return;
-        } else if (actionId === 'general:toggle-visibility') {
-          this.toggleMainWindow();
-        } else if (actionId === 'general:take-screenshot') {
-          const screenshotPath = await this.takeScreenshot();
-          const preview = await this.getImagePreview(screenshotPath);
-          const mainWindow = this.getMainWindow();
-          if (mainWindow) {
-            mainWindow.webContents.send("screenshot-taken", {
-              path: screenshotPath,
-              preview
-            });
-          }
-        } else if (actionId === 'general:selective-screenshot') {
-          const screenshotPath = await this.takeSelectiveScreenshot();
-          const preview = await this.getImagePreview(screenshotPath);
-          const mainWindow = this.getMainWindow();
-          if (mainWindow) {
-            // preload.ts maps 'screenshot-attached' to onScreenshotAttached
-            mainWindow.webContents.send("screenshot-attached", {
-              path: screenshotPath,
-              preview
-            });
-          }
-        }
-      } catch (e: any) {
-        if (e.message !== "Selection cancelled") {
-          console.error(`[Main] Error handling global shortcut ${actionId}:`, e);
-        }
-      }
+    shortcuts().connect({
+      toggle: () => this.toggleMainWindow(),
+      move: way => this.windowHelper[`moveWindow${way}`](),
+      changed: () => this.updateTrayMenu(),
+      pressed: id => void this.onShortcut(id),
     });
 
     // Inject WindowHelper into other helpers
@@ -253,7 +206,6 @@ export class AppState {
     // Initialize ThemeManager
     this.themeManager = ThemeManager.getInstance()
 
-    this.initializeKnowledge()
 
     this.setupIntelligenceEvents()
 
@@ -297,42 +249,48 @@ export class AppState {
     this.setupAutoUpdater()
   }
 
+  private async onShortcut(actionId: string): Promise<void> {
+    console.log(`[Main] Global shortcut triggered: ${actionId}`);
+    try {
+      if (this.liveCall?.handleShortcut(actionId)) {
+        return;
+      } else if (actionId === 'general:toggle-visibility') {
+        this.toggleMainWindow();
+      } else if (actionId === 'general:take-screenshot') {
+        const screenshotPath = await this.takeScreenshot();
+        const preview = await this.getImagePreview(screenshotPath);
+        const mainWindow = this.getMainWindow();
+        if (mainWindow) {
+          mainWindow.webContents.send("screenshot-taken", {
+            path: screenshotPath,
+            preview
+          });
+        }
+      } else if (actionId === 'general:selective-screenshot') {
+        const screenshotPath = await this.takeSelectiveScreenshot();
+        const preview = await this.getImagePreview(screenshotPath);
+        const mainWindow = this.getMainWindow();
+        if (mainWindow) {
+          // preload.ts maps 'screenshot-attached' to onScreenshotAttached
+          mainWindow.webContents.send("screenshot-attached", {
+            path: screenshotPath,
+            preview
+          });
+        }
+      }
+    } catch (e: any) {
+      if (e.message !== "Selection cancelled") {
+        console.error(`[Main] Error handling global shortcut ${actionId}:`, e);
+      }
+    }
+  }
+
   private broadcast(channel: string, ...args: any[]): void {
     BrowserWindow.getAllWindows().forEach(win => {
       if (!win.isDestroyed()) {
         win.webContents.send(channel, ...args);
       }
     });
-  }
-
-  private initializeKnowledge(): void {
-    // Initialize Knowledge Orchestrator
-    try {
-      const db = DatabaseManager.getInstance();
-      const sqliteDb = db.getDb();
-
-      if (sqliteDb && KnowledgeDatabaseManagerClass && KnowledgeOrchestratorClass) {
-        const knowledgeDb = new KnowledgeDatabaseManagerClass(sqliteDb);
-        this.knowledgeOrchestrator = new KnowledgeOrchestratorClass(knowledgeDb);
-
-        // Wire up LLM functions
-        const llmHelper = this.processingHelper.getLLMHelper();
-
-        // generateContent function for LLM calls
-        this.knowledgeOrchestrator.setGenerateContentFn(async (contents: any[]) => {
-          return await llmHelper.generateContentStructured(
-            contents[0]?.text || ''
-          );
-        });
-
-        // Attach KnowledgeOrchestrator to LLMHelper
-        llmHelper.setKnowledgeOrchestrator(this.knowledgeOrchestrator);
-
-        console.log('[AppState] KnowledgeOrchestrator initialized');
-      }
-    } catch (error) {
-      console.error('[AppState] Failed to initialize KnowledgeOrchestrator:', error);
-    }
   }
 
   private setupAutoUpdater(): void {
@@ -510,18 +468,17 @@ export class AppState {
   private micSpeech: SpeechListener | null = null; // User
 
   private createSpeechListener(speaker: 'interviewer' | 'user'): SpeechListener {
-    const { CredentialsManager } = require('./services/CredentialsManager');
     const { ProfileStore } = require('./profile/ProfileStore');
-    const saved = CredentialsManager.getInstance();
-    const provider = saved.getSttProvider() || 'google';
+    const saved = savedKeys();
+    const provider = saved.get('sttProvider') || 'google';
     const settings: Record<string, { key?: string; region?: string; model?: string }> = {
-      deepgram: { key: saved.getDeepgramApiKey() },
-      soniox: { key: saved.getSonioxApiKey() },
-      elevenlabs: { key: saved.getElevenLabsApiKey() },
-      openai: { key: saved.getOpenAiSttApiKey() },
-      groq: { key: saved.getGroqSttApiKey(), model: saved.getGroqSttModel() },
-      azure: { key: saved.getAzureApiKey(), region: saved.getAzureRegion() },
-      ibmwatson: { key: saved.getIbmWatsonApiKey(), region: saved.getIbmWatsonRegion() },
+      deepgram: { key: saved.get('deepgramApiKey') },
+      soniox: { key: saved.get('sonioxApiKey') },
+      elevenlabs: { key: saved.get('elevenLabsApiKey') },
+      openai: { key: saved.get('openAiSttApiKey') },
+      groq: { key: saved.get('groqSttApiKey'), model: saved.get('groqSttModel') },
+      azure: { key: saved.get('azureApiKey'), region: saved.get('azureRegion') },
+      ibmwatson: { key: saved.get('ibmWatsonApiKey'), region: saved.get('ibmWatsonRegion') },
     };
     console.log(`[Main] Speech-to-text for ${speaker}: ${provider}`);
     const stt = createSpeech({ provider, ...settings[provider] }, {
@@ -530,7 +487,7 @@ export class AppState {
       pauseMs: speaker === 'user' ? 400 : 0,
       terms: () => ProfileStore.getInstance().getKeyterms(),
     });
-    stt.setRecognitionLanguage(saved.getSttLanguage());
+    stt.setRecognitionLanguage(saved.get('sttLanguage'));
 
     // Wire Transcript Events
     stt.on('transcript', (segment: Heard) => {
@@ -1014,13 +971,12 @@ export class AppState {
     // 5. Revert to Default Model (One-Way Sync Revert)
     // This ensures next meeting starts with default, not the temporary one used in this session
     try {
-      const { CredentialsManager } = require('./services/CredentialsManager');
-      const cm = CredentialsManager.getInstance();
-      const defaultModel = cm.getDefaultModel();
+      const cm = savedKeys();
+      const defaultModel = cm.get('defaultModel');
       
       // Re-fetch custom providers to ensure context correctness
-      const curlProviders = cm.getCurlProviders();
-      const legacyProviders = cm.getCustomProviders();
+      const curlProviders = cm.get('curlProviders');
+      const legacyProviders = cm.get('customProviders');
       const all = [...(curlProviders || []), ...(legacyProviders || [])];
 
       console.log(`[Main] Reverting model to default: ${defaultModel}`);
@@ -1157,8 +1113,7 @@ export class AppState {
 
   public setRecognitionLanguage(key: string): void {
     console.log(`[AppState] Setting recognition language to: ${key}`);
-    const { CredentialsManager } = require('./services/CredentialsManager');
-    CredentialsManager.getInstance().setSttLanguage(key);
+    savedKeys().set('sttLanguage', key);
     this.otherSideSpeech?.setRecognitionLanguage(key);
     this.micSpeech?.setRecognitionLanguage(key);
     this.processingHelper.getLLMHelper().setSttLanguage(key);
@@ -1431,8 +1386,7 @@ export class AppState {
   public updateTrayMenu() {
     if (!this.tray) return;
 
-    const keybindManager = KeybindManager.getInstance();
-    const screenshotAccel = keybindManager.getKeybind('general:take-screenshot') || 'CommandOrControl+H';
+    const screenshotAccel = shortcuts().keysFor('general:take-screenshot') || 'CommandOrControl+H';
 
     console.log('[Main] updateTrayMenu called. Screenshot Accelerator:', screenshotAccel);
 
@@ -1451,7 +1405,7 @@ export class AppState {
 
     const displayScreenshot = formatAccel(screenshotAccel);
     // We can also get the toggle visibility shortcut if desired
-    const toggleKb = keybindManager.getKeybind('general:toggle-visibility');
+    const toggleKb = shortcuts().keysFor('general:toggle-visibility');
     const toggleAccel = toggleKb || 'CommandOrControl+B';
     const displayToggle = formatAccel(toggleAccel);
 
@@ -1533,7 +1487,7 @@ export class AppState {
     this.modelSelectorWindowHelper.setContentProtection(state)
 
     // Persist state via SettingsManager
-    SettingsManager.getInstance().set('isUndetectable', state);
+    appSettings().set('isUndetectable', state);
 
     // Cancel all pending disguise timers to prevent their app.setName() calls
     // from re-registering the dock icon after we hide it
@@ -1611,7 +1565,7 @@ export class AppState {
 
   public setDisguise(mode: 'terminal' | 'settings' | 'activity' | 'none'): void {
     this.disguiseMode = mode;
-    SettingsManager.getInstance().set('disguiseMode', mode);
+    appSettings().set('disguiseMode', mode);
 
     // Apply the disguise regardless of undetectable state
     // (disguise affects Activity Monitor name via process.title,
@@ -1807,8 +1761,7 @@ async function initializeApp() {
   // 3. Initialize Managers
   // Initialize CredentialsManager and load keys explicitly
   // This fixes the issue where keys (especially in production) aren't loaded in time for RAG/LLM
-  const { CredentialsManager } = require('./services/CredentialsManager');
-  CredentialsManager.getInstance().init();
+  savedKeys(); // opens the encrypted file now, so the keys are ready for what follows
 
   // 4. Initialize State
   const appState = AppState.getInstance()
@@ -1823,19 +1776,14 @@ async function initializeApp() {
   appState.applyInitialDisguise();
 
   app.whenReady().then(() => {
-    // Start the Ollama lifecycle manager
-    OllamaManager.getInstance().init().catch(console.error);
+    // Local AI: only when it's the chosen model. Settings starts it when you open the AI page.
+    if (savedKeys().get('defaultModel').startsWith('ollama-')) void ensureOllama();
 
     // NOTE: CredentialsManager.init() and loadStoredCredentials() are already called
     // above before this block — do NOT call them again here to avoid double key-load.
 
-    // Anonymous install ping - one-time, non-blocking
-    // See electron/services/InstallPingManager.ts for privacy details
-    const { sendAnonymousInstallPing } = require('./services/InstallPingManager');
-    sendAnonymousInstallPing();
-
     // Load stored Google Service Account path (for Speech-to-Text)
-    const storedServiceAccountPath = CredentialsManager.getInstance().getGoogleServiceAccountPath();
+    const storedServiceAccountPath = savedKeys().get('googleServiceAccountPath');
     if (storedServiceAccountPath) {
       console.log("[Init] Loading stored Google Service Account path");
       appState.updateGoogleCredentials(storedServiceAccountPath);
@@ -1858,19 +1806,14 @@ async function initializeApp() {
         app.dock.show();
       }
     }
-    // Register global shortcuts using KeybindManager
-    KeybindManager.getInstance().registerGlobalShortcuts()
-
     // Pre-create settings window in background for faster first open
     appState.settingsWindowHelper.preloadWindow()
 
     // Initialize CalendarManager
     try {
-      const { CalendarManager } = require('./services/CalendarManager');
-      const calMgr = CalendarManager.getInstance();
-      calMgr.init();
+      const calMgr = googleCalendar();
 
-      calMgr.on('start-meeting-requested', (event: any) => {
+      calMgr.on('start', (event: any) => {
         console.log('[Main] Start meeting requested from calendar notification', event);
         appState.centerAndShowWindow();
         appState.startMeeting({
@@ -1880,13 +1823,13 @@ async function initializeApp() {
         });
       });
 
-      calMgr.on('open-requested', () => {
+      calMgr.on('open', () => {
         appState.centerAndShowWindow();
       });
 
-      console.log('[Main] CalendarManager initialized');
+      console.log('[Main] Calendar ready');
     } catch (e) {
-      console.error('[Main] Failed to initialize CalendarManager:', e);
+      console.error('[Main] Failed to start the calendar:', e);
     }
 
     // Recover unprocessed meetings (persistence check)
@@ -1928,11 +1871,10 @@ async function initializeApp() {
   app.on("before-quit", () => {
     console.log("App is quitting, cleaning up resources...");
     // Kill Ollama if we started it
-    OllamaManager.getInstance().stop();
+    stopOllama();
 
     try {
-      const { CredentialsManager } = require('./services/CredentialsManager');
-      CredentialsManager.getInstance().scrubMemory();
+      savedKeys().forget();
       appState.processingHelper.getLLMHelper().scrubKeys();
       console.log('[Main] Credentials scrubbed from memory on quit');
     } catch (e) {

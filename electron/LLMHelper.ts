@@ -9,13 +9,14 @@ import { ModelVersionManager, ModelFamily, TextModelFamily } from './services/Mo
 import { taskPrompt } from './answers/prompts'
 import { deepVariableReplacer, getByPath } from './utils/curlUtils';
 import curl2Json from "@bany/curl-to-json";
-import { CustomProvider, CurlProvider } from './services/CredentialsManager';
+import { CustomProvider, CurlProvider } from './storage/keys';
 import { exec } from 'child_process';
 import { promisify } from 'util';
 import axios from 'axios';
 import { fetchProviderModels } from './utils/modelFetcher';
 import { isModelMissingError } from './answers/aiErrors';
-import { createProviderRateLimiters, RateLimiter } from './services/RateLimiter';
+import { paces } from './ai/Pace';
+import { ensureOllama } from './ai/ollama';
 const execAsync = promisify(exec);
 
 interface OllamaResponse {
@@ -64,7 +65,7 @@ export class LLMHelper {
   private sttLanguage: string = 'english-us';
 
   // Rate limiters per provider to prevent 429 errors on free tiers
-  private rateLimiters: ReturnType<typeof createProviderRateLimiters>;
+  private rateLimiters: ReturnType<typeof paces>;
 
   // Self-improving model version manager for vision analysis
   private modelVersionManager: ModelVersionManager;
@@ -73,7 +74,7 @@ export class LLMHelper {
     this.useOllama = useOllama
 
     // Initialize rate limiters
-    this.rateLimiters = createProviderRateLimiters();
+    this.rateLimiters = paces();
 
     // Initialize model version manager
     this.modelVersionManager = new ModelVersionManager();
@@ -2404,10 +2405,7 @@ ANSWER DIRECTLY:`;
 
       // 2. Restart Ollama through the Manager (which handles polling and background spawn)
       // We don't want to use exec('ollama serve') here directly anymore to avoid duplicate tracking
-      const { OllamaManager } = require('./services/OllamaManager');
-      await OllamaManager.getInstance().init();
-
-      return true;
+      return await ensureOllama();
     } catch (error) {
       console.error("[LLMHelper] Failed to restart Ollama:", error);
       return false;

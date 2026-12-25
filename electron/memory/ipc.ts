@@ -3,7 +3,7 @@
 import type { IpcMainInvokeEvent } from 'electron';
 import { AnswerAI, requireText } from '../answers/writer';
 import { describeAiError } from '../answers/aiErrors';
-import { DatabaseManager, Meeting } from '../db/DatabaseManager';
+import { meetings, type Meeting } from '../storage/meetings';
 import { MeetingMemory, MeetingSource } from './MeetingMemory';
 import { PastMeeting } from './meetingSearch';
 
@@ -25,15 +25,14 @@ function toPast(meeting: Meeting): PastMeeting {
 
 const savedMeetings: MeetingSource = {
     get: id => {
-        const meeting = DatabaseManager.getInstance().getMeetingDetails(id);
+        const meeting = meetings().find(id);
         return meeting && toPast(meeting);
     },
     all: () => {
-        const db = DatabaseManager.getInstance();
-        const meetings = db.getRecentMeetings(MAX_MEETINGS).filter(m => m.id !== LEFTOVER_ID);
+        const saved = meetings().recent(MAX_MEETINGS).filter(m => m.id !== LEFTOVER_ID);
         return {
-            key: JSON.stringify(meetings.map(m => [m.id, m.title, m.duration, m.detailedSummary])),
-            load: () => meetings.map(m => toPast(db.getMeetingDetails(m.id) ?? m)),
+            key: JSON.stringify(saved.map(m => [m.id, m.title, m.duration, m.detailedSummary])),
+            load: () => saved.map(m => toPast(meetings().find(m.id) ?? m)),
         };
     },
 };

@@ -1,8 +1,8 @@
 // ProcessingHelper.ts
 
+import { savedKeys } from "./storage/keys"
 import { AppState } from "./main"
 import { LLMHelper } from "./LLMHelper"
-import { CredentialsManager } from "./services/CredentialsManager"
 import { app } from "electron"
 // import dotenv from "dotenv" // Removed static import
 
@@ -52,12 +52,12 @@ export class ProcessingHelper {
    * Should be called after app.whenReady() when CredentialsManager is initialized
    */
   public loadStoredCredentials(): void {
-    const credManager = CredentialsManager.getInstance();
+    const credManager = savedKeys();
 
-    const geminiKey = credManager.getGeminiApiKey();
-    const groqKey = credManager.getGroqApiKey();
-    const openaiKey = credManager.getOpenaiApiKey();
-    const claudeKey = credManager.getClaudeApiKey();
+    const geminiKey = credManager.get('geminiApiKey');
+    const groqKey = credManager.get('groqApiKey');
+    const openaiKey = credManager.get('openaiApiKey');
+    const claudeKey = credManager.get('claudeApiKey');
 
     if (geminiKey) {
       console.log("[ProcessingHelper] Loading stored Gemini API Key from CredentialsManager");
@@ -85,18 +85,18 @@ export class ProcessingHelper {
     });
 
     // NEW: Load Default Model Config
-    const defaultModel = credManager.getDefaultModel();
+    const defaultModel = credManager.get('defaultModel');
     if (defaultModel) {
       console.log(`[ProcessingHelper] Loading stored Default Model: ${defaultModel}`);
-      const customProviders = credManager.getCustomProviders();
-      const curlProviders = credManager.getCurlProviders();
+      const customProviders = credManager.get('customProviders');
+      const curlProviders = credManager.get('curlProviders');
       const allProviders = [...(customProviders || []), ...(curlProviders || [])];
       this.llmHelper.setModel(defaultModel, allProviders);
     }
 
     // Load Languages
-    const sttLanguage = credManager.getSttLanguage();
-    const aiResponseLanguage = credManager.getAiResponseLanguage();
+    const sttLanguage = credManager.get('sttLanguage');
+    const aiResponseLanguage = credManager.get('aiResponseLanguage');
     
     if (sttLanguage) {
       this.llmHelper.setSttLanguage(sttLanguage);

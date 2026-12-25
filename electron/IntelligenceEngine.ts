@@ -2,7 +2,7 @@
 // LLM mode routing and orchestration.
 // Extracted from IntelligenceManager to decouple LLM logic from state management.
 
-import { SettingsManager } from './services/SettingsManager';
+import { appSettings } from './storage/settings';
 import { toMeetingType } from './meeting/meetingTypes';
 import { describeAiError } from './answers/aiErrors';
 import { EventEmitter } from 'events';
@@ -229,7 +229,7 @@ export class IntelligenceEngine extends EventEmitter {
                 .filter(a => now - a.timestamp < 180_000)
                 .map(a => a.text);
 
-            const meetingType = toMeetingType(SettingsManager.getInstance().get('meetingType'));
+            const meetingType = toMeetingType(appSettings().get('meetingType'));
             const asked = question || this.session.getLastInterviewerTurn() || undefined;
             // Auto-answers bring their own guide. With only a picture, the last question may be an old one.
             const guide = screenHint ?? (asked && (question || !imagePaths?.length) ? questionGuide(asked, meetingType) : undefined);

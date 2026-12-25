@@ -5,7 +5,7 @@ import { describeAiError } from '../answers/aiErrors';
 import type { LLMHelper } from '../LLMHelper';
 import { MeetingType, toMeetingType } from '../meeting/meetingTypes';
 import { researchPrompt, researchTopic } from '../prep/webResearch';
-import { SettingsManager } from '../services/SettingsManager';
+import { appSettings } from '../storage/settings';
 import { DocumentStore, Result } from './DocumentStore';
 
 const MEETING_NAMES: Record<MeetingType, string> = {
@@ -55,7 +55,7 @@ export function registerDocumentIpc(getLlmHelper: () => LLMHelper): void {
         if (researching) return { success: false, error: 'Still researching the last topic.' };
         researching = true;
         try {
-            const meeting = MEETING_NAMES[toMeetingType(SettingsManager.getInstance().get('meetingType'))];
+            const meeting = MEETING_NAMES[toMeetingType(appSettings().get('meetingType'))];
             const r = await researchTopic(getLlmHelper().getResearchProviders(), researchPrompt(topic, meeting, new Date()));
             return store().addDraft(`Prep: ${topic}`, r.text, r.sources, r.suggestionsHtml);
         } catch (e) {

@@ -1,5 +1,8 @@
 // ipcHandlers.ts
 
+import { ensureOllama } from "./ai/ollama"
+import { googleCalendar } from "./calendar/GoogleCalendar"
+import { savedKeys } from "./storage/keys"
 import { testSpeechKey, type SpeechProvider } from "./speech"
 import { app, ipcMain, shell, dialog, desktopCapturer, systemPreferences, BrowserWindow, screen } from "electron"
 import { ProfileStore } from "./profile/ProfileStore"
@@ -9,7 +12,7 @@ import { registerMeetingMemory } from "./memory/ipc"
 import { earlierInMeeting } from "./memory/meetingSearch"
 import { AppState } from "./main"
 import { GEMINI_FLASH_MODEL } from "./IntelligenceManager"
-import { DatabaseManager } from "./db/DatabaseManager"; // Import Database Manager
+import { addGuideMeeting, meetings } from "./storage/meetings"
 import * as path from "path";
 import * as fs from "fs";
 import { AudioDevices } from "./audio/AudioDevices";
@@ -104,20 +107,17 @@ export function initializeIpcHandlers(appState: AppState): void {
   });
 
   safeHandle("set-ai-response-language", async (_, language: string) => {
-    const { CredentialsManager } = require('./services/CredentialsManager');
-    CredentialsManager.getInstance().setAiResponseLanguage(language);
+    savedKeys().set('aiResponseLanguage', language);
     appState.processingHelper?.getLLMHelper?.().setAiResponseLanguage?.(language);
     return { success: true };
   });
 
   safeHandle("get-stt-language", async () => {
-    const { CredentialsManager } = require('./services/CredentialsManager');
-    return CredentialsManager.getInstance().getSttLanguage();
+    return savedKeys().get('sttLanguage');
   });
 
   safeHandle("get-ai-response-language", async () => {
-    const { CredentialsManager } = require('./services/CredentialsManager');
-    return CredentialsManager.getInstance().getAiResponseLanguage();
+    return savedKeys().get('aiResponseLanguage');
   });
   safeHandle(
     "update-content-dimensions",
@@ -409,7 +409,7 @@ export function initializeIpcHandlers(appState: AppState): void {
   })
 
   safeHandle("delete-meeting", async (_, id: string) => {
-    return DatabaseManager.getInstance().deleteMeeting(id);
+    return meetings().remove(id);
   });
 
   safeHandle("check-for-updates", async () => {
@@ -549,9 +549,8 @@ export function initializeIpcHandlers(appState: AppState): void {
 
   safeHandle("ensure-ollama-running", async () => {
     try {
-      const { OllamaManager } = require('./services/OllamaManager');
-      await OllamaManager.getInstance().init();
-      return { success: true };
+      const running = await ensureOllama();
+      return running ? { success: true } : { success: false, message: 'Ollama is not installed or did not start.' };
     } catch (error: any) {
       return { success: false, message: error.message };
     }
@@ -564,8 +563,7 @@ export function initializeIpcHandlers(appState: AppState): void {
 
       // Persist API key if provided
       if (apiKey) {
-        const { CredentialsManager } = require('./services/CredentialsManager');
-        CredentialsManager.getInstance().setGeminiApiKey(apiKey);
+        savedKeys().set('geminiApiKey', apiKey);
       }
 
       return { success: true };
@@ -578,8 +576,7 @@ export function initializeIpcHandlers(appState: AppState): void {
   // Dedicated API key setters (for Settings UI Save buttons)
   safeHandle("set-gemini-api-key", async (_, apiKey: string) => {
     try {
-      const { CredentialsManager } = require('./services/CredentialsManager');
-      CredentialsManager.getInstance().setGeminiApiKey(apiKey);
+      savedKeys().set('geminiApiKey', apiKey);
 
       // Also update the LLMHelper immediately
       const llmHelper = appState.processingHelper.getLLMHelper();
@@ -594,8 +591,7 @@ export function initializeIpcHandlers(appState: AppState): void {
 
   safeHandle("set-groq-api-key", async (_, apiKey: string) => {
     try {
-      const { CredentialsManager } = require('./services/CredentialsManager');
-      CredentialsManager.getInstance().setGroqApiKey(apiKey);
+      savedKeys().set('groqApiKey', apiKey);
 
       // Also update the LLMHelper immediately
       const llmHelper = appState.processingHelper.getLLMHelper();
@@ -610,8 +606,7 @@ export function initializeIpcHandlers(appState: AppState): void {
 
   safeHandle("set-openai-api-key", async (_, apiKey: string) => {
     try {
-      const { CredentialsManager } = require('./services/CredentialsManager');
-      CredentialsManager.getInstance().setOpenaiApiKey(apiKey);
+      savedKeys().set('openaiApiKey', apiKey);
 
       // Also update the LLMHelper immediately
       const llmHelper = appState.processingHelper.getLLMHelper();
@@ -626,8 +621,7 @@ export function initializeIpcHandlers(appState: AppState): void {
 
   safeHandle("set-claude-api-key", async (_, apiKey: string) => {
     try {
-      const { CredentialsManager } = require('./services/CredentialsManager');
-      CredentialsManager.getInstance().setClaudeApiKey(apiKey);
+      savedKeys().set('claudeApiKey', apiKey);
 
       // Also update the LLMHelper immediately
       const llmHelper = appState.processingHelper.getLLMHelper();
@@ -643,12 +637,11 @@ export function initializeIpcHandlers(appState: AppState): void {
   // Custom Provider Handlers
   safeHandle("get-custom-providers", async () => {
     try {
-      const { CredentialsManager } = require('./services/CredentialsManager');
-      const cm = CredentialsManager.getInstance();
+      const cm = savedKeys();
       // Merge new Curl Providers with legacy Custom Providers
       // New ones take precedence if IDs conflict (though unlikely as UUIDs)
-      const curlProviders = cm.getCurlProviders();
-      const legacyProviders = cm.getCustomProviders() || [];
+      const curlProviders = cm.get('curlProviders');
+      const legacyProviders = cm.get('customProviders') || [];
       return [...curlProviders, ...legacyProviders];
     } catch (error: any) {
       console.error("Error getting custom providers:", error);
@@ -658,9 +651,8 @@ export function initializeIpcHandlers(appState: AppState): void {
 
   safeHandle("save-custom-provider", async (_, provider: any) => {
     try {
-      const { CredentialsManager } = require('./services/CredentialsManager');
       // Save as CurlProvider (supports responsePath)
-      CredentialsManager.getInstance().saveCurlProvider(provider);
+      savedKeys().saveCurlProvider(provider);
       return { success: true };
     } catch (error: any) {
       console.error("Error saving custom provider:", error);
@@ -670,10 +662,8 @@ export function initializeIpcHandlers(appState: AppState): void {
 
   safeHandle("delete-custom-provider", async (_, id: string) => {
     try {
-      const { CredentialsManager } = require('./services/CredentialsManager');
       // Try deleting from both storages to be safe
-      CredentialsManager.getInstance().deleteCurlProvider(id);
-      CredentialsManager.getInstance().deleteCustomProvider(id);
+      savedKeys().deleteProvider(id);
       return { success: true };
     } catch (error: any) {
       console.error("Error deleting custom provider:", error);
@@ -683,8 +673,7 @@ export function initializeIpcHandlers(appState: AppState): void {
 
   safeHandle("switch-to-custom-provider", async (_, providerId: string) => {
     try {
-      const { CredentialsManager } = require('./services/CredentialsManager');
-      const provider = CredentialsManager.getInstance().getCustomProviders().find((p: any) => p.id === providerId);
+      const provider = savedKeys().get('customProviders').find((p: any) => p.id === providerId);
 
       if (!provider) {
         throw new Error("Provider not found");
@@ -703,8 +692,7 @@ export function initializeIpcHandlers(appState: AppState): void {
   // cURL Provider Handlers
   safeHandle("get-curl-providers", async () => {
     try {
-      const { CredentialsManager } = require('./services/CredentialsManager');
-      return CredentialsManager.getInstance().getCurlProviders();
+      return savedKeys().get('curlProviders');
     } catch (error: any) {
       console.error("Error getting curl providers:", error);
       return [];
@@ -713,8 +701,7 @@ export function initializeIpcHandlers(appState: AppState): void {
 
   safeHandle("save-curl-provider", async (_, provider: any) => {
     try {
-      const { CredentialsManager } = require('./services/CredentialsManager');
-      CredentialsManager.getInstance().saveCurlProvider(provider);
+      savedKeys().saveCurlProvider(provider);
       return { success: true };
     } catch (error: any) {
       console.error("Error saving curl provider:", error);
@@ -724,8 +711,7 @@ export function initializeIpcHandlers(appState: AppState): void {
 
   safeHandle("delete-curl-provider", async (_, id: string) => {
     try {
-      const { CredentialsManager } = require('./services/CredentialsManager');
-      CredentialsManager.getInstance().deleteCurlProvider(id);
+      savedKeys().deleteProvider(id);
       return { success: true };
     } catch (error: any) {
       console.error("Error deleting curl provider:", error);
@@ -735,8 +721,7 @@ export function initializeIpcHandlers(appState: AppState): void {
 
   safeHandle("switch-to-curl-provider", async (_, providerId: string) => {
     try {
-      const { CredentialsManager } = require('./services/CredentialsManager');
-      const provider = CredentialsManager.getInstance().getCurlProviders().find((p: any) => p.id === providerId);
+      const provider = savedKeys().get('curlProviders').find((p: any) => p.id === providerId);
 
       if (!provider) {
         throw new Error("Provider not found");
@@ -755,8 +740,7 @@ export function initializeIpcHandlers(appState: AppState): void {
   // Get stored API keys (masked for UI display)
   safeHandle("get-stored-credentials", async () => {
     try {
-      const { CredentialsManager } = require('./services/CredentialsManager');
-      const creds = CredentialsManager.getInstance().getAllCredentials();
+      const creds = savedKeys().all();
 
       // Return masked versions for security (just indicate if set)
       const hasKey = (key?: string) => !!(key && key.trim().length > 0);
@@ -800,12 +784,11 @@ export function initializeIpcHandlers(appState: AppState): void {
       // Fall back to stored key if no key was explicitly provided
       let key = apiKey?.trim();
       if (!key) {
-        const { CredentialsManager } = require('./services/CredentialsManager');
-        const cm = CredentialsManager.getInstance();
-        if (provider === 'gemini') key = cm.getGeminiApiKey();
-        else if (provider === 'groq') key = cm.getGroqApiKey();
-        else if (provider === 'openai') key = cm.getOpenaiApiKey();
-        else if (provider === 'claude') key = cm.getClaudeApiKey();
+        const cm = savedKeys();
+        if (provider === 'gemini') key = cm.get('geminiApiKey');
+        else if (provider === 'groq') key = cm.get('groqApiKey');
+        else if (provider === 'openai') key = cm.get('openaiApiKey');
+        else if (provider === 'claude') key = cm.get('claudeApiKey');
       }
 
       if (!key) {
@@ -824,8 +807,7 @@ export function initializeIpcHandlers(appState: AppState): void {
 
   safeHandle("set-provider-preferred-model", async (_, provider: 'gemini' | 'groq' | 'openai' | 'claude', modelId: string) => {
     try {
-      const { CredentialsManager } = require('./services/CredentialsManager');
-      CredentialsManager.getInstance().setPreferredModel(provider, modelId);
+      savedKeys().set(`${provider}PreferredModel`, modelId);
     } catch (error: any) {
       console.error(`[IPC] Failed to set preferred model for ${provider}:`, error);
     }
@@ -837,8 +819,7 @@ export function initializeIpcHandlers(appState: AppState): void {
 
   safeHandle("set-stt-provider", async (_, provider: 'google' | 'groq' | 'openai' | 'deepgram' | 'elevenlabs' | 'azure' | 'ibmwatson' | 'soniox') => {
     try {
-      const { CredentialsManager } = require('./services/CredentialsManager');
-      CredentialsManager.getInstance().setSttProvider(provider);
+      savedKeys().set('sttProvider', provider);
 
       // Reconfigure the audio pipeline to use the new STT provider
       await appState.reconfigureSttProvider();
@@ -852,8 +833,7 @@ export function initializeIpcHandlers(appState: AppState): void {
 
   safeHandle("get-stt-provider", async () => {
     try {
-      const { CredentialsManager } = require('./services/CredentialsManager');
-      return CredentialsManager.getInstance().getSttProvider();
+      return savedKeys().get('sttProvider');
     } catch (error: any) {
       return 'google';
     }
@@ -861,8 +841,7 @@ export function initializeIpcHandlers(appState: AppState): void {
 
   safeHandle("set-groq-stt-api-key", async (_, apiKey: string) => {
     try {
-      const { CredentialsManager } = require('./services/CredentialsManager');
-      CredentialsManager.getInstance().setGroqSttApiKey(apiKey);
+      savedKeys().set('groqSttApiKey', apiKey);
       return { success: true };
     } catch (error: any) {
       console.error("Error saving Groq STT API key:", error);
@@ -872,8 +851,7 @@ export function initializeIpcHandlers(appState: AppState): void {
 
   safeHandle("set-openai-stt-api-key", async (_, apiKey: string) => {
     try {
-      const { CredentialsManager } = require('./services/CredentialsManager');
-      CredentialsManager.getInstance().setOpenAiSttApiKey(apiKey);
+      savedKeys().set('openAiSttApiKey', apiKey);
       return { success: true };
     } catch (error: any) {
       console.error("Error saving OpenAI STT API key:", error);
@@ -883,8 +861,7 @@ export function initializeIpcHandlers(appState: AppState): void {
 
   safeHandle("set-deepgram-api-key", async (_, apiKey: string) => {
     try {
-      const { CredentialsManager } = require('./services/CredentialsManager');
-      CredentialsManager.getInstance().setDeepgramApiKey(apiKey);
+      savedKeys().set('deepgramApiKey', apiKey);
       return { success: true };
     } catch (error: any) {
       console.error("Error saving Deepgram API key:", error);
@@ -894,8 +871,7 @@ export function initializeIpcHandlers(appState: AppState): void {
 
   safeHandle("set-groq-stt-model", async (_, model: string) => {
     try {
-      const { CredentialsManager } = require('./services/CredentialsManager');
-      CredentialsManager.getInstance().setGroqSttModel(model);
+      savedKeys().set('groqSttModel', model);
 
       // Reconfigure the audio pipeline to use the new model
       await appState.reconfigureSttProvider();
@@ -909,8 +885,7 @@ export function initializeIpcHandlers(appState: AppState): void {
 
   safeHandle("set-elevenlabs-api-key", async (_, apiKey: string) => {
     try {
-      const { CredentialsManager } = require('./services/CredentialsManager');
-      CredentialsManager.getInstance().setElevenLabsApiKey(apiKey);
+      savedKeys().set('elevenLabsApiKey', apiKey);
       return { success: true };
     } catch (error: any) {
       console.error("Error saving ElevenLabs API key:", error);
@@ -920,8 +895,7 @@ export function initializeIpcHandlers(appState: AppState): void {
 
   safeHandle("set-azure-api-key", async (_, apiKey: string) => {
     try {
-      const { CredentialsManager } = require('./services/CredentialsManager');
-      CredentialsManager.getInstance().setAzureApiKey(apiKey);
+      savedKeys().set('azureApiKey', apiKey);
       return { success: true };
     } catch (error: any) {
       console.error("Error saving Azure API key:", error);
@@ -931,8 +905,7 @@ export function initializeIpcHandlers(appState: AppState): void {
 
   safeHandle("set-azure-region", async (_, region: string) => {
     try {
-      const { CredentialsManager } = require('./services/CredentialsManager');
-      CredentialsManager.getInstance().setAzureRegion(region);
+      savedKeys().set('azureRegion', region);
 
       // Reconfigure the pipeline since region changes the endpoint URL
       await appState.reconfigureSttProvider();
@@ -946,8 +919,7 @@ export function initializeIpcHandlers(appState: AppState): void {
 
   safeHandle("set-ibmwatson-api-key", async (_, apiKey: string) => {
     try {
-      const { CredentialsManager } = require('./services/CredentialsManager');
-      CredentialsManager.getInstance().setIbmWatsonApiKey(apiKey);
+      savedKeys().set('ibmWatsonApiKey', apiKey);
       return { success: true };
     } catch (error: any) {
       console.error("Error saving IBM Watson API key:", error);
@@ -957,8 +929,7 @@ export function initializeIpcHandlers(appState: AppState): void {
 
   safeHandle("set-soniox-api-key", async (_, apiKey: string) => {
     try {
-      const { CredentialsManager } = require('./services/CredentialsManager');
-      CredentialsManager.getInstance().setSonioxApiKey(apiKey);
+      savedKeys().set('sonioxApiKey', apiKey);
       return { success: true };
     } catch (error: any) {
       console.error("Error saving Soniox API key:", error);
@@ -987,12 +958,11 @@ export function initializeIpcHandlers(appState: AppState): void {
     console.log(`[IPC] Received test-llm-connection request for provider: ${provider}`);
     try {
       if (!apiKey || !apiKey.trim()) {
-        const { CredentialsManager } = require('./services/CredentialsManager');
-        const creds = CredentialsManager.getInstance();
-        if (provider === 'gemini') apiKey = creds.getGeminiApiKey();
-        else if (provider === 'groq') apiKey = creds.getGroqApiKey();
-        else if (provider === 'openai') apiKey = creds.getOpenaiApiKey();
-        else if (provider === 'claude') apiKey = creds.getClaudeApiKey();
+        const creds = savedKeys();
+        if (provider === 'gemini') apiKey = creds.get('geminiApiKey');
+        else if (provider === 'groq') apiKey = creds.get('groqApiKey');
+        else if (provider === 'openai') apiKey = creds.get('openaiApiKey');
+        else if (provider === 'claude') apiKey = creds.get('claudeApiKey');
       }
 
       if (!apiKey || !apiKey.trim()) {
@@ -1084,12 +1054,11 @@ export function initializeIpcHandlers(appState: AppState): void {
   safeHandle("set-model", async (_, modelId: string) => {
     try {
       const llmHelper = appState.processingHelper.getLLMHelper();
-      const { CredentialsManager } = require('./services/CredentialsManager');
-      const cm = CredentialsManager.getInstance();
+      const cm = savedKeys();
 
       // Get all providers (Curl + Custom)
-      const curlProviders = cm.getCurlProviders();
-      const legacyProviders = cm.getCustomProviders() || [];
+      const curlProviders = cm.get('curlProviders');
+      const legacyProviders = cm.get('customProviders') || [];
       const allProviders = [...curlProviders, ...legacyProviders];
 
       llmHelper.setModel(modelId, allProviders);
@@ -1114,14 +1083,13 @@ export function initializeIpcHandlers(appState: AppState): void {
   // Persist default model (from Settings) + update runtime + broadcast to all windows
   safeHandle("set-default-model", async (_, modelId: string) => {
     try {
-      const { CredentialsManager } = require('./services/CredentialsManager');
-      const cm = CredentialsManager.getInstance();
-      cm.setDefaultModel(modelId);
+      const cm = savedKeys();
+      cm.set('defaultModel', modelId);
 
       // Also update the runtime model
       const llmHelper = appState.processingHelper.getLLMHelper();
-      const curlProviders = cm.getCurlProviders();
-      const legacyProviders = cm.getCustomProviders() || [];
+      const curlProviders = cm.get('curlProviders');
+      const legacyProviders = cm.get('customProviders') || [];
       const allProviders = [...curlProviders, ...legacyProviders];
       llmHelper.setModel(modelId, allProviders);
 
@@ -1145,9 +1113,8 @@ export function initializeIpcHandlers(appState: AppState): void {
   // Read the persisted default model
   safeHandle("get-default-model", async () => {
     try {
-      const { CredentialsManager } = require('./services/CredentialsManager');
-      const cm = CredentialsManager.getInstance();
-      return { model: cm.getDefaultModel() };
+      const cm = savedKeys();
+      return { model: cm.get('defaultModel') };
     } catch (error: any) {
       console.error("Error getting default model:", error);
       return { model: 'gemini-3.1-flash-lite-preview' };
@@ -1230,31 +1197,36 @@ export function initializeIpcHandlers(appState: AppState): void {
 
   safeHandle("get-recent-meetings", async () => {
     // Fetch from SQLite (limit 50)
-    return DatabaseManager.getInstance().getRecentMeetings(50);
+    return meetings().recent(50);
   });
 
   safeHandle("get-meeting-details", async (event, id) => {
     // Helper to fetch full details
-    return DatabaseManager.getInstance().getMeetingDetails(id);
+    return meetings().find(id);
   });
 
   safeHandle("update-meeting-title", async (_, { id, title }: { id: string; title: string }) => {
-    return DatabaseManager.getInstance().updateMeetingTitle(id, title);
+    return meetings().rename(id, title);
   });
 
   safeHandle("update-meeting-summary", async (_, { id, updates }: { id: string; updates: any }) => {
-    return DatabaseManager.getInstance().updateMeetingSummary(id, updates);
+    return meetings().editNotes(id, updates);
   });
 
   safeHandle("seed-demo", async () => {
-    DatabaseManager.getInstance().seedDemoMeeting();
+    addGuideMeeting();
 
     return { success: true };
   });
 
   safeHandle("flush-database", async () => {
-    const result = DatabaseManager.getInstance().clearAllData();
-    return { success: result };
+    try {
+      meetings().clear();
+      return { success: true };
+    } catch (error) {
+      console.error('[IPC] Could not delete the meetings:', error);
+      return { success: false };
+    }
   });
 
   safeHandle("open-external", async (event, url: string) => {
@@ -1390,8 +1362,7 @@ export function initializeIpcHandlers(appState: AppState): void {
       appState.updateGoogleCredentials(filePath);
 
       // Persist the path for future sessions
-      const { CredentialsManager } = require('./services/CredentialsManager');
-      CredentialsManager.getInstance().setGoogleServiceAccountPath(filePath);
+      savedKeys().set('googleServiceAccountPath', filePath);
 
       return { success: true, path: filePath };
     } catch (error: any) {
@@ -1423,8 +1394,7 @@ export function initializeIpcHandlers(appState: AppState): void {
 
   safeHandle("calendar-connect", async () => {
     try {
-      const { CalendarManager } = require('./services/CalendarManager');
-      await CalendarManager.getInstance().startAuthFlow();
+      await googleCalendar().signIn();
       return { success: true };
     } catch (error: any) {
       console.error("Calendar auth error:", error);
@@ -1433,24 +1403,20 @@ export function initializeIpcHandlers(appState: AppState): void {
   });
 
   safeHandle("calendar-disconnect", async () => {
-    const { CalendarManager } = require('./services/CalendarManager');
-    await CalendarManager.getInstance().disconnect();
+    googleCalendar().signOut();
     return { success: true };
   });
 
   safeHandle("get-calendar-status", async () => {
-    const { CalendarManager } = require('./services/CalendarManager');
-    return CalendarManager.getInstance().getConnectionStatus();
+    return googleCalendar().status();
   });
 
   safeHandle("get-upcoming-events", async () => {
-    const { CalendarManager } = require('./services/CalendarManager');
-    return CalendarManager.getInstance().getUpcomingEvents();
+    return googleCalendar().upcoming();
   });
 
   safeHandle("calendar-refresh", async () => {
-    const { CalendarManager } = require('./services/CalendarManager');
-    await CalendarManager.getInstance().refreshState();
+    await googleCalendar().upcoming();
     return { success: true };
   });
 
@@ -1490,21 +1456,8 @@ export function initializeIpcHandlers(appState: AppState): void {
 
   safeHandle("get-calendar-attendees", async (_, eventId: string) => {
     try {
-      const { CalendarManager } = require('./services/CalendarManager');
-      const cm = CalendarManager.getInstance();
-
-      // Try to get attendees from the event
-      const events = await cm.getUpcomingEvents();
-      const event = events?.find((e: any) => e.id === eventId);
-
-      if (event && event.attendees) {
-        return event.attendees.map((a: any) => ({
-          email: a.email,
-          name: a.displayName || a.email?.split('@')[0] || ''
-        })).filter((a: any) => a.email);
-      }
-
-      return [];
+      const event = (await googleCalendar().upcoming()).find(e => e.id === eventId);
+      return event?.attendees ?? [];
     } catch (error: any) {
       console.error("Error getting calendar attendees:", error);
       return [];
@@ -1707,10 +1660,9 @@ export function initializeIpcHandlers(appState: AppState): void {
       const engine = orchestrator.getCompanyResearchEngine();
 
       // Wire Google Custom Search provider if keys are configured
-      const { CredentialsManager } = require('./services/CredentialsManager');
-      const cm = CredentialsManager.getInstance();
-      const googleSearchKey = cm.getGoogleSearchApiKey();
-      const googleSearchCseId = cm.getGoogleSearchCseId();
+      const cm = savedKeys();
+      const googleSearchKey = cm.get('googleSearchApiKey');
+      const googleSearchCseId = cm.get('googleSearchCseId');
       if (googleSearchKey && googleSearchCseId) {
         const { GoogleCustomSearchProvider } = require('../premium/electron/knowledge/GoogleCustomSearchProvider');
         engine.setSearchProvider(new GoogleCustomSearchProvider(googleSearchKey, googleSearchCseId));
@@ -1782,8 +1734,7 @@ export function initializeIpcHandlers(appState: AppState): void {
 
   safeHandle("set-google-search-api-key", async (_, apiKey: string) => {
     try {
-      const { CredentialsManager } = require('./services/CredentialsManager');
-      CredentialsManager.getInstance().setGoogleSearchApiKey(apiKey);
+      savedKeys().set('googleSearchApiKey', apiKey);
       return { success: true };
     } catch (error: any) {
       return { success: false, error: error.message };
@@ -1792,8 +1743,7 @@ export function initializeIpcHandlers(appState: AppState): void {
 
   safeHandle("set-google-search-cse-id", async (_, cseId: string) => {
     try {
-      const { CredentialsManager } = require('./services/CredentialsManager');
-      CredentialsManager.getInstance().setGoogleSearchCseId(cseId);
+      savedKeys().set('googleSearchCseId', cseId);
       return { success: true };
     } catch (error: any) {
       return { success: false, error: error.message };

@@ -4,7 +4,7 @@
 
 import { SessionTracker, TranscriptSegment } from './SessionTracker';
 import { LLMHelper } from './LLMHelper';
-import { DatabaseManager, Meeting } from './db/DatabaseManager';
+import { meetings, type Meeting } from './storage/meetings';
 import { taskPrompt } from './answers/prompts';
 import { MeetingNotes, cleanTitle, parseMeetingNotes } from './answers/meetingNotes';
 const crypto = require('crypto');
@@ -70,7 +70,7 @@ export class MeetingPersistence {
         };
 
         try {
-            DatabaseManager.getInstance().saveMeeting(placeholder, snapshot.startTime, durationMs);
+            meetings().save(placeholder, snapshot.startTime, durationMs);
             // Notify Frontend
             const wins = require('electron').BrowserWindow.getAllWindows();
             wins.forEach((w: any) => w.webContents.send('meetings-updated'));
@@ -135,7 +135,7 @@ export class MeetingPersistence {
                 isProcessed: true
             };
 
-            DatabaseManager.getInstance().saveMeeting(meetingData, data.startTime, data.durationMs);
+            meetings().save(meetingData, data.startTime, data.durationMs);
 
             // Clear metadata
             this.session.clearMeetingMetadata();
@@ -154,8 +154,7 @@ export class MeetingPersistence {
      */
     public async recoverUnprocessedMeetings(): Promise<void> {
         console.log('[MeetingPersistence] Checking for unprocessed meetings...');
-        const db = DatabaseManager.getInstance();
-        const unprocessed = db.getUnprocessedMeetings();
+        const unprocessed = meetings().unfinished();
 
         if (unprocessed.length === 0) {
             console.log('[MeetingPersistence] No unprocessed meetings found.');
@@ -166,7 +165,7 @@ export class MeetingPersistence {
 
         for (const m of unprocessed) {
             try {
-                const details = db.getMeetingDetails(m.id);
+                const details = meetings().find(m.id);
                 if (!details) continue;
 
                 console.log(`[MeetingPersistence] Recovering meeting ${m.id}...`);

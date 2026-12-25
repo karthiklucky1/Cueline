@@ -1,31 +1,32 @@
 # Making Eagle our own code
 
-Status: steps 1 (answers and prompts), 2 (search in past meetings) and 3 (speech to text) are done. Everything else still has Natively code.
+Status: steps 1 (answers and prompts), 2 (search in past meetings), 3 (speech to text) and 4 (database, settings and keys) are done. Everything else still has Natively code.
 
 ## Where the code comes from
 
 Eagle started as a copy of Natively v2.0.6 by Evin John. The first commit of
 this repository says so, and a line-by-line comparison confirms it. At the start about
-89% of the code lines matched; now about 79% match Natively v2.0.6 (upstream commit `ea59bcf`), ignoring
+89% of the code lines matched; now about 75% match Natively v2.0.6 (upstream commit `ea59bcf`), ignoring
 blank lines and the app's name. Lock files, icons and other assets were not counted.
 
 | Part | Code lines | Same as Natively |
 | --- | ---: | ---: |
 | Screens (`src/`) | 15,260 | about 90% |
-| App shell, windows, IPC (`electron/*.ts`) | 9,320 | 92% |
+| App shell, windows, IPC, AI services (`electron/*.ts`) | 9,020 | 89% |
 | Search in past meetings (`electron/memory`, was `electron/rag`) | 200 | **0%, ours** |
-| Services and keys (`electron/services`) | 2,450 | 99% |
+| Database, settings and keys (`electron/storage`) | 480 | **0%, ours** |
+| Shortcuts, calendar, Ollama (`electron/shortcuts`, `calendar`, `ai`) | 430 | **0%, ours** |
+| Choosing AI models (`electron/services`) | 1,000 | 100% |
 | Speech to text (`electron/speech`) | 990 | **0%, ours** |
 | Audio capture wrappers (`electron/audio`) | 240 | 100% |
 | Audio capture (`native-module`) | 2,360 | 94% |
 | Answers and prompts (`electron/answers`, was `electron/llm`) | 310 | **0%, ours** |
 | Documents and prep (`electron/documents`, `electron/prep`) | 390 | **0%, ours** |
 | Meeting types (`electron/meeting`) | 50 | **0%, ours** |
-| Database (`electron/db`) | 950 | almost 100% |
 | Auto-answer and practice (`electron/autodetect`) | 1,180 | **0%, ours** |
 | Screen-share hiding (`electron/stealth`) | 660 | **0%, ours** |
 | Resume and job description (`electron/profile`) | 230 | **0%, ours** |
-| Tests | 1,050 | **0%, ours** |
+| Tests | 1,240 | **0%, ours** |
 
 ## What the license allows
 
@@ -64,10 +65,10 @@ Keep the license and notices until the last Natively part is gone.
 | 1 (done) | Answers and prompts | Meeting formats and short answers change this part anyway. |
 | 2 (done) | Documents and search | Answers from a document need a new search part. |
 | 3 (done) | Speech to text | Small separate files with a clear job. |
-| 4 | Database, settings and keys | Needs a careful move of existing data. |
+| 4 (done) | Database, settings and keys | Needs a careful move of existing data. |
 | 5 | Screens, one at a time | The largest part, with no hard dependencies. |
 | 6 | Audio capture (Rust) | Needs testing on real Macs and Windows PCs. |
-| 7 | App shell, windows and IPC | Everything connects here, so it goes last. |
+| 7 | AI services, app shell, windows and IPC | Everything connects here, so it goes last. |
 
 Icons, fonts, sounds and images need the same check: replace each one we can't
 show a right to use.

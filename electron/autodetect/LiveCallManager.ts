@@ -12,7 +12,7 @@ import { spawn, ChildProcess } from 'child_process';
 import fs from 'fs';
 import { PRACTICE_QUESTIONS } from './practiceQuestions';
 import { PracticeRecorder } from './practiceReport';
-import { SettingsManager } from '../services/SettingsManager';
+import { appSettings } from '../storage/settings';
 import { AutoAnswerController, AutoTrigger, AutoSkip, TranscriptInput } from './AutoAnswerController';
 import { ChatArea, ChatAreaWatcher, captureDisplay } from './ChatAreaWatcher';
 import { classifyQuestion, QuestionType } from './questionDetector';
@@ -84,7 +84,7 @@ export class LiveCallManager {
     // ---------------------------------------------------------------- settings
 
     getSettings(): LiveSettings {
-        const sm = SettingsManager.getInstance();
+        const sm = appSettings();
         const opacity = sm.get('overlayOpacity');
         return {
             meetingType: toMeetingType(sm.get('meetingType')),
@@ -98,7 +98,7 @@ export class LiveCallManager {
     }
 
     setSetting<K extends keyof LiveSettings>(key: K, value: LiveSettings[K]): void {
-        const sm = SettingsManager.getInstance();
+        const sm = appSettings();
         switch (key) {
             case 'meetingType':
                 sm.set('meetingType', toMeetingType(value));
