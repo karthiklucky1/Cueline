@@ -119,7 +119,8 @@ test('keys are saved encrypted, with defaults for the rest', () => {
     keys.set('groqApiKey', 'secret-1');
     keys.set('sttProvider', 'deepgram');
     assert.ok(!fs.readFileSync(file, 'utf8').includes('secret-1'));
-    assert.equal(fs.statSync(file).mode & 0o077, 0);
+    // Windows has no such file modes; there the user's own folder keeps others out
+    if (process.platform !== 'win32') assert.equal(fs.statSync(file).mode & 0o077, 0);
     const again = new KeyStore(file, vault());
     assert.deepEqual([again.get('groqApiKey'), again.get('sttProvider')], ['secret-1', 'deepgram']);
     again.set('groqApiKey', '');
