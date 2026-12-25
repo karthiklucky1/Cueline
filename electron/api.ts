@@ -14,12 +14,10 @@ import type { Shortcut } from './shortcuts/shortcutList';
 import type { SpeechProvider } from './speech';
 import type { ShareSignature } from './stealth/shareSignals';
 import type { StealthVariant } from './stealth/StealthManager';
-import type { AppSettings } from './storage/settings';
 import type { StoredKeys } from './storage/keys';
 import type { Meeting, Notes } from './storage/MeetingStore';
 
 export interface Done { success: boolean; error?: string }
-export type Disguise = NonNullable<AppSettings['disguiseMode']>;
 export type Theme = 'system' | 'light' | 'dark';
 export interface ThemeState { mode: Theme; resolved: 'light' | 'dark' }
 export interface Point { x: number; y: number }
@@ -170,8 +168,6 @@ export interface Calls {
     // Hiding from screen share
     getUndetectable(): boolean;
     setUndetectable(on: boolean): void;
-    getDisguise(): Disguise;
-    setDisguise(name: Disguise): void;
     stealthInfo(): StealthInfo;
     hideWhenSharing(on: boolean): void;
     stealthTest(): { text: string; hiddenInMeetingApps: boolean | null; applied?: string };
@@ -234,7 +230,6 @@ export interface News {
     modelChanged: string;
     fastAnswersChanged: boolean;
     undetectableChanged: boolean;
-    disguiseChanged: Disguise;
     themeChanged: ThemeState;
     shortcutsChanged: Shortcut[];
     microphoneLevel: number;

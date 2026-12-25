@@ -5,29 +5,21 @@ import { version } from '../../package.json';
 import { Button, Choice, Group, Row, SwitchRow, useLoaded, type Option } from './parts';
 
 const THEMES: Option[] = [['system', 'Same as the computer'], ['light', 'Light'], ['dark', 'Dark']];
-const NAMES: Option[] = [['none', 'Eagle'], ['terminal', 'Terminal'], ['settings', 'System Settings'], ['activity', 'Activity Monitor']];
 
 export function General() {
     const api = window.electronAPI;
     const [hidden, setHidden] = useLoaded(api.getUndetectable, false);
     const [atLogin, setAtLogin] = useLoaded(api.getOpenAtLogin, false);
     const [theme, setTheme] = useLoaded(async () => (await api.getTheme()).mode as string, 'system');
-    const [name, setName] = useLoaded(async () => (await api.getDisguise()) as string, 'none');
     const [languages] = useLoaded(async () => (await api.answerLanguages()).map((l): Option => [l, l]), []);
     const [language, setLanguage] = useLoaded(api.getAnswerLanguage, 'English');
     const [transcript, setTranscript] = useSavedSwitch('cueline_interviewer_transcript', true);
 
-    useEffect(() => {
-        const offs = [api.onUndetectableChanged(setHidden), api.onDisguiseChanged(setName)];
-        return () => offs.forEach(off => off());
-    }, []);
+    useEffect(() => api.onUndetectableChanged(setHidden), []);
 
     return <>
         <Group title="Screen sharing">
             <SwitchRow name="Hide Eagle from screen share" note="People you share your screen with don't see Eagle's windows." on={hidden} onChange={on => { setHidden(on); api.setUndetectable(on); }} />
-            <Row name="Name while hidden" note={hidden ? 'Turn hiding off to change this.' : 'The app name and icon used while Eagle is hidden.'}>
-                <Choice label="Name while hidden" value={name} options={NAMES} disabled={hidden} onChange={v => { setName(v); api.setDisguise(v as any); }} />
-            </Row>
         </Group>
         <div className="mb-8"><ScreenShareSection /></div>
         <Group title="Eagle">

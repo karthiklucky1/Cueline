@@ -62,4 +62,4 @@ Keep the license and notices until a lawyer says they can go.
 
 ## Pictures
 
-The app icons were made for this project and differ from Natively's. The disguise icons were Natively's and are now drawn for Eagle.
+The app icons were made for this project and differ from Natively's. The disguise icons were Natively's; that option is gone (see [APP_SHELL.md](APP_SHELL.md)).

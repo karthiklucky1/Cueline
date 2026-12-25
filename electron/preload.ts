@@ -22,7 +22,7 @@ const CALLS: Record<keyof Calls, true> = {
     profileRemove: true, documentsList: true, documentsAdd: true, documentsEnable: true,
     documentsRemove: true, prepResearch: true, prepApprove: true, calendarConnected: true,
     calendarConnect: true, calendarDisconnect: true, upcomingEvents: true, getUndetectable: true, setUndetectable: true,
-    getDisguise: true, setDisguise: true, stealthInfo: true, hideWhenSharing: true, stealthTest: true,
+    stealthInfo: true, hideWhenSharing: true, stealthTest: true,
     shareLearnBegin: true, shareLearnFinish: true, shareForget: true, showMeetingWindow: true,
     showHomeWindow: true, toggleWindow: true, fitWindow: true, toggleModelPicker: true,
     toggleQuickSettings: true, takeScreenshot: true, takePartScreenshot: true, openLink: true,
@@ -34,7 +34,7 @@ const NEWS: Record<keyof News, true> = {
     answer: true, pastAnswer: true, autoAnswer: true, autoSkip: true, transcript: true, audioProblem: true,
     listening: true, sessionReset: true, screenshot: true, practice: true, liveSettings: true,
     shareState: true, meetingsUpdated: true, modelChanged: true, fastAnswersChanged: true,
-    undetectableChanged: true, disguiseChanged: true, themeChanged: true, shortcutsChanged: true,
+    undetectableChanged: true, themeChanged: true, shortcutsChanged: true,
     microphoneLevel: true, update: true,
 };
 

@@ -7,7 +7,6 @@ import { isRecord, readJson, replaceFile } from './files';
 
 export interface AppSettings {
     isUndetectable?: boolean;
-    disguiseMode?: 'terminal' | 'settings' | 'activity' | 'none';
     /** interview, coding, presentation or board; see electron/meeting/meetingTypes.ts */
     meetingType?: MeetingType;
     autoAnswer?: boolean;

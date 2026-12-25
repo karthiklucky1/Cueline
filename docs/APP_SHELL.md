@@ -9,7 +9,7 @@ The part that starts Eagle and holds the others together.
 | `electron/ipc.ts`, `electron/preload.ts` | Carry those calls and messages |
 | `electron/session/` | One meeting, from start to saved notes |
 | `electron/windows/` | Home window, meeting window, small windows, screenshots |
-| `electron/app/` | Log, theme, updates, hiding and disguise, calls about keys and services |
+| `electron/app/` | Log, theme, updates, hiding, calls about keys and services |
 
 ## A meeting
 
@@ -27,12 +27,15 @@ Quitting during a meeting saves it too.
 Add it to `Calls` in `api.ts`, answer it with `handle('name', ...)`, and add the name to the list in `preload.ts`.
 The type check fails when one of them is missing. Screens use it as `window.electronAPI.name(...)`.
 
-## Hiding and disguise
+## Hiding
 
-"Hide from screen share" protects every window and hides the Dock or tray icon. The disguise gives Eagle another
-name and icon. The icons in `assets/fakeicon` were drawn for Eagle.
+"Hide from screen share" protects every window and hides the Dock or tray icon.
+
+Eagle always shows its own name and icon. It used to have an option to look like Terminal, System Settings or Activity
+Monitor. That was removed in December 2026: posing as an Apple app is misleading, and could cost the developer account
+that signs Eagle. An old saved choice is ignored.
 
 The Mac build used to name Eagle's helper processes "CoreServices Helper", like a part of macOS, for everyone. That
-is gone: they are now called "Eagle Helper", also when a disguise is on.
+is gone: they are now called "Eagle Helper".
 
 Tests: `tests/session.test.ts`.
