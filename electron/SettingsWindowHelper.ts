@@ -18,7 +18,9 @@ export class SettingsWindowHelper {
     }
 
     public setWindowDimensions(win: BrowserWindow, width: number, height: number): void {
-        if (!win || win.isDestroyed() || !win.isVisible()) return
+        // The window is created hidden and reports its height once, before it is ever shown,
+        // so a hidden window must be resized too. Otherwise the lower rows are cut off.
+        if (!win || win.isDestroyed()) return
 
         const currentBounds = win.getBounds()
         // Only update if dimensions actually change (avoid infinite loops)
