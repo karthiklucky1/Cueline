@@ -14,8 +14,8 @@ stories. Built for macOS (Intel and Apple Silicon) and Windows.
 
 - Live transcription of the other side (system audio) and your mic, kept apart
 - **Auto-answer:** when the interviewer pauses after a question, an answer
-  appears on its own. If they keep talking, it waits. If you start answering,
-  it stays quiet.
+  appears on its own. If they keep talking, it waits. A new
+  question is answered also when you are still talking.
 - **Chat and screen cues:** "I put it in the chat" or "look at my screen"
   makes Eagle read the chat or screen and answer from it, coding problems
   included.

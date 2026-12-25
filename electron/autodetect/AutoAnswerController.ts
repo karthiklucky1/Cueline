@@ -2,7 +2,8 @@
 //
 // - Waits for the interviewer to pause after a question, then fires once.
 // - If they keep talking after a short pause, it waits again and uses the full text.
-// - If you start answering yourself, it stays quiet.
+// - A new question is answered also while you are talking. Your own words arrive late (they are
+//   checked for echo first), so they say nothing about whether you heard the question.
 // - "I put it in the chat" / "look at my screen" fire a screen-based answer.
 // - A rephrased question that was already answered is skipped.
 
@@ -44,6 +45,8 @@ const MAX_TURN_CHARS = 2000;
 export class AutoAnswerController {
     private enabled = true;
     private turnText = '';
+    /** They are talking, or have just finished and the pause after it isn't over yet. */
+    private theirTurn = false;
     private timer: unknown = null;
     private answered: { question: string; at: number }[] = [];
 
@@ -80,6 +83,7 @@ export class AutoAnswerController {
     /** New meeting: forget everything. */
     reset(): void {
         this.cancel();
+        this.theirTurn = false;
         this.turnText = '';
         this.answered = [];
     }
@@ -90,17 +94,15 @@ export class AutoAnswerController {
         if (!text) return;
 
         if (segment.speaker === 'user') {
-            // You started talking: you're answering, so don't jump in. Only confirmed words count;
-            // half-recognised mic sound is often the speakers' echo (see EchoFilter).
-            if (segment.final && words(text).length >= 2) {
-                this.cancel();
-                this.turnText = '';
-            }
+            // You reply to something that wasn't a question: what they say next is a new turn. Only confirmed
+            // words count; half-recognised mic sound is often the speakers' echo (see EchoFilter).
+            if (!this.theirTurn && segment.final && words(text).length >= 2) this.turnText = '';
             return;
         }
 
         // Interviewer is (still) talking: hold off until they pause again.
         this.cancel();
+        this.theirTurn = true;
         if (!segment.final) return;
 
         this.turnText = `${this.turnText} ${text}`.trim().slice(-MAX_TURN_CHARS);
@@ -109,6 +111,7 @@ export class AutoAnswerController {
         const wait = /\?\s*$/.test(text) && isLikelyQuestion(text) ? this.quickPauseMs : this.pauseMs;
         this.timer = this.setTimer(() => {
             this.timer = null;
+            this.theirTurn = false;
             this.evaluate();
         }, wait);
     }
@@ -116,6 +119,7 @@ export class AutoAnswerController {
     /** Listening paused: drop the half-heard turn, keep the answered-questions memory. */
     clearPending(): void {
         this.cancel();
+        this.theirTurn = false;
         this.turnText = '';
     }
 
@@ -124,6 +128,7 @@ export class AutoAnswerController {
         this.cancel();
         const q = questionPart(this.turnText);
         if (q) this.remember(q);
+        this.theirTurn = false;
         this.turnText = '';
     }
 
