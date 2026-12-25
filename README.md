@@ -22,7 +22,7 @@ stories. Built for macOS (Intel and Apple Silicon) and Windows.
 - **Chat watching:** pick your meeting's chat area once, and new messages
   are answered even when nobody mentions them.
 - **No repeats:** a rephrased question that was already answered is skipped.
-- Answers in two short paragraphs with key words in **bold**, from the AI
+- Short answers that sound spoken, with key words in **bold**, from the AI
   provider you choose (Gemini, OpenAI, Claude, Groq or a local Ollama model)
 - Your resume and job description added to every answer: upload a PDF, Word or
   text file, or paste the text with a title. Stored only on your computer

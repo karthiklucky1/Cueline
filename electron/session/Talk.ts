@@ -50,8 +50,9 @@ export class Talk {
         return this.answers[this.answers.length - 1]?.text;
     }
 
-    answersSince(at: number): string[] {
-        return this.answers.filter(a => a.at >= at).map(a => a.text);
+    /** Everything Eagle suggested since the start, or since "start over". */
+    get allAnswers(): string[] {
+        return this.answers.map(a => a.text);
     }
 
     /** What people said since then, with the words that are still coming in. */

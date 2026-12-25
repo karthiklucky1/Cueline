@@ -27,7 +27,7 @@ export interface LiveRequest {
     short?: boolean;
 }
 
-const EARLIER_ANSWERS = 3;
+const EARLIER_ANSWERS = 6;
 const EARLIER_LENGTH = 300;
 
 /** An empty reply is an error, never an answer. */

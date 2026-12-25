@@ -74,12 +74,12 @@ test('a live answer gets the documents, earlier answers, conversation and questi
   const { calls, writer } = recordingAI();
   await collectAnswer(writer.live({
     conversation: 'Them: What is the price?', meetingType: 'interview', question: 'What is the price?',
-    guide: questionGuide('What is the price?', 'interview'), earlierAnswers: ['one', 'two', 'three', 'x'.repeat(900)],
+    guide: questionGuide('What is the price?', 'interview'), earlierAnswers: ['one', 'two', 'three', 'four', 'five', 'six', 'x'.repeat(900)],
   }));
   const { message, system } = calls[0];
   const order = ['REFERENCE MATERIAL', 'EARLIER ANSWERS', 'CONVERSATION:', 'QUESTION TO ANSWER NOW', 'QUESTION TYPE'].map(p => message.indexOf(p));
   assert.ok(order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1])), String(order));
-  assert.ok(!message.includes('. one\n'), 'only the last three earlier answers');
+  assert.ok(!message.includes('. one\n'), 'only the last six earlier answers');
   assert.ok(message.length < 1500, 'long earlier answers are shortened');
   assert.ok(system!.startsWith(taskPrompt('live')) && system!.endsWith('Asha'));
 });

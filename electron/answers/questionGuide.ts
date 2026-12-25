@@ -5,13 +5,13 @@ import { MeetingType } from '../meeting/meetingTypes';
 
 const SHAPES: Record<QuestionType, string> = {
     'About you': 'Follow the "About you" shape.',
-    'Behavioral': 'Follow the "Behavioral" shape with one real story from the resume.',
+    'Behavioral': 'Follow the "Behavioral" shape. A story only if it is really in the background.',
     'Situational': 'Follow the "Situational" shape.',
     'Coding': 'Follow the "Coding" shape: approach, code block, complexity.',
     'System design': 'Follow the "System design" shape.',
     'Experience': 'Follow the "Experience with a tool or skill" shape, using the resume.',
     'Technical': 'Follow the "Technical concept" shape.',
-    'General': 'Answer naturally and briefly in the same two-paragraph format.',
+    'General': 'Answer it the way you would in a relaxed conversation.',
 };
 
 export function questionText(question: string): string {

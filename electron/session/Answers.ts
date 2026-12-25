@@ -76,7 +76,7 @@ export class Answers {
             question: asked,
             guide: guide ?? (onlyPicture ? ON_PICTURE : questionGuide(asked!, type)),
             imagePaths: pictures.length ? pictures : undefined,
-            earlierAnswers: talk.answersSince(now - LIVE_MS),
+            earlierAnswers: talk.allAnswers, // so a story isn't told twice
             short,
         }), { type: 'assist', question: asked ?? 'From a screenshot' });
     }

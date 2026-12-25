@@ -17,7 +17,7 @@ Code: `electron/answers`. This part is our own; no Natively code is left in it.
 1. The format of the meeting type, then the resume and job description. These stay
    the same between questions, so the AI provider can reuse them and start sooner.
 2. Matching parts of the user's documents.
-3. The last three answers, so the new one is consistent.
+3. The last six answers, so the new one is consistent and tells no story twice.
 4. The last 12 turns of the conversation. At least 6 are from the other side when
    they said that much.
 5. The question to answer now.
@@ -45,3 +45,10 @@ Code: `electron/answers`. This part is our own; no Natively code is left in it.
 
 - Notes get the saved resume too, only to put right a name or number that was clearly misheard.
 - In practice mode the next question waits until you have been quiet for 3 seconds, up to a minute extra.
+
+## How interview answers should sound
+
+The prompt (`LIVE` in `prompts.ts`) asks for speech, not writing: one real detail from the user's background instead of a
+list of strengths, sentences that fit in one breath, no fixed pattern, and words instead of symbols. When the
+background has no fitting story, the answer says so instead of inventing one. Judge a change by reading answers
+aloud from a practice run with a real key; the tests can't tell how an answer sounds.
