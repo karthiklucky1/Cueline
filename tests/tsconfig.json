@@ -33,6 +33,10 @@
     "../electron/answers/questionGuide.ts",
     "../electron/answers/writer.ts",
     "../electron/stealth/captureAnalysis.ts",
+    "../src/types/electron.d.ts",
+    "../src/keys/keys.ts",
+    "../src/models/models.ts",
+    "../src/home/meetingText.ts",
     "../electron/stealth/shareSignals.ts"
   ]
 }

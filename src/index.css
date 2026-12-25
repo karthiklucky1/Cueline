@@ -1,19 +1,3 @@
-@font-face {
-  font-family: 'CelebMF';
-  src: url('./font/Masterfont - Celeb MF Medium.otf') format('opentype');
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'CelebMFLight';
-  src: url('./font/Masterfont - Celeb MF Light.otf') format('opentype');
-  font-weight: 300;
-  font-style: normal;
-  font-display: swap;
-}
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -258,3 +242,16 @@ a:hover,
 .animate-shine {
   animation: shine 2s infinite;
 }
+
+/* Text written by the AI (src/ui/Markdown.tsx) */
+.md { line-height: 1.6; overflow-wrap: anywhere; user-select: text; }
+.md > * + * { margin-top: 0.6em; }
+.md :is(h1, h2, h3, h4) { font-weight: 600; color: var(--text-primary); margin-top: 1.1em; }
+.md ul { list-style: disc; }
+.md ol { list-style: decimal; }
+.md :is(ul, ol) { padding-left: 1.4em; }
+.md li + li { margin-top: 0.25em; }
+.md strong { color: var(--text-primary); }
+.md a { color: var(--accent-primary); text-decoration: underline; }
+.md blockquote { border-left: 2px solid var(--border-muted); padding-left: 0.8em; }
+.md :is(th, td) { border: 1px solid var(--border-muted); padding: 0.25em 0.6em; text-align: left; }

@@ -270,11 +270,11 @@ export interface ElectronAPI {
   testReleaseFetch: () => Promise<{ success: boolean; error?: string }>
 
   // Questions about past meetings
-  ragQueryMeeting: (meetingId: string, query: string) => Promise<{ success?: boolean; fallback?: boolean; error?: string }>
-  ragQueryGlobal: (query: string) => Promise<{ success?: boolean; fallback?: boolean; error?: string }>
-  onRAGStreamChunk: (callback: (data: { meetingId?: string; global?: boolean; chunk: string }) => void) => () => void
-  onRAGStreamComplete: (callback: (data: { meetingId?: string; global?: boolean }) => void) => () => void
-  onRAGStreamError: (callback: (data: { meetingId?: string; global?: boolean; error: string }) => void) => () => void
+  ragQueryMeeting: (meetingId: string, query: string, id?: string) => Promise<{ success?: boolean; fallback?: boolean; error?: string }>
+  ragQueryGlobal: (query: string, id?: string) => Promise<{ success?: boolean; fallback?: boolean; error?: string }>
+  onRAGStreamChunk: (callback: (data: { id?: string; meetingId?: string; global?: boolean; chunk: string }) => void) => () => void
+  onRAGStreamComplete: (callback: (data: { id?: string; meetingId?: string; global?: boolean }) => void) => () => void
+  onRAGStreamError: (callback: (data: { id?: string; meetingId?: string; global?: boolean; error: string }) => void) => () => void
 
   // Donation API
   getDonationStatus: () => Promise<{ shouldShow: boolean; hasDonated: boolean; lifetimeShows: number }>;

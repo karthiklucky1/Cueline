@@ -38,7 +38,8 @@ const savedMeetings: MeetingSource = {
 };
 
 type Handle = (channel: string, listener: (event: IpcMainInvokeEvent, ...args: any[]) => Promise<unknown>) => void;
-type Scope = { meetingId: string } | { global: true };
+/** `id` is chosen by the window, so a late answer never lands under a newer question. */
+type Scope = ({ meetingId: string } | { global: true }) & { id?: string };
 
 export function registerMeetingMemory(handle: Handle, ai: AnswerAI): void {
     const memory = new MeetingMemory(savedMeetings, ai);
@@ -68,8 +69,8 @@ export function registerMeetingMemory(handle: Handle, ai: AnswerAI): void {
         }
     };
 
-    handle('rag:query-meeting', (event, { meetingId, query }: { meetingId: string; query: string }) =>
-        stream(event, { meetingId }, () => memory.askMeeting(meetingId, query)));
-    handle('rag:query-global', (event, { query }: { query: string }) =>
-        stream(event, { global: true }, () => memory.askAll(query)));
+    handle('rag:query-meeting', (event, { meetingId, query, id }: { meetingId: string; query: string; id?: string }) =>
+        stream(event, { meetingId, id }, () => memory.askMeeting(meetingId, query)));
+    handle('rag:query-global', (event, { query, id }: { query: string; id?: string }) =>
+        stream(event, { global: true, id }, () => memory.askAll(query)));
 }

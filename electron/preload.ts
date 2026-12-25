@@ -248,11 +248,11 @@ interface ElectronAPI {
   testReleaseFetch: () => Promise<{ success: boolean; error?: string }>
 
   // Questions about past meetings
-  ragQueryMeeting: (meetingId: string, query: string) => Promise<{ success?: boolean; fallback?: boolean; error?: string }>
-  ragQueryGlobal: (query: string) => Promise<{ success?: boolean; fallback?: boolean; error?: string }>
-  onRAGStreamChunk: (callback: (data: { meetingId?: string; global?: boolean; chunk: string }) => void) => () => void
-  onRAGStreamComplete: (callback: (data: { meetingId?: string; global?: boolean }) => void) => () => void
-  onRAGStreamError: (callback: (data: { meetingId?: string; global?: boolean; error: string }) => void) => () => void
+  ragQueryMeeting: (meetingId: string, query: string, id?: string) => Promise<{ success?: boolean; fallback?: boolean; error?: string }>
+  ragQueryGlobal: (query: string, id?: string) => Promise<{ success?: boolean; fallback?: boolean; error?: string }>
+  onRAGStreamChunk: (callback: (data: { id?: string; meetingId?: string; global?: boolean; chunk: string }) => void) => () => void
+  onRAGStreamComplete: (callback: (data: { id?: string; meetingId?: string; global?: boolean }) => void) => () => void
+  onRAGStreamError: (callback: (data: { id?: string; meetingId?: string; global?: boolean; error: string }) => void) => () => void
 
   // Keybind Management
   getKeybinds: () => Promise<Array<{ id: string; label: string; accelerator: string; isGlobal: boolean; defaultAccelerator: string }>>
@@ -850,25 +850,25 @@ contextBridge.exposeInMainWorld("electronAPI", {
   testReleaseFetch: () => ipcRenderer.invoke("test-release-fetch"),
 
   // Questions about past meetings
-  ragQueryMeeting: (meetingId: string, query: string) => ipcRenderer.invoke('rag:query-meeting', { meetingId, query }),
-  ragQueryGlobal: (query: string) => ipcRenderer.invoke('rag:query-global', { query }),
+  ragQueryMeeting: (meetingId: string, query: string, id?: string) => ipcRenderer.invoke('rag:query-meeting', { meetingId, query, id }),
+  ragQueryGlobal: (query: string, id?: string) => ipcRenderer.invoke('rag:query-global', { query, id }),
   
 
-  onRAGStreamChunk: (callback: (data: { meetingId?: string; global?: boolean; chunk: string }) => void) => {
+  onRAGStreamChunk: (callback: (data: { id?: string; meetingId?: string; global?: boolean; chunk: string }) => void) => {
     const subscription = (_: any, data: any) => callback(data)
     ipcRenderer.on('rag:stream-chunk', subscription)
     return () => {
       ipcRenderer.removeListener('rag:stream-chunk', subscription)
     }
   },
-  onRAGStreamComplete: (callback: (data: { meetingId?: string; global?: boolean }) => void) => {
+  onRAGStreamComplete: (callback: (data: { id?: string; meetingId?: string; global?: boolean }) => void) => {
     const subscription = (_: any, data: any) => callback(data)
     ipcRenderer.on('rag:stream-complete', subscription)
     return () => {
       ipcRenderer.removeListener('rag:stream-complete', subscription)
     }
   },
-  onRAGStreamError: (callback: (data: { meetingId?: string; global?: boolean; error: string }) => void) => {
+  onRAGStreamError: (callback: (data: { id?: string; meetingId?: string; global?: boolean; error: string }) => void) => {
     const subscription = (_: any, data: any) => callback(data)
     ipcRenderer.on('rag:stream-error', subscription)
     return () => {

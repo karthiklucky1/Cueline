@@ -1,29 +1,15 @@
-import React from "react"
-import ReactDOM from "react-dom/client"
-import App from "./App"
-import CrashScreen from "./components/CrashScreen"
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import App from './App';
+import CrashScreen from './components/CrashScreen';
+import './index.css';
 
-// Eagle: errors outside React (timers, promises) also go to eagle.log
-window.addEventListener("error", (e) => console.error(`[window.error] ${e.message} (${e.filename}:${e.lineno})`))
-window.addEventListener("unhandledrejection", (e) => console.error(`[unhandledrejection] ${(e.reason && (e.reason.stack || e.reason.message)) || e.reason}`))
-import "./index.css"
+// Errors outside React (timers, promises) also go to eagle.log
+window.addEventListener('error', e => console.error(`[window.error] ${e.message} (${e.filename}:${e.lineno})`));
+window.addEventListener('unhandledrejection', e => console.error(`[unhandledrejection] ${e.reason?.stack ?? e.reason?.message ?? e.reason}`));
 
-// Initialize Theme
-if (window.electronAPI && window.electronAPI.getThemeMode) {
-  window.electronAPI.getThemeMode().then(({ resolved }) => {
-    document.documentElement.setAttribute('data-theme', resolved);
-  });
+const paint = ({ resolved }: { resolved: 'light' | 'dark' }) => { document.documentElement.dataset.theme = resolved; };
+window.electronAPI.getThemeMode().then(paint).catch(() => { });
+window.electronAPI.onThemeChanged(paint);
 
-  // Listen for changes
-  window.electronAPI.onThemeChanged(({ resolved }) => {
-    document.documentElement.setAttribute('data-theme', resolved);
-  });
-}
-
-ReactDOM.createRoot(document.getElementById("root")!).render(
-  <React.StrictMode>
-    <CrashScreen>
-      <App />
-    </CrashScreen>
-  </React.StrictMode>
-)
+createRoot(document.getElementById('root')!).render(<StrictMode><CrashScreen><App /></CrashScreen></StrictMode>);
