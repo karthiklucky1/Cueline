@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
-import CrashScreen from './components/CrashScreen';
+import CrashScreen from './windows/CrashScreen';
 import './index.css';
 
 // Errors outside React (timers, promises) also go to eagle.log

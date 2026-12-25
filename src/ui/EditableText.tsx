@@ -9,7 +9,7 @@ export function EditableText({ value, label, onSave, onEnter, className = '' }: 
 
     if (draft === null) {
         return (
-            <button aria-label={`Edit ${label}`} onClick={() => setDraft(value)} className={`block w-full cursor-text rounded px-1 text-left hover:bg-bg-item-active ${className}`}>
+            <button aria-label={`Edit ${label}`} onClick={() => setDraft(value)} className={`block w-full cursor-text rounded px-1 text-left hover:bg-bg-active ${className}`}>
                 {value}
             </button>
         );

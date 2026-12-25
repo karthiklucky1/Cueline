@@ -20,9 +20,9 @@ const Toggle: React.FC<{ on: boolean; onClick: () => void; title?: string }> = (
     <button
         title={title}
         onClick={onClick}
-        className={`shrink-0 w-[30px] h-[18px] rounded-full p-[1.5px] transition-all duration-300 ease-spring active:scale-[0.92] ${on ? 'bg-amber-500 shadow-[0_2px_10px_rgba(245,165,36,0.35)]' : 'bg-white/10'}`}
+        className={`shrink-0 w-[30px] h-[18px] rounded-full p-[1.5px] transition-all duration-300 active:scale-[0.92] ${on ? 'bg-amber-500 shadow-[0_2px_10px_rgba(245,165,36,0.35)]' : 'bg-white/10'}`}
     >
-        <div className={`w-[15px] h-[15px] rounded-full bg-black shadow-sm transition-transform duration-300 ease-spring ${on ? 'translate-x-[12px]' : 'translate-x-0'}`} />
+        <div className={`w-[15px] h-[15px] rounded-full bg-black shadow-sm transition-transform duration-300 ${on ? 'translate-x-[12px]' : 'translate-x-0'}`} />
     </button>
 );
 

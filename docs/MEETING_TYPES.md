@@ -14,7 +14,7 @@ remembered for the next call and applies from the next answer.
 
 Code: `electron/meeting/meetingTypes.ts`. To add a type, such as the planned
 group discussion, add its name to `MEETING_TYPES`, its format to `FORMATS` and a
-button in `src/components/LiveCallSection.tsx`.
+button in `src/windows/LiveCallSection.tsx`.
 
 ## Short answer
 

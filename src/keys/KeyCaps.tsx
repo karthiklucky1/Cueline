@@ -36,7 +36,7 @@ export function KeyField({ label, keys, onChange }: { label: string; keys: strin
                 onClick={() => { setWaiting(true); setProblem(''); }}
                 onBlur={() => setWaiting(false)}
                 onKeyDown={onKeyDown}
-                className={`rounded-md px-1.5 py-1 ${waiting ? 'ring-1 ring-accent-primary' : 'hover:bg-bg-item-active'}`}
+                className={`rounded-md px-1.5 py-1 ${waiting ? 'ring-1 ring-accent-primary' : 'hover:bg-bg-active'}`}
             >
                 {waiting ? <span className="text-xs text-accent-primary">Press the keys…</span>
                     : keys ? <KeyCaps keys={keys} /> : <span className="text-xs text-text-tertiary">Not set</span>}

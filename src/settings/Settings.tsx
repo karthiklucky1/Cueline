@@ -34,7 +34,7 @@ export function Settings({ first, onClose }: { first: SettingsPage; onClose: () 
         <div role="dialog" aria-label="Settings" className="no-drag fixed inset-0 z-[400] flex bg-bg-main text-text-secondary">
             <nav className="drag-region flex w-56 shrink-0 flex-col gap-0.5 bg-bg-sidebar px-3 pt-14 text-[13px]">
                 {(Object.keys(PAGES) as SettingsPage[]).map(id => (
-                    <button key={id} aria-current={id === page ? 'page' : undefined} onClick={() => setPage(id)} className={`rounded-lg px-3 py-2 text-left ${id === page ? 'bg-bg-item-active text-text-primary' : 'hover:text-text-primary'}`}>{PAGES[id][0]}</button>
+                    <button key={id} aria-current={id === page ? 'page' : undefined} onClick={() => setPage(id)} className={`rounded-lg px-3 py-2 text-left ${id === page ? 'bg-bg-active text-text-primary' : 'hover:text-text-primary'}`}>{PAGES[id][0]}</button>
                 ))}
             </nav>
             <main key={page} className="flex-1 overflow-y-auto px-10 py-12"><div className="mx-auto max-w-2xl"><Page /></div></main>

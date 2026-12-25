@@ -46,7 +46,7 @@ export function MeetingPage({ meeting: opened }: { meeting: Meeting }) {
 
     const lines = spoken(meeting);
     return (
-        <div className="flex h-full flex-col bg-bg-secondary text-sm text-text-secondary">
+        <div className="flex h-full flex-col bg-bg-sidebar text-sm text-text-secondary">
             <div className="flex-1 overflow-y-auto">
                 <article className="mx-auto max-w-3xl select-text px-8 py-8">
                     <p className="px-1 text-xs text-text-tertiary">{dayName(meeting.date)}, {clock(meeting.date)}, {meeting.duration} min</p>

@@ -82,8 +82,8 @@ export function Home({ onSettings }: { onSettings: (page?: SettingsPage) => void
 
     const next = nextEvent(events);
     return (
-        <div className="relative flex h-full flex-col bg-bg-primary text-text-secondary">
-            <header className="drag-region relative z-50 flex h-10 shrink-0 items-center justify-between bg-bg-secondary px-2 pl-20">
+        <div className="relative flex h-full flex-col bg-bg-main text-text-secondary">
+            <header className="drag-region relative z-50 flex h-10 shrink-0 items-center justify-between bg-bg-sidebar px-2 pl-20">
                 <button aria-label="Back" disabled={!open} onClick={() => { setOpen(null); loadRows(); }} className="p-1 hover:text-text-primary disabled:opacity-0"><ArrowLeft size={16} /></button>
                 <MeetingSearch meetings={rows} onOpen={show} onAsk={setAsking} />
                 <button aria-label="Settings" onClick={() => onSettings()} className="p-2 hover:text-text-primary"><Settings size={17} /></button>
@@ -109,7 +109,7 @@ export function Home({ onSettings }: { onSettings: (page?: SettingsPage) => void
                                     <p className="truncate font-medium text-text-primary">{next.title}</p>
                                     <p className="text-xs">{clock(next.startTime)} to {clock(next.endTime)}{next.link ? ', with a meeting link' : ''}</p>
                                 </div>
-                                <button onClick={() => start(next)} disabled={busy === 'start'} className="rounded-lg bg-bg-item-active px-3 py-1.5 text-text-primary hover:brightness-125">Start for this meeting</button>
+                                <button onClick={() => start(next)} disabled={busy === 'start'} className="rounded-lg bg-bg-active px-3 py-1.5 text-text-primary hover:brightness-125">Start for this meeting</button>
                             </> : <p className="flex-1">{linked ? 'Nothing in your calendar for the next hour.' : 'Link Google Calendar to see your next meeting here.'}</p>}
                             <button onClick={calendar} disabled={busy === 'calendar'} title={linked ? 'Check the calendar again' : undefined} className="flex items-center gap-1.5 hover:text-text-primary disabled:opacity-50">
                                 {linked ? <RefreshCw aria-label="Check the calendar again" size={14} className={busy === 'calendar' ? 'animate-spin' : ''} /> : 'Link calendar'}

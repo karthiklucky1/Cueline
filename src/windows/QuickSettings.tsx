@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Camera, EyeOff, Eye, FileUser, Rabbit, ScrollText, PanelTopClose } from 'lucide-react';
-import LiveCallSection from '../components/LiveCallSection';
+import LiveCallSection from './LiveCallSection';
 import { KeyCaps } from '../keys/KeyCaps';
 import { useKeys } from '../keys/useKeys';
 import { Switch } from '../ui/Switch';

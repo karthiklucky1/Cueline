@@ -14,11 +14,3 @@ export async function startMeeting(event?: EventToJoin) {
     if (!result.success) throw new Error(result.error || 'Eagle could not start listening.');
     await window.electronAPI.setWindowMode('overlay');
 }
-
-export async function endMeeting() {
-    try {
-        await window.electronAPI.endMeeting();
-    } finally {
-        await window.electronAPI.setWindowMode('launcher');
-    }
-}

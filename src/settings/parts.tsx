@@ -40,7 +40,7 @@ export function Choice({ label, value, options, onChange, disabled }: { label: s
 
 export function Button({ children, onClick, disabled, main, type = 'button' }: { children: ReactNode; onClick?: () => void; disabled?: boolean; main?: boolean; type?: 'button' | 'submit' }) {
     return (
-        <button type={type} onClick={onClick} disabled={disabled} className={`shrink-0 rounded-lg px-3 py-1.5 text-[13px] disabled:opacity-40 ${main ? 'bg-accent-primary font-medium text-black' : 'bg-bg-item-active text-text-primary hover:brightness-110'}`}>
+        <button type={type} onClick={onClick} disabled={disabled} className={`shrink-0 rounded-lg px-3 py-1.5 text-[13px] disabled:opacity-40 ${main ? 'bg-accent-primary font-medium text-black' : 'bg-bg-active text-text-primary hover:brightness-110'}`}>
             {children}
         </button>
     );

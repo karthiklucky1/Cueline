@@ -1,8 +1,7 @@
 import { useEffect, useState } from 'react';
-import AreaPicker from './components/AreaPicker';
-import EagleInterface from './components/EagleInterface';
+import AreaPicker from './windows/AreaPicker';
+import { MeetingWindow } from './meeting/MeetingWindow';
 import { Home } from './home/Home';
-import { endMeeting } from './home/startMeeting';
 import { Settings, type SettingsPage } from './settings/Settings';
 import ModelPicker from './windows/ModelPicker';
 import QuickSettings from './windows/QuickSettings';
@@ -28,7 +27,7 @@ function MainWindow() {
 /** Every Eagle window loads this page; the address says which one it is. */
 export default function App() {
     switch (new URLSearchParams(window.location.search).get('window')) {
-        case 'overlay': return <EagleInterface onEndMeeting={endMeeting} />;
+        case 'overlay': return <MeetingWindow />;
         case 'settings': return <QuickSettings />;
         case 'model-selector': return <ModelPicker />;
         case 'area-picker': return <AreaPicker />;

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { fromPress, isPressed, isSafe, keyCaps, type KeyPress } from '../src/keys/keys';
 import { availableModels, readableName } from '../src/models/models';
+import { EMPTY, heard, next, shown, wholeText, type Event } from '../src/meeting/session';
 import { answerOf, asText, byDay, dayName, findMeetings, nextEvent } from '../src/home/meetingText';
 
 const MAC = true, WINDOWS = false;
@@ -73,4 +74,58 @@ test('search needs every word, in any order', () => {
     assert.deepEqual(findMeetings(all, 'review budget').map(m => m.title), ['Budget review']);
     assert.equal(findMeetings(all, 'review').length, 2);
     assert.equal(findMeetings(all, '  ').length, 0);
+});
+
+// The meeting window
+const play = (...events: Event[]) => events.reduce(next, EMPTY);
+const q = (question: string): Event => ({ type: 'asked', label: 'Question', question });
+const piece = (text: string, kind = 'answer'): Event => ({ type: 'piece', kind, text });
+
+test('an answer is written under the question it belongs to', () => {
+    const s = play(q('What is Kafka?'), piece('A '), piece('log.'), { type: 'finished', kind: 'answer', text: 'A log.' });
+    assert.equal(s.cards.length, 1);
+    assert.deepEqual(s.cards[0].parts, [{ kind: 'answer', text: 'A log.', writing: false }]);
+});
+
+test('a second answer gets its own card, and shorter versions stay with the first', () => {
+    const s = play(q('What is Kafka?'), piece('A log.'), { type: 'finished', kind: 'answer' }, piece('Log.', 'shorten'), { type: 'finished', kind: 'shorten' }, piece('Next'));
+    assert.deepEqual(s.cards.map(c => c.parts.map(p => p.kind)), [['answer', 'shorten'], ['answer']]);
+});
+
+test('a problem stops the writing and is shown, but never copied', () => {
+    const s = play(q('Why?'), piece('Because'), { type: 'problem', text: 'No key' });
+    assert.ok(s.cards[0].parts.every(p => !p.writing));
+    assert.equal(wholeText(s.cards[0]), 'Because');
+});
+
+test('a repeated question brings its card back, and a new question moves on', () => {
+    let s = play(q('What is Kafka used for?'), piece('Events'), q('Tell me about yourself'), piece('I am'), { type: 'repeated', question: 'What is Kafka used for?' });
+    assert.equal(shown(s), 0);
+    assert.ok(s.again);
+    s = next(s, q('Why this company?'));
+    assert.equal(shown(s), 2);
+    assert.ok(!s.again);
+});
+
+test('going back to the newest answer follows new ones again', () => {
+    const s = play(q('one'), q('two'), { type: 'show', index: 0 });
+    assert.equal(shown(s), 0);
+    assert.equal(next(s, { type: 'show', index: 1 }).pinned, null);
+});
+
+test('unfinished words are replaced, and one turn stays one line', () => {
+    const them = (text: string, final: boolean) => ({ speaker: 'interviewer', text, final });
+    let l = heard([], them('What is', false), 0);
+    l = heard(l, them('What is Kafka?', true), 500);
+    l = heard(l, them('And why', false), 1000);
+    assert.deepEqual(l.map(x => x.text), ['What is Kafka? And why']);
+    l = heard(l, them('Second turn', true), 9000);
+    assert.equal(l.length, 2);
+    assert.ok(l[0].qtype);
+});
+
+test('echo of the speakers in the microphone disappears again', () => {
+    let l = heard([], { speaker: 'user', text: 'what is kafka', final: false }, 0);
+    l = heard(l, { speaker: 'interviewer', text: 'What is Kafka?', final: true }, 200);
+    assert.deepEqual(l.map(x => x.speaker), ['them']);
 });

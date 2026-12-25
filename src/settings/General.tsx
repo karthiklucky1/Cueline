@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import ScreenShareSection from '../components/settings/ScreenShareSection';
+import ScreenShareSection from './ScreenShareSection';
 import { useSavedSwitch } from '../ui/useSaved';
 import { version } from '../../package.json';
 import { Button, Choice, Group, Row, SwitchRow, useLoaded, type Option } from './parts';

@@ -93,7 +93,7 @@ export function AskPast({ first, meeting, onClose }: { first: string; meeting?: 
                 <div className="flex-1 space-y-6 overflow-y-auto px-5 pb-4 text-sm">
                     {turns.map((t, i) => (
                         <div key={i} className="space-y-2">
-                            <p className="ml-auto w-fit max-w-[80%] rounded-xl bg-bg-item-active px-3 py-2">{t.question}</p>
+                            <p className="ml-auto w-fit max-w-[80%] rounded-xl bg-bg-active px-3 py-2">{t.question}</p>
                             {t.state === 'waiting' && <p className="animate-pulse text-text-tertiary">Looking…</p>}
                             {t.state === 'failed' ? <p role="alert" className="text-red-400">{t.answer}</p> : <Markdown text={t.answer} />}
                             {t.state === 'done' && <CopyButton text={t.answer} />}

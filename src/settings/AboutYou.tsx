@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import DocumentsSection from '../components/settings/DocumentsSection';
-import PasteTextPanel from '../components/settings/PasteTextPanel';
+import DocumentsSection from './DocumentsSection';
+import PasteTextPanel from './PasteTextPanel';
 import { Button, Confirm, Group, Problem, Row, SwitchRow, useLoaded, type Result } from './parts';
 
 /** Resume, job description and other documents that answers are based on. */

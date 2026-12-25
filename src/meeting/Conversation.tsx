@@ -1,19 +1,8 @@
 import React, { useEffect, useRef } from 'react';
+import type { ConversationLine } from './session';
 
 // Left column of the overlay: who said what, in small text, with the type of each
 // question the interviewer asks (About you, Behavioral, Coding, ...).
-
-export interface ConversationLine {
-    id: string;
-    speaker: 'them' | 'you';
-    /** Finalized words so far in this turn. */
-    committed: string;
-    /** committed + the words still being recognised. */
-    text: string;
-    final: boolean;
-    at: number;
-    qtype?: string;
-}
 
 const ConversationPane: React.FC<{ lines: ConversationLine[] }> = ({ lines }) => {
     const scrollRef = useRef<HTMLDivElement>(null);

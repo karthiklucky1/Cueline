@@ -6,7 +6,7 @@ import { MonitorX, Copy, Check, Loader2 } from 'lucide-react';
 
 type StealthInfo = Awaited<ReturnType<typeof window.electronAPI.stealthGet>>;
 
-const card = 'bg-bg-item-surface rounded-xl p-5 border border-border-subtle';
+const card = 'bg-bg-input rounded-xl p-5 border border-border-subtle';
 const btn = 'px-3 py-1.5 rounded-lg text-xs font-medium transition-colors';
 
 export default function ScreenShareSection() {
@@ -120,7 +120,7 @@ export default function ScreenShareSection() {
                         </div>
                         <div
                             onClick={async () => { await window.electronAPI.stealthSet('autoHideOnShare', !info.autoHideOnShare); refresh(); }}
-                            className={`w-11 h-6 shrink-0 rounded-full relative cursor-pointer transition-colors ${info.autoHideOnShare ? 'bg-accent-primary' : 'bg-bg-toggle-switch border border-border-muted'}`}
+                            className={`w-11 h-6 shrink-0 rounded-full relative cursor-pointer transition-colors ${info.autoHideOnShare ? 'bg-accent-primary' : 'bg-bg-active border border-border-muted'}`}
                         >
                             <div className={`absolute top-1 left-1 w-4 h-4 rounded-full bg-white transition-transform ${info.autoHideOnShare ? 'translate-x-5' : 'translate-x-0'}`} />
                         </div>

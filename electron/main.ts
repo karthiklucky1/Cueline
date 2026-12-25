@@ -1204,23 +1204,9 @@ export class AppState {
     this.windowHelper.showMainWindow()
   }
 
+  /** Shows or hides whichever window is in use: the home window, or the meeting window. */
   public toggleMainWindow(): void {
-    console.log(
-      "Screenshots: ",
-      this.screenshotHelper.getScreenshotQueue().length,
-      "Extra screenshots: ",
-      this.screenshotHelper.getExtraScreenshotQueue().length
-    )
-    
-    // Send toggle-expand to the currently active window mode's window.
-    // If we use getMainWindow(), it might return the launcher window when the overlay is hidden,
-    // causing the IPC event to go to the wrong React tree and silently fail.
-    const mode = this.windowHelper.getCurrentWindowMode();
-    const targetWindow = mode === 'overlay' ? this.windowHelper.getOverlayWindow() : this.windowHelper.getLauncherWindow();
-
-    if (targetWindow && !targetWindow.isDestroyed()) {
-      targetWindow.webContents.send('toggle-expand');
-    }
+    this.windowHelper.toggleMainWindow()
   }
 
   public setWindowDimensions(width: number, height: number): void {
@@ -1312,39 +1298,11 @@ export class AppState {
   public showTray(): void {
     if (this.tray) return;
 
-    // Try to find a template image first for macOS
-    const resourcesPath = app.isPackaged ? process.resourcesPath : app.getAppPath();
-
-    // Potential paths for tray icon
-    const templatePath = path.join(resourcesPath, 'assets', 'iconTemplate.png');
-    const defaultIconPath = app.isPackaged
-      ? path.join(resourcesPath, 'src/components/icon.png')
-      : path.join(app.getAppPath(), 'src/components/icon.png');
-
-    let iconToUse = defaultIconPath;
-
-    // Check if template exists (sync check is fine for startup/rare toggle)
-    try {
-      if (require('fs').existsSync(templatePath)) {
-        iconToUse = templatePath;
-        console.log('[Tray] Using template icon:', templatePath);
-      } else {
-        // Also check src/components for dev
-        const devTemplatePath = path.join(app.getAppPath(), 'src/components/iconTemplate.png');
-        if (require('fs').existsSync(devTemplatePath)) {
-          iconToUse = devTemplatePath;
-          console.log('[Tray] Using dev template icon:', devTemplatePath);
-        } else {
-          console.log('[Tray] Template icon not found, using default:', defaultIconPath);
-        }
-      }
-    } catch (e) {
-      console.error('[Tray] Error checking for icon:', e);
-    }
-
-    const trayIcon = nativeImage.createFromPath(iconToUse).resize({ width: 16, height: 16 });
-    // IMPORTANT: specific template settings for macOS if needed, but 'Template' in name usually suffices
-    trayIcon.setTemplateImage(iconToUse.endsWith('Template.png'));
+    // Files whose name ends in "Template" are coloured by macOS to fit a light or dark menu bar
+    const folder = path.join(app.isPackaged ? process.resourcesPath : app.getAppPath(), 'assets')
+    const trayIcon = process.platform === 'darwin'
+      ? nativeImage.createFromPath(path.join(folder, 'iconTemplate.png'))
+      : nativeImage.createFromPath(path.join(folder, 'icon.png')).resize({ width: 16, height: 16 })
 
     this.tray = new Tray(trayIcon)
     this.tray.setToolTip('Eagle') // This tooltip might also need update if we change global shortcut, but global shortcut is removed.

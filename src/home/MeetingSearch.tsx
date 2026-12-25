@@ -48,7 +48,7 @@ export function MeetingSearch({ meetings, onOpen, onAsk }: { meetings: Row[]; on
         onMouseEnter: () => setAt(index),
         // The field would lose focus on mouse down and close the list before the click
         onMouseDown: (e: React.MouseEvent) => { e.preventDefault(); choose(index); },
-        className: `flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 ${at === index ? 'bg-bg-item-active text-text-primary' : ''}`,
+        className: `flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 ${at === index ? 'bg-bg-active text-text-primary' : ''}`,
     });
 
     return (

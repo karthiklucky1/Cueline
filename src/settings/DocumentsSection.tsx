@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { BookOpen, FileText, RefreshCw, Search, Trash2, X } from 'lucide-react';
-import type { EagleDocument } from '../../types/electron';
+import type { EagleDocument } from '../types/electron';
 
 // Settings > Profile: documents used in answers, and prep notes researched on the web.
 // Prep notes are drafts until you approve them; drafts are never used in answers.
 
-const card = 'bg-bg-item-surface rounded-xl border border-border-subtle p-5';
+const card = 'bg-bg-input rounded-xl border border-border-subtle p-5';
 const primary = 'px-4 py-2 rounded-full text-xs font-medium whitespace-nowrap shrink-0 transition-all bg-amber-500 text-black hover:bg-amber-400 disabled:bg-bg-input disabled:text-text-tertiary disabled:cursor-not-allowed';
 const quiet = 'px-3 py-1.5 rounded-full text-xs font-medium text-text-secondary hover:bg-bg-input transition-colors';
 
