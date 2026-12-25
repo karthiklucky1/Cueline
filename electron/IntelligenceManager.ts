@@ -9,7 +9,7 @@
 
 import { EventEmitter } from 'events';
 import { LLMHelper } from './LLMHelper';
-import { SessionTracker } from './SessionTracker';
+import { SessionTracker, TranscriptSegment } from './SessionTracker';
 import { IntelligenceEngine } from './IntelligenceEngine';
 import { MeetingPersistence } from './MeetingPersistence';
 
@@ -91,6 +91,10 @@ export class IntelligenceManager extends EventEmitter {
 
     getLastAssistantMessage(): string | null {
         return this.session.getLastAssistantMessage();
+    }
+
+    getFullTranscript(): TranscriptSegment[] {
+        return this.session.getFullTranscript();
     }
 
     getFormattedContext(lastSeconds: number = 120): string {

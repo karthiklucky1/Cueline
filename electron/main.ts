@@ -101,7 +101,6 @@ import { SonioxStreamingSTT } from "./audio/SonioxStreamingSTT"
 import { ElevenLabsStreamingSTT } from "./audio/ElevenLabsStreamingSTT"
 import { OpenAIStreamingSTT } from "./audio/OpenAIStreamingSTT"
 import { ThemeManager } from "./ThemeManager"
-import { RAGManager } from "./rag/RAGManager"
 import { DatabaseManager } from "./db/DatabaseManager"
 
 /** Unified type for all STT providers with optional extended capabilities */
@@ -148,7 +147,6 @@ export class AppState {
   private sysSttRate = 0
   private micSttRate = 0
   private themeManager: ThemeManager
-  private ragManager: RAGManager | null = null
   private knowledgeOrchestrator: any = null
   private tray: Tray | null = null
   private updateAvailable: boolean = false
@@ -169,7 +167,6 @@ export class AppState {
   private hasDebugged: boolean = false
   private isMeetingActive: boolean = false; // Guard for session state leaks
   private _disguiseTimers: NodeJS.Timeout[] = []; // Track forceUpdate timeouts
-  private _ollamaBootstrapPromise: Promise<void> | null = null;
 
 
   // Processing events
@@ -268,12 +265,7 @@ export class AppState {
     // Initialize ThemeManager
     this.themeManager = ThemeManager.getInstance()
 
-    // Initialize RAGManager (requires database to be ready)
-    this.initializeRAGManager()
-    
-    // Check and prep Ollama embedding model
-    this.bootstrapOllamaEmbeddings()
-
+    this.initializeKnowledge()
 
     this.setupIntelligenceEvents()
 
@@ -325,64 +317,7 @@ export class AppState {
     });
   }
 
-  private async bootstrapOllamaEmbeddings() {
-    this._ollamaBootstrapPromise = (async () => {
-      try {
-        const { OllamaBootstrap } = require('./rag/OllamaBootstrap');
-        const bootstrap = new OllamaBootstrap();
-
-        // Fire and forget — don't await this before showing the window
-        const result = await bootstrap.bootstrap('nomic-embed-text', (status: string, percent: number) => {
-          // Send progress to renderer via IPC
-          this.broadcast('ollama:pull-progress', { status, percent });
-        });
-
-        if (result === 'pulled' || result === 'already_pulled') {
-          this.broadcast('ollama:pull-complete');
-          // Re-resolve the embedding provider given that Ollama might now be available
-          if (this.ragManager) {
-             console.log('[AppState] Ollama model ready, re-evaluating RAG pipeline provider');
-             const { CredentialsManager } = require('./services/CredentialsManager');
-             const cm = CredentialsManager.getInstance();
-             this.ragManager.initializeEmbeddings({
-                openaiKey: cm.getOpenaiApiKey() || process.env.OPENAI_API_KEY || undefined,
-                geminiKey: cm.getGeminiApiKey() || process.env.GOOGLE_API_KEY || process.env.GEMINI_API_KEY || undefined,
-                ollamaUrl: process.env.OLLAMA_URL || "http://localhost:11434"
-             });
-          }
-        }
-      } catch (err) {
-         console.error('[AppState] Failed to bootstrap Ollama:', err);
-      }
-    })();
-  }
-
-  private initializeRAGManager(): void {
-    try {
-      const db = DatabaseManager.getInstance();
-      const sqliteDb = db.getDb();
-
-      if (sqliteDb) {
-        const { CredentialsManager } = require('./services/CredentialsManager');
-        const cm = CredentialsManager.getInstance();
-        const openaiKey = cm.getOpenaiApiKey() || process.env.OPENAI_API_KEY;
-        const geminiKey = cm.getGeminiApiKey() || process.env.GOOGLE_API_KEY || process.env.GEMINI_API_KEY;
-        
-        this.ragManager = new RAGManager({ 
-            db: sqliteDb, 
-            dbPath: db.getDbPath(),
-            extPath: db.getExtPath(),
-            openaiKey,
-            geminiKey,
-            ollamaUrl: process.env.OLLAMA_URL || 'http://localhost:11434'
-        });
-        this.ragManager.setLLMHelper(this.processingHelper.getLLMHelper());
-        console.log('[AppState] RAGManager initialized');
-      }
-    } catch (error) {
-      console.error('[AppState] Failed to initialize RAGManager:', error);
-    }
-
+  private initializeKnowledge(): void {
     // Initialize Knowledge Orchestrator
     try {
       const db = DatabaseManager.getInstance();
@@ -401,26 +336,6 @@ export class AppState {
             contents[0]?.text || ''
           );
         });
-
-        // Embedding function — lazily delegate to the cascaded EmbeddingPipeline
-        // (OpenAI → Gemini → Ollama → Local bundled model).
-        // We await waitForReady() so uploads during boot wait for the pipeline
-        // instead of immediately throwing 'not ready'.
-        const self = this;
-        this.knowledgeOrchestrator.setEmbedFn(async (text: string) => {
-          const pipeline = self.ragManager?.getEmbeddingPipeline();
-          if (!pipeline) throw new Error('RAG pipeline not available');
-          await pipeline.waitForReady();
-          return await pipeline.getEmbedding(text);
-        });
-        if (typeof this.knowledgeOrchestrator.setEmbedQueryFn === 'function') {
-          this.knowledgeOrchestrator.setEmbedQueryFn(async (text: string) => {
-            const pipeline = self.ragManager?.getEmbeddingPipeline();
-            if (!pipeline) throw new Error('RAG pipeline not available');
-            await pipeline.waitForReady();
-            return await pipeline.getEmbeddingForQuery(text);
-          });
-        }
 
         // Attach KnowledgeOrchestrator to LLMHelper
         llmHelper.setKnowledgeOrchestrator(this.knowledgeOrchestrator);
@@ -791,15 +706,6 @@ export class AppState {
       // Auto-answer: listens for questions and "it's in the chat" cues
       this.liveCall?.onTranscript({ speaker, text: segment.text, final: segment.isFinal });
 
-      // Feed final transcript to JIT RAG indexer
-      if (segment.isFinal && this.ragManager) {
-        this.ragManager.feedLiveTranscript([{
-          speaker: speaker,
-          text: segment.text,
-          timestamp: Date.now()
-        }]);
-      }
-
       const helper = this.getWindowHelper();
       const payload = {
         speaker: speaker,
@@ -1110,11 +1016,6 @@ export class AppState {
         this.microphoneCapture?.start();
         this.googleSTT_User?.start();
 
-        // Start JIT RAG live indexing
-        if (this.ragManager) {
-          this.ragManager.startLiveIndexing('live-meeting-current');
-        }
-
         console.log('[Main] Audio pipeline started successfully.');
         for (const ms of [1500, 4000, 8000]) setTimeout(() => this.syncAudioRates(), ms);
       } catch (err) {
@@ -1174,11 +1075,6 @@ export class AppState {
     this.microphoneCapture?.stop();
     this.googleSTT_User?.stop();
 
-    // 4b. Stop JIT RAG live indexing (flush remaining segments)
-    if (this.ragManager) {
-      await this.ragManager.stopLiveIndexing();
-    }
-
     // 4. Reset Intelligence Context & Save
     await this.intelligenceManager.stopMeeting();
 
@@ -1204,49 +1100,6 @@ export class AppState {
 
     } catch (e) {
       console.error("[Main] Failed to revert model:", e);
-    }
-
-    // 6. Process meeting for RAG (embeddings)
-    await this.processCompletedMeetingForRAG();
-
-    // 7. Clean up JIT RAG provisional chunks (post-meeting RAG replaces them)
-    if (this.ragManager) {
-      this.ragManager.deleteMeetingData('live-meeting-current');
-    }
-  }
-
-  private async processCompletedMeetingForRAG(): Promise<void> {
-    if (!this.ragManager) return;
-
-    try {
-      // Get the most recent meeting from database
-      const meetings = DatabaseManager.getInstance().getRecentMeetings(1);
-      if (meetings.length === 0) return;
-
-      const meeting = DatabaseManager.getInstance().getMeetingDetails(meetings[0].id);
-      if (!meeting || !meeting.transcript || meeting.transcript.length === 0) return;
-
-      // Convert transcript to RAG format
-      const segments = meeting.transcript.map(t => ({
-        speaker: t.speaker,
-        text: t.text,
-        timestamp: t.timestamp
-      }));
-
-      // Generate summary from detailedSummary if available
-      let summary: string | undefined;
-      if (meeting.detailedSummary) {
-        summary = [
-          ...(meeting.detailedSummary.keyPoints || []),
-          ...(meeting.detailedSummary.actionItems || []).map(a => `Action: ${a}`)
-        ].join('. ');
-      }
-
-      const result = await this.ragManager.processMeeting(meeting.id, segments, summary);
-      console.log(`[AppState] RAG processed meeting ${meeting.id}: ${result.chunkCount} chunks`);
-
-    } catch (error) {
-      console.error('[AppState] Failed to process meeting for RAG:', error);
     }
   }
 
@@ -1414,10 +1267,6 @@ export class AppState {
 
   public getThemeManager(): ThemeManager {
     return this.themeManager
-  }
-
-  public getRAGManager(): RAGManager | null {
-    return this.ragManager;
   }
 
   public getKnowledgeOrchestrator(): any {

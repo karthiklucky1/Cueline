@@ -27,8 +27,8 @@ Code: `electron/answers`. This part is our own; no Natively code is left in it.
 - Only hesitation sounds and stutter are removed from the conversation. Short
   replies such as "yes", names, capitals and numbers stay.
 - The question type comes from the rules in `electron/autodetect/questionDetector.ts`.
-  The separate 100 MB language model for this is gone, so nothing waits for it and
-  the app no longer downloads it.
+  The separate language model for this (27 MB) is gone, so nothing waits for it and
+  the app is smaller.
 - An empty reply or a failed call shows an error. It is never shown as an answer.
 - Notes and titles of finished meetings use the first 10,000 and 5,000
   characters of the conversation, as before. Long meetings need a better way.

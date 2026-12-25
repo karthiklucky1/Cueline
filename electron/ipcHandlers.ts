@@ -4,6 +4,8 @@ import { app, ipcMain, shell, dialog, desktopCapturer, systemPreferences, Browse
 import { ProfileStore } from "./profile/ProfileStore"
 import { DocumentStore } from "./documents/DocumentStore"
 import { registerDocumentIpc } from "./documents/ipc"
+import { registerMeetingMemory } from "./memory/ipc"
+import { earlierInMeeting } from "./memory/meetingSearch"
 import { AppState } from "./main"
 import { GEMINI_FLASH_MODEL } from "./IntelligenceManager"
 import { DatabaseManager } from "./db/DatabaseManager"; // Import Database Manager
@@ -357,9 +359,10 @@ export function initializeIpcHandlers(appState: AppState): void {
         }
       }
 
-      // Eagle: typed questions use the resume, job description and documents too
+      // Typed questions use the resume, job description, documents and earlier parts of the meeting too
       if (!options?.skipSystemPrompt) {
-        context = [ProfileStore.getInstance().getPromptContext(), DocumentStore.getInstance().getContext(message), context].filter(Boolean).join('\n\n') || undefined;
+        const earlier = earlierInMeeting(intelligenceManager.getFullTranscript().filter(line => line.timestamp < Date.now() - 100_000), message);
+        context = [ProfileStore.getInstance().getPromptContext(), DocumentStore.getInstance().getContext(message), earlier, context].filter(Boolean).join('\n\n') || undefined;
       }
 
       try {
@@ -1404,12 +1407,6 @@ export function initializeIpcHandlers(appState: AppState): void {
   safeHandle("seed-demo", async () => {
     DatabaseManager.getInstance().seedDemoMeeting();
 
-    // Trigger RAG processing for the new demo meeting
-    const ragManager = appState.getRAGManager();
-    if (ragManager && ragManager.isReady()) {
-      ragManager.reprocessMeeting('demo-meeting').catch(console.error);
-    }
-
     return { success: true };
   });
 
@@ -1684,200 +1681,7 @@ export function initializeIpcHandlers(appState: AppState): void {
     }
   });
 
-  // ==========================================
-  // RAG (Retrieval-Augmented Generation) Handlers
-  // ==========================================
-
-  // Store active query abort controllers for cancellation
-  const activeRAGQueries = new Map<string, AbortController>();
-
-  // Query meeting with RAG (meeting-scoped)
-  safeHandle("rag:query-meeting", async (event, { meetingId, query }: { meetingId: string; query: string }) => {
-    const ragManager = appState.getRAGManager();
-
-    if (!ragManager || !ragManager.isReady()) {
-      // Fallback to regular chat if RAG not available
-      console.log("[RAG] Not ready, falling back to regular chat");
-      return { fallback: true };
-    }
-
-    // For completed meetings, check if post-meeting RAG is processed.
-    // For live meetings with JIT indexing, let RAGManager.queryMeeting() decide.
-    if (!ragManager.isMeetingProcessed(meetingId) && !ragManager.isLiveIndexingActive(meetingId)) {
-      console.log(`[RAG] Meeting ${meetingId} not processed and no JIT indexing, falling back to regular chat`);
-      return { fallback: true };
-    }
-
-    const abortController = new AbortController();
-    const queryKey = `meeting-${meetingId}`;
-    activeRAGQueries.set(queryKey, abortController);
-
-    try {
-      const stream = ragManager.queryMeeting(meetingId, query, abortController.signal);
-
-      for await (const chunk of stream) {
-        if (abortController.signal.aborted) break;
-        event.sender.send("rag:stream-chunk", { meetingId, chunk });
-      }
-
-      event.sender.send("rag:stream-complete", { meetingId });
-      return { success: true };
-
-    } catch (error: any) {
-      if (error.name !== 'AbortError') {
-        const msg = error.message || "";
-        // If specific RAG failures, return fallback to use transcript window
-        if (msg.includes('NO_RELEVANT_CONTEXT') || msg.includes('NO_MEETING_EMBEDDINGS')) {
-          console.log(`[RAG] Query failed with '${msg}', falling back to regular chat`);
-          return { fallback: true };
-        }
-
-        console.error("[RAG] Query error:", error);
-        event.sender.send("rag:stream-error", { meetingId, error: msg });
-      }
-      return { success: false, error: error.message };
-    } finally {
-      activeRAGQueries.delete(queryKey);
-    }
-  });
-
-  // Query live meeting with JIT RAG
-  safeHandle("rag:query-live", async (event, { query }: { query: string }) => {
-    const ragManager = appState.getRAGManager();
-
-    // Eagle: this search only knows the meeting. When a document fits the question, use the
-    // normal chat, which gets the documents and the conversation.
-    if (DocumentStore.getInstance().getContext(query)) {
-      return { fallback: true };
-    }
-
-    if (!ragManager || !ragManager.isReady()) {
-      return { fallback: true };
-    }
-
-    // Check if JIT indexing is active and has chunks
-    if (!ragManager.isLiveIndexingActive('live-meeting-current')) {
-      return { fallback: true };
-    }
-
-    const abortController = new AbortController();
-    const queryKey = `live-${Date.now()}`;
-    activeRAGQueries.set(queryKey, abortController);
-
-    try {
-      const stream = ragManager.queryMeeting('live-meeting-current', query, abortController.signal);
-
-      for await (const chunk of stream) {
-        if (abortController.signal.aborted) break;
-        event.sender.send("rag:stream-chunk", { live: true, chunk });
-      }
-
-      event.sender.send("rag:stream-complete", { live: true });
-      return { success: true };
-
-    } catch (error: any) {
-      if (error.name !== 'AbortError') {
-        const msg = error.message || "";
-        // If JIT RAG failed (no embeddings yet, no relevant context), fallback to regular chat
-        if (msg.includes('NO_RELEVANT_CONTEXT') || msg.includes('NO_MEETING_EMBEDDINGS')) {
-          console.log(`[RAG] JIT query failed with '${msg}', falling back to regular live chat`);
-          return { fallback: true };
-        }
-        console.error("[RAG] Live query error:", error);
-        event.sender.send("rag:stream-error", { live: true, error: msg });
-      }
-      return { success: false, error: error.message };
-    } finally {
-      activeRAGQueries.delete(queryKey);
-    }
-  });
-
-  // Query global (cross-meeting search)
-  safeHandle("rag:query-global", async (event, { query }: { query: string }) => {
-    const ragManager = appState.getRAGManager();
-
-    if (!ragManager || !ragManager.isReady()) {
-      return { fallback: true };
-    }
-
-    const abortController = new AbortController();
-    const queryKey = `global-${Date.now()}`;
-    activeRAGQueries.set(queryKey, abortController);
-
-    try {
-      const stream = ragManager.queryGlobal(query, abortController.signal);
-
-      for await (const chunk of stream) {
-        if (abortController.signal.aborted) break;
-        event.sender.send("rag:stream-chunk", { global: true, chunk });
-      }
-
-      event.sender.send("rag:stream-complete", { global: true });
-      return { success: true };
-
-    } catch (error: any) {
-      if (error.name !== 'AbortError') {
-        event.sender.send("rag:stream-error", { global: true, error: error.message });
-      }
-      return { success: false, error: error.message };
-    } finally {
-      activeRAGQueries.delete(queryKey);
-    }
-  });
-
-  // Cancel active RAG query
-  safeHandle("rag:cancel-query", async (_, { meetingId, global }: { meetingId?: string; global?: boolean }) => {
-    const queryKey = global ? 'global' : `meeting-${meetingId}`;
-
-    // Cancel any matching key
-    for (const [key, controller] of activeRAGQueries) {
-      if (key.startsWith(queryKey) || (global && key.startsWith('global'))) {
-        controller.abort();
-        activeRAGQueries.delete(key);
-      }
-    }
-
-    return { success: true };
-  });
-
-  // Check if meeting has RAG embeddings
-  safeHandle('rag:is-meeting-processed', async (_, meetingId: string) => {
-    try {
-      const ragManager = appState.getRAGManager();
-      if (!ragManager) throw new Error('RAGManager not initialized');
-      return ragManager.isMeetingProcessed(meetingId);
-    } catch (error: any) {
-      console.error('[IPC rag:is-meeting-processed] Error:', error);
-      return false;
-    }
-  });
-
-  safeHandle('rag:reindex-incompatible-meetings', async () => {
-    try {
-      const ragManager = appState.getRAGManager();
-      if (!ragManager) throw new Error('RAGManager not initialized');
-      await ragManager.reindexIncompatibleMeetings();
-      return { success: true };
-    } catch (error: any) {
-      console.error('[IPC rag:reindex-incompatible-meetings] Error:', error);
-      return { success: false, error: error.message };
-    }
-  });
-
-  // Get RAG queue status
-  safeHandle("rag:get-queue-status", async () => {
-    const ragManager = appState.getRAGManager();
-    if (!ragManager) return { pending: 0, processing: 0, completed: 0, failed: 0 };
-    return ragManager.getQueueStatus();
-  });
-
-  // Retry pending embeddings
-  safeHandle("rag:retry-embeddings", async () => {
-    const ragManager = appState.getRAGManager();
-    if (!ragManager) return { success: false };
-    await ragManager.retryPendingEmbeddings();
-    return { success: true };
-  });
+  registerMeetingMemory(safeHandle, appState.processingHelper.getLLMHelper());
 
   // ==========================================
   // Profile Engine IPC Handlers

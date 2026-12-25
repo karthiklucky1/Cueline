@@ -17,6 +17,8 @@
     "../electron/autodetect/**/*.ts",
     "../electron/meeting/*.ts",
     "../electron/documents/search.ts",
+    "../electron/memory/MeetingMemory.ts",
+    "../electron/memory/meetingSearch.ts",
     "../electron/prep/*.ts",
     "../electron/profile/profileText.ts",
     "../electron/answers/aiErrors.ts",

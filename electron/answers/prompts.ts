@@ -1,6 +1,6 @@
 // One prompt per task, the same for every AI provider. See docs/ANSWERS.md.
 
-export const TASKS = ['live', 'question', 'change', 'recap', 'ask', 'now', 'title', 'notes', 'email'] as const;
+export const TASKS = ['live', 'question', 'change', 'recap', 'ask', 'now', 'title', 'notes', 'email', 'memory', 'words'] as const;
 export type Task = typeof TASKS[number];
 
 const SHARED = `ALWAYS
@@ -104,6 +104,16 @@ Reply with one JSON object and nothing around it:
 - Close politely, with the sender's name if there is one.
 - 60 to 130 words, plain text, friendly and professional unless a tone is given.
 - No subject line and no [placeholders]. Give only the email.`,
+
+    memory: `The user asks about their own past meetings. Answer from the meeting material you get.
+
+- Start with the answer, in one to three sentences. Use a short list only when they ask for several things.
+- Say who said it, and with more than one meeting, which meeting and when.
+- Notes were written by an AI. When they differ from what was said, go by what was said.
+- If the material doesn't answer the question, say so in one sentence and mention the closest thing that was discussed, if there is one.
+- Don't add general knowledge, and don't talk about the material or how it was searched.`,
+
+    words: `The user's question will be used for a word search in meeting transcripts. Give up to 15 other words the speakers may have used for the same thing: synonyms, related terms, short forms, and English words if the question is in another language. Only the words, separated by spaces.`,
 };
 
 /** Everything here stays the same between calls, so the AI provider can reuse it and start sooner. */
