@@ -5,7 +5,7 @@
 import { app } from 'electron';
 import fs from 'fs';
 import path from 'path';
-import { summarizeJD, summarizeResume, findTechnologies, JDSummary, ResumeSummary } from './profileText';
+import { experienceYears, summarizeJD, summarizeResume, findTechnologies, JDSummary, ResumeSummary } from './profileText';
 
 const MAX_RESUME_CHARS = 12000;
 const MAX_JD_CHARS = 6000;
@@ -134,9 +134,9 @@ export class ProfileStore {
         return !!this.data.resume;
     }
 
-    getStatus(): { hasProfile: boolean; profileMode: boolean; name?: string; role?: string } {
+    getStatus(): { hasProfile: boolean; profileMode: boolean; name?: string; role?: string; totalExperienceYears?: number } {
         const r = this.data.resume ? summarizeResume(this.data.resume.text) : null;
-        return { hasProfile: !!this.data.resume, profileMode: this.data.mode, name: r?.name, role: r?.role };
+        return { hasProfile: !!this.data.resume, profileMode: this.data.mode, name: r?.name, role: r?.role, totalExperienceYears: r?.experienceYears };
     }
 
     /** Shape the existing Profile screen expects. */
@@ -146,7 +146,7 @@ export class ProfileStore {
         if (!r && !j) return null;
         return {
             identity: r ? { name: r.name, email: r.email } : undefined,
-            experienceCount: r?.experienceCount ?? 0,
+            experienceYears: r?.experienceYears ?? 0,
             projectCount: r?.projectCount ?? 0,
             nodeCount: r?.skills.length ?? 0,
             skills: r?.skills ?? [],
@@ -170,6 +170,8 @@ export class ProfileStore {
         const parts: string[] = [];
         if (this.data.resume) {
             parts.push(`CANDIDATE RESUME (the candidate's real background; use only these facts for their experience, employers, projects and numbers):\n${this.data.resume.text}`);
+            const years = experienceYears(this.data.resume.text);
+            if (years > 0) parts.push(`TOTAL WORK EXPERIENCE: about ${years} year${years === 1 ? '' : 's'}. Use this when asked how long the candidate has worked.`);
         }
         if (this.data.jd) {
             parts.push(`JOB DESCRIPTION (the role the candidate is interviewing for; connect answers to it where it fits):\n${this.data.jd.text}`);
