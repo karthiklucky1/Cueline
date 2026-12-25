@@ -69,7 +69,7 @@ module that GitHub built for it, so you don't need Rust or Xcode.
 git clone https://github.com/karthiklucky1/Cueline.git
 ```
 
-**By hand:** needs Node.js 20+, and Rust (https://rustup.rs) for the native
+**By hand:** needs Node.js 20+ (22+ to run the tests), and Rust (https://rustup.rs) for the native
 audio module.
 
 ```bash
