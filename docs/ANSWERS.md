@@ -50,5 +50,12 @@ Code: `electron/answers`. This part is our own; no Natively code is left in it.
 
 The prompt (`LIVE` in `prompts.ts`) asks for speech, not writing: one real detail from the user's background instead of a
 list of strengths, sentences that fit in one breath, no fixed pattern, and words instead of symbols. When the
-background has no fitting story, the answer says so instead of inventing one. Judge a change by reading answers
+background has no fitting story, the answer says so instead of inventing one.
+
+The tone is relaxed: like telling a teammate about it, still polite, no slang. The first version sounded too
+professional in a real practice run, so the prompt now lists the resume phrases to avoid ("my approach is", "I'm
+comfortable with") and shows three pairs of stiff and natural answers. The examples have made-up facts, and the prompt
+says they are only for the sound.
+
+Judge a change by reading answers
 aloud from a practice run with a real key; the tests can't tell how an answer sounds.
