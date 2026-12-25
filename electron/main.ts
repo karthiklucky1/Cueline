@@ -103,7 +103,6 @@ import { OpenAIStreamingSTT } from "./audio/OpenAIStreamingSTT"
 import { ThemeManager } from "./ThemeManager"
 import { RAGManager } from "./rag/RAGManager"
 import { DatabaseManager } from "./db/DatabaseManager"
-import { warmupIntentClassifier } from "./llm"
 
 /** Unified type for all STT providers with optional extended capabilities */
 type STTProvider = (GoogleSTT | RestSTT | DeepgramStreamingSTT | SonioxStreamingSTT | ElevenLabsStreamingSTT | OpenAIStreamingSTT) & {
@@ -306,9 +305,6 @@ export class AppState {
       setOverlayLevel: (level) => this.getWindowHelper().setOverlayLevel(level),
       broadcast: (channel, payload) => this.broadcast(channel, payload),
     })
-
-    // Pre-warm the zero-shot intent classifier in background
-    warmupIntentClassifier();
 
     // Setup Ollama IPC
     this.setupOllamaIpcHandlers()

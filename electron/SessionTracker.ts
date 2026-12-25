@@ -2,8 +2,6 @@
 // Manages session state, transcript arrays, context windows, and epoch compaction.
 // Extracted from IntelligenceManager to decouple state management from LLM orchestration.
 
-import { RecapLLM } from './llm';
-
 export interface TranscriptSegment {
     marker?: string;
     speaker: string;
@@ -64,15 +62,15 @@ export class SessionTracker {
     // Track interim interviewer segment
     private lastInterimInterviewer: TranscriptSegment | null = null;
 
-    // Reference to RecapLLM for epoch summarization (injected later)
-    private recapLLM: RecapLLM | null = null;
+    // Shortens the oldest part of a very long meeting (set by IntelligenceEngine)
+    private summarize: ((conversation: string) => Promise<string>) | null = null;
 
     // ============================================
     // Configuration
     // ============================================
 
-    public setRecapLLM(recapLLM: RecapLLM | null): void {
-        this.recapLLM = recapLLM;
+    public setSummarizer(summarize: (conversation: string) => Promise<string>): void {
+        this.summarize = summarize;
     }
 
     public setMeetingMetadata(metadata: any): void {
@@ -405,11 +403,9 @@ export class SessionTracker {
             }).join('\n');
 
             // Fire-and-forget LLM summarization (non-blocking)
-            if (this.recapLLM) {
+            if (this.summarize) {
                 try {
-                    const epochSummary = await this.recapLLM.generate(
-                        `Summarize this conversation segment into 3-5 concise bullet points preserving key topics, decisions, and questions:\n\n${summaryInput}`
-                    );
+                    const epochSummary = await this.summarize(summaryInput);
                     if (epochSummary && epochSummary.trim().length > 0) {
                         this.transcriptEpochSummaries.push(epochSummary.trim());
                         console.log(`[SessionTracker] Epoch summary created (${this.transcriptEpochSummaries.length} total)`);

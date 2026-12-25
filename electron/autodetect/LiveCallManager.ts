@@ -16,6 +16,7 @@ import { SettingsManager } from '../services/SettingsManager';
 import { AutoAnswerController, AutoTrigger, AutoSkip, TranscriptInput } from './AutoAnswerController';
 import { ChatArea, ChatAreaWatcher, captureDisplay } from './ChatAreaWatcher';
 import { classifyQuestion, QuestionType } from './questionDetector';
+import { questionGuide, questionText } from '../answers/questionGuide';
 
 export interface LiveSettings {
     meetingType: MeetingType;
@@ -287,7 +288,7 @@ export class LiveCallManager {
         const qtype = trigger.kind === 'question' ? classifyQuestion(trigger.question) : undefined;
         this.practiceRec?.answered(qtype);
         this.notify({ kind: trigger.kind, question: trigger.question, imagePath: imagePaths?.[0], qtype });
-        const hint = trigger.kind === 'question' ? this.questionHint(trigger.question, qtype!) : HINTS[trigger.kind];
+        const hint = trigger.kind === 'question' ? questionGuide(trigger.question, this.getSettings().meetingType, qtype) : HINTS[trigger.kind];
         const answer = await this.host.runWhatToAnswer(trigger.question, imagePaths, hint);
         this.practiceRec?.answerResult(!!answer);
     }
@@ -310,12 +311,6 @@ export class LiveCallManager {
         this.broadcastTrigger({ kind: 'question', question, qtype: 'Short answer' });
         const answer = await this.host.runWhatToAnswer(question, undefined, questionText(question), true);
         return { ok: !!answer };
-    }
-
-    /** The interview answer shapes only make sense in an interview. */
-    private questionHint(question: string, qtype: QuestionType): string {
-        const text = questionText(question);
-        return this.getSettings().meetingType === 'interview' ? `${text}\nQUESTION TYPE: ${qtype}. ${TYPE_GUIDE[qtype]}` : text;
     }
 
     private onSkip(skip: AutoSkip): void {
@@ -452,21 +447,6 @@ export class LiveCallManager {
         ipcMain.on('eagle:area-picked', (_e, rect) => this.finishPick(isRect(rect) ? rect : null));
         ipcMain.on('eagle:area-cancelled', () => this.finishPick(null));
     }
-}
-
-const TYPE_GUIDE: Record<QuestionType, string> = {
-    'About you': 'Follow the "About you" shape.',
-    'Behavioral': 'Follow the "Behavioral" shape with one real story from the resume.',
-    'Situational': 'Follow the "Situational" shape.',
-    'Coding': 'Follow the "Coding" shape: approach, code block, complexity.',
-    'System design': 'Follow the "System design" shape.',
-    'Experience': 'Follow the "Experience with a tool or skill" shape, using the resume.',
-    'Technical': 'Follow the "Technical concept" shape.',
-    'General': 'Answer naturally and briefly in the same two-paragraph format.',
-};
-
-function questionText(question: string): string {
-    return `QUESTION TO ANSWER NOW (heard live; speech-to-text may have garbled a few words, so infer the most likely intended question and answer that): "${question}"`;
 }
 
 function clampOpacity(v: number): number {

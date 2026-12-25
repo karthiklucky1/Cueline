@@ -19,11 +19,6 @@ async function downloadModels() {
         await pipeline('feature-extraction', 'Xenova/all-MiniLM-L6-v2');
         console.log('[download-models] all-MiniLM-L6-v2 downloaded.');
 
-        // 2. Zero-shot classification model (Intent Classifier)
-        console.log('[download-models] Downloading Xenova/mobilebert-uncased-mnli...');
-        await pipeline('zero-shot-classification', 'Xenova/mobilebert-uncased-mnli');
-        console.log('[download-models] mobilebert-uncased-mnli downloaded.');
-
         console.log('[download-models] All models downloaded successfully!');
     } catch (e) {
         console.error('[download-models] Error downloading model:', e);

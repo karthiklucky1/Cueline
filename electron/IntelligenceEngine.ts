@@ -4,16 +4,14 @@
 
 import { SettingsManager } from './services/SettingsManager';
 import { toMeetingType } from './meeting/meetingTypes';
-import { describeAiError } from './llm/aiErrors';
+import { describeAiError } from './answers/aiErrors';
 import { EventEmitter } from 'events';
 import { LLMHelper } from './LLMHelper';
 import { SessionTracker, TranscriptSegment, SuggestionTrigger, ContextItem } from './SessionTracker';
-import {
-    AnswerLLM, AssistLLM, FollowUpLLM, RecapLLM,
-    FollowUpQuestionsLLM, WhatToAnswerLLM,
-    prepareTranscriptForWhatToAnswer, buildTemporalContext,
-    AssistantResponse as LLMAssistantResponse, classifyIntent
-} from './llm';
+import { savedBackground } from './answers/background';
+import { Turn, conversationText } from './answers/conversation';
+import { questionGuide } from './answers/questionGuide';
+import { AnswerWriter, collectAnswer, requireText } from './answers/writer';
 
 // Mode types
 export type IntelligenceMode = 'idle' | 'assist' | 'what_to_say' | 'follow_up' | 'recap' | 'manual' | 'follow_up_questions';
@@ -63,13 +61,7 @@ export class IntelligenceEngine extends EventEmitter {
     private activeMode: IntelligenceMode = 'idle';
     private assistCancellationToken: AbortController | null = null;
 
-    // Mode-specific LLMs
-    private answerLLM: AnswerLLM | null = null;
-    private assistLLM: AssistLLM | null = null;
-    private followUpLLM: FollowUpLLM | null = null;
-    private recapLLM: RecapLLM | null = null;
-    private followUpQuestionsLLM: FollowUpQuestionsLLM | null = null;
-    private whatToAnswerLLM: WhatToAnswerLLM | null = null;
+    private readonly writer: AnswerWriter;
 
     // Keep reference to LLMHelper for client access
     private llmHelper: LLMHelper;
@@ -89,40 +81,12 @@ export class IntelligenceEngine extends EventEmitter {
         super();
         this.llmHelper = llmHelper;
         this.session = session;
-        this.initializeLLMs();
+        this.writer = new AnswerWriter(llmHelper, savedBackground);
+        this.session.setSummarizer(conversation => collectAnswer(this.writer.about('recap', conversation)));
     }
 
     getLLMHelper(): LLMHelper {
         return this.llmHelper;
-    }
-
-    getRecapLLM(): RecapLLM | null {
-        return this.recapLLM;
-    }
-
-    // ============================================
-    // LLM Initialization
-    // ============================================
-
-    /**
-     * Initialize or Re-Initialize mode-specific LLMs with shared Gemini client and Groq client
-     * Must be called after API keys are updated.
-     */
-    initializeLLMs(): void {
-        console.log(`[IntelligenceEngine] Initializing LLMs with LLMHelper`);
-        this.answerLLM = new AnswerLLM(this.llmHelper);
-        this.assistLLM = new AssistLLM(this.llmHelper);
-        this.followUpLLM = new FollowUpLLM(this.llmHelper);
-        this.recapLLM = new RecapLLM(this.llmHelper);
-        this.followUpQuestionsLLM = new FollowUpQuestionsLLM(this.llmHelper);
-        this.whatToAnswerLLM = new WhatToAnswerLLM(this.llmHelper);
-
-        // Sync RecapLLM reference to SessionTracker for epoch compaction
-        this.session.setRecapLLM(this.recapLLM);
-    }
-
-    reinitializeLLMs(): void {
-        this.initializeLLMs();
     }
 
     // ============================================
@@ -177,18 +141,13 @@ export class IntelligenceEngine extends EventEmitter {
         this.setMode('assist');
 
         try {
-            if (!this.assistLLM) {
-                this.setMode('idle');
-                return null;
-            }
-
             const context = this.session.getFormattedContext(60);
             if (!context) {
                 this.setMode('idle');
                 return null;
             }
 
-            const insight = await this.assistLLM.generate(context);
+            const insight = await collectAnswer(this.writer.about('now', context));
 
             if (this.assistCancellationToken?.signal.aborted) {
                 return null;
@@ -242,21 +201,6 @@ export class IntelligenceEngine extends EventEmitter {
         this.lastTriggerTime = now;
 
         try {
-            if (!this.whatToAnswerLLM) {
-                if (!this.answerLLM) {
-                    this.setMode('idle');
-                    return "Please configure your API Keys in Settings to use this feature.";
-                }
-                const context = this.session.getFormattedContext(180);
-                const answer = await this.answerLLM.generate(question || '', context);
-                if (answer) {
-                    this.session.addAssistantMessage(answer);
-                    this.emit('suggested_answer', answer, question || 'inferred', confidence);
-                }
-                this.setMode('idle');
-                return answer || null;
-            }
-
             const contextItems = this.session.getContext(180);
 
             // Inject latest interim transcript if available
@@ -277,36 +221,23 @@ export class IntelligenceEngine extends EventEmitter {
                 }
             }
 
-            const transcriptTurns = contextItems.map(item => ({
-                role: item.role,
-                text: item.text,
-                timestamp: item.timestamp
-            }));
+            // Eagle's own suggestions go in separately, as earlier answers
+            const turns: Turn[] = contextItems
+                .filter(item => item.role !== 'assistant')
+                .map(item => ({ speaker: item.role === 'interviewer' ? 'them' : 'me', text: item.text, at: item.timestamp }));
+            const earlierAnswers = this.session.getAssistantResponseHistory()
+                .filter(a => now - a.timestamp < 180_000)
+                .map(a => a.text);
 
-            const preparedTranscript = prepareTranscriptForWhatToAnswer(transcriptTurns, 12);
-
-            const temporalContext = buildTemporalContext(
-                contextItems,
-                this.session.getAssistantResponseHistory(),
-                180
-            );
-
-            const lastInterviewerTurn = this.session.getLastInterviewerTurn();
             const meetingType = toMeetingType(SettingsManager.getInstance().get('meetingType'));
-            // Auto-answers already know the question type (screenHint); skip the slower intent model.
-            // Its answer shapes are for interviews, so other meeting types and short answers skip it too.
-            const intentResult = screenHint || short || meetingType !== 'interview' ? undefined : await classifyIntent(
-                lastInterviewerTurn,
-                preparedTranscript,
-                this.session.getAssistantResponseHistory().length
-            );
-            if (!isCurrent()) return null;
-
-            console.log(`[IntelligenceEngine] Temporal RAG: ${temporalContext.previousResponses.length} responses, tone: ${temporalContext.toneSignals[0]?.type || 'neutral'}, intent: ${intentResult?.intent ?? 'from question type'}${imagePaths?.length ? `, with ${imagePaths.length} image(s)` : ''}`);
+            const asked = question || this.session.getLastInterviewerTurn() || undefined;
+            // Auto-answers bring their own guide. With only a picture, the last question may be an old one.
+            const guide = screenHint ?? (asked && (question || !imagePaths?.length) ? questionGuide(asked, meetingType) : undefined);
 
             let fullAnswer = "";
-            const stream = this.whatToAnswerLLM.generateStream(preparedTranscript, temporalContext, intentResult, imagePaths, screenHint,
-                { meetingType, short, question: question || lastInterviewerTurn || undefined });
+            const stream = this.writer.live({
+                conversation: conversationText(turns), meetingType, question: asked, guide, imagePaths, earlierAnswers, short,
+            });
 
             const startedAt = Date.now();
             let firstTokenAt = 0;
@@ -323,9 +254,7 @@ export class IntelligenceEngine extends EventEmitter {
             if (!isCurrent()) return null;
             console.log(`[IntelligenceEngine] Answer: first words after ${firstTokenAt ? firstTokenAt - startedAt : -1} ms, done after ${Date.now() - startedAt} ms`);
 
-            if (!fullAnswer || fullAnswer.trim().length < 5) {
-                throw new Error('The AI model sent back an empty answer.');
-            }
+            requireText(fullAnswer);
 
             this.session.addAssistantMessage(fullAnswer);
 
@@ -366,51 +295,40 @@ export class IntelligenceEngine extends EventEmitter {
         this.setMode('follow_up');
 
         try {
-            if (!this.followUpLLM) {
-                console.error('[IntelligenceEngine] FollowUpLLM not initialized');
-                this.setMode('idle');
-                return null;
-            }
-
             const context = this.session.getFormattedContext(60);
             const refinementRequest = userRequest || intent;
 
             let fullRefined = "";
-            const stream = this.followUpLLM.generateStream(
-                lastMsg,
-                refinementRequest,
-                context
-            );
+            const stream = this.writer.change(lastMsg, refinementRequest, context);
 
             for await (const token of stream) {
                 this.emit('refined_answer_token', token, intent);
                 fullRefined += token;
             }
 
-            if (fullRefined) {
-                this.session.addAssistantMessage(fullRefined);
-                this.emit('refined_answer', fullRefined, intent);
+            requireText(fullRefined);
+            this.session.addAssistantMessage(fullRefined);
+            this.emit('refined_answer', fullRefined, intent);
 
-                const intentMap: Record<string, string> = {
-                    'shorten': 'Shorten Answer',
-                    'expand': 'Expand Answer',
-                    'rephrase': 'Rephrase Answer',
-                    'add_example': 'Add Example',
-                    'more_confident': 'Make More Confident',
-                    'more_casual': 'Make More Casual',
-                    'more_formal': 'Make More Formal',
-                    'simplify': 'Simplify Answer'
-                };
+            const intentMap: Record<string, string> = {
+                'shorten': 'Shorten Answer',
+                'expand': 'Expand Answer',
+                'rephrase': 'Rephrase Answer',
+                'add_example': 'Add Example',
+                'more_confident': 'Make More Confident',
+                'more_casual': 'Make More Casual',
+                'more_formal': 'Make More Formal',
+                'simplify': 'Simplify Answer'
+            };
 
-                const displayQuestion = userRequest || intentMap[intent] || `Refining: ${intent}`;
+            const displayQuestion = userRequest || intentMap[intent] || `Refining: ${intent}`;
 
-                this.session.pushUsage({
-                    type: 'followup',
-                    timestamp: Date.now(),
-                    question: displayQuestion,
-                    answer: fullRefined
-                });
-            }
+            this.session.pushUsage({
+                type: 'followup',
+                timestamp: Date.now(),
+                question: displayQuestion,
+                answer: fullRefined
+            });
 
             this.setMode('idle');
             return fullRefined;
@@ -431,12 +349,6 @@ export class IntelligenceEngine extends EventEmitter {
         this.setMode('recap');
 
         try {
-            if (!this.recapLLM) {
-                console.error('[IntelligenceEngine] RecapLLM not initialized');
-                this.setMode('idle');
-                return null;
-            }
-
             const context = this.session.getFormattedContext(120);
             if (!context) {
                 console.warn('[IntelligenceEngine] No context available for recap');
@@ -445,23 +357,22 @@ export class IntelligenceEngine extends EventEmitter {
             }
 
             let fullSummary = "";
-            const stream = this.recapLLM.generateStream(context);
+            const stream = this.writer.about('recap', context);
 
             for await (const token of stream) {
                 this.emit('recap_token', token);
                 fullSummary += token;
             }
 
-            if (fullSummary) {
-                this.emit('recap', fullSummary);
+            requireText(fullSummary);
+            this.emit('recap', fullSummary);
 
-                this.session.pushUsage({
-                    type: 'chat',
-                    timestamp: Date.now(),
-                    question: 'Recap Meeting',
-                    answer: fullSummary
-                });
-            }
+            this.session.pushUsage({
+                type: 'chat',
+                timestamp: Date.now(),
+                question: 'Recap Meeting',
+                answer: fullSummary
+            });
             this.setMode('idle');
             return fullSummary;
 
@@ -481,12 +392,6 @@ export class IntelligenceEngine extends EventEmitter {
         this.setMode('follow_up_questions');
 
         try {
-            if (!this.followUpQuestionsLLM) {
-                console.error('[IntelligenceEngine] FollowUpQuestionsLLM not initialized');
-                this.setMode('idle');
-                return null;
-            }
-
             const context = this.session.getFormattedContext(120);
             if (!context) {
                 console.warn('[IntelligenceEngine] No context available for follow-up questions');
@@ -495,22 +400,21 @@ export class IntelligenceEngine extends EventEmitter {
             }
 
             let fullQuestions = "";
-            const stream = this.followUpQuestionsLLM.generateStream(context);
+            const stream = this.writer.about('ask', context);
 
             for await (const token of stream) {
                 this.emit('follow_up_questions_token', token);
                 fullQuestions += token;
             }
 
-            if (fullQuestions) {
-                this.emit('follow_up_questions_update', fullQuestions);
-                this.session.pushUsage({
-                    type: 'followup_questions',
-                    timestamp: Date.now(),
-                    question: 'Generate Follow-up Questions',
-                    answer: fullQuestions
-                });
-            }
+            requireText(fullQuestions);
+            this.emit('follow_up_questions_update', fullQuestions);
+            this.session.pushUsage({
+                type: 'followup_questions',
+                timestamp: Date.now(),
+                question: 'Generate Follow-up Questions',
+                answer: fullQuestions
+            });
             this.setMode('idle');
             return fullQuestions;
 
@@ -530,13 +434,8 @@ export class IntelligenceEngine extends EventEmitter {
         this.setMode('manual');
 
         try {
-            if (!this.answerLLM) {
-                this.setMode('idle');
-                return null;
-            }
-
             const context = this.session.getFormattedContext(120);
-            const answer = await this.answerLLM.generate(question, context);
+            const answer = await collectAnswer(this.writer.reply(question, context));
 
             if (answer) {
                 this.session.addAssistantMessage(answer);

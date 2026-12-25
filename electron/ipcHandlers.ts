@@ -581,9 +581,6 @@ export function initializeIpcHandlers(appState: AppState): void {
       const llmHelper = appState.processingHelper.getLLMHelper();
       llmHelper.setApiKey(apiKey);
 
-      // Re-init IntelligenceManager
-      appState.getIntelligenceManager().initializeLLMs();
-
       return { success: true };
     } catch (error: any) {
       console.error("Error saving Gemini API key:", error);
@@ -599,9 +596,6 @@ export function initializeIpcHandlers(appState: AppState): void {
       // Also update the LLMHelper immediately
       const llmHelper = appState.processingHelper.getLLMHelper();
       llmHelper.setGroqApiKey(apiKey);
-
-      // Re-init IntelligenceManager
-      appState.getIntelligenceManager().initializeLLMs();
 
       return { success: true };
     } catch (error: any) {
@@ -619,9 +613,6 @@ export function initializeIpcHandlers(appState: AppState): void {
       const llmHelper = appState.processingHelper.getLLMHelper();
       llmHelper.setOpenaiApiKey(apiKey);
 
-      // Re-init IntelligenceManager
-      appState.getIntelligenceManager().initializeLLMs();
-
       return { success: true };
     } catch (error: any) {
       console.error("Error saving OpenAI API key:", error);
@@ -637,9 +628,6 @@ export function initializeIpcHandlers(appState: AppState): void {
       // Also update the LLMHelper immediately
       const llmHelper = appState.processingHelper.getLLMHelper();
       llmHelper.setClaudeApiKey(apiKey);
-
-      // Re-init IntelligenceManager
-      appState.getIntelligenceManager().initializeLLMs();
 
       return { success: true };
     } catch (error: any) {
@@ -701,9 +689,6 @@ export function initializeIpcHandlers(appState: AppState): void {
       const llmHelper = appState.processingHelper.getLLMHelper();
       await llmHelper.switchToCustom(provider);
 
-      // Re-init IntelligenceManager (optional, but good for consistency)
-      appState.getIntelligenceManager().initializeLLMs();
-
       return { success: true };
     } catch (error: any) {
       console.error("Error switching to custom provider:", error);
@@ -755,9 +740,6 @@ export function initializeIpcHandlers(appState: AppState): void {
 
       const llmHelper = appState.processingHelper.getLLMHelper();
       await llmHelper.switchToCurl(provider);
-
-      // Re-init IntelligenceManager (optional, but good for consistency)
-      appState.getIntelligenceManager().initializeLLMs();
 
       return { success: true };
     } catch (error: any) {
@@ -1639,7 +1621,7 @@ export function initializeIpcHandlers(appState: AppState): void {
 
   safeHandle("generate-followup-email", async (_, input: any) => {
     try {
-      const { FOLLOWUP_EMAIL_PROMPT, GROQ_FOLLOWUP_EMAIL_PROMPT } = require('./llm/prompts');
+      const { taskPrompt } = require('./answers/prompts');
       const { buildFollowUpEmailPromptInput } = require('./utils/emailUtils');
 
       const llmHelper = appState.processingHelper.getLLMHelper();
@@ -1647,12 +1629,8 @@ export function initializeIpcHandlers(appState: AppState): void {
       // Build the context string from input
       const contextString = buildFollowUpEmailPromptInput(input);
 
-      // Build prompts
-      const geminiPrompt = `${FOLLOWUP_EMAIL_PROMPT}\n\nMEETING DETAILS:\n${contextString}`;
-      const groqPrompt = `${GROQ_FOLLOWUP_EMAIL_PROMPT}\n\nMEETING DETAILS:\n${contextString}`;
-
-      // Use chatWithGemini with alternateGroqMessage for fallback
-      const emailBody = await llmHelper.chatWithGemini(geminiPrompt, undefined, undefined, true, groqPrompt);
+      const prompt = `${taskPrompt('email')}\n\nMEETING DETAILS:\n${contextString}`;
+      const emailBody = await llmHelper.chatWithGemini(prompt, undefined, undefined, true);
 
       return emailBody;
     } catch (error: any) {

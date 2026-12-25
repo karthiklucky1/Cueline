@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { describeAiError, isModelMissingError } from '../electron/llm/aiErrors';
+import { describeAiError, isModelMissingError } from '../electron/answers/aiErrors';
 
 test('AI errors become one plain sentence', () => {
     assert.match(describeAiError(new Error('No LLM provider available')), /No AI key is set up/);

@@ -6,13 +6,7 @@ import Anthropic from "@anthropic-ai/sdk"
 import fs from "fs"
 import sharp from "sharp"
 import { ModelVersionManager, ModelFamily, TextModelFamily } from './services/ModelVersionManager'
-import {
-  HARD_SYSTEM_PROMPT, GROQ_SYSTEM_PROMPT, OPENAI_SYSTEM_PROMPT, CLAUDE_SYSTEM_PROMPT,
-  UNIVERSAL_SYSTEM_PROMPT, UNIVERSAL_ANSWER_PROMPT, UNIVERSAL_WHAT_TO_ANSWER_PROMPT,
-  UNIVERSAL_RECAP_PROMPT, UNIVERSAL_FOLLOWUP_PROMPT, UNIVERSAL_FOLLOW_UP_QUESTIONS_PROMPT, UNIVERSAL_ASSIST_PROMPT,
-  CUSTOM_SYSTEM_PROMPT, CUSTOM_ANSWER_PROMPT, CUSTOM_WHAT_TO_ANSWER_PROMPT,
-  CUSTOM_RECAP_PROMPT, CUSTOM_FOLLOWUP_PROMPT, CUSTOM_FOLLOW_UP_QUESTIONS_PROMPT, CUSTOM_ASSIST_PROMPT
-} from "./llm/prompts"
+import { taskPrompt } from './answers/prompts'
 import { deepVariableReplacer, getByPath } from './utils/curlUtils';
 import curl2Json from "@bany/curl-to-json";
 import { CustomProvider, CurlProvider } from './services/CredentialsManager';
@@ -20,7 +14,7 @@ import { exec } from 'child_process';
 import { promisify } from 'util';
 import axios from 'axios';
 import { fetchProviderModels } from './utils/modelFetcher';
-import { isModelMissingError } from './llm/aiErrors';
+import { isModelMissingError } from './answers/aiErrors';
 import { createProviderRateLimiters, RateLimiter } from './services/RateLimiter';
 const execAsync = promisify(exec);
 
@@ -43,6 +37,9 @@ const MAX_OUTPUT_TOKENS = 65536
 const CLAUDE_MAX_OUTPUT_TOKENS = 64000
 
 // Simple prompt for image analysis (not interview copilot - kept separate)
+// Used when the caller brings no prompt of its own
+const CHAT_PROMPT = taskPrompt('question')
+
 const IMAGE_ANALYSIS_PROMPT = `Analyze concisely. Be direct. No markdown formatting. Return plain text only.`
 
 export class LLMHelper {
@@ -694,7 +691,7 @@ export class LLMHelper {
   public async analyzeImageFiles(imagePaths: string[]) {
     try {
       const prompt = `Describe the content of ${imagePaths.length > 1 ? 'these images' : 'this image'} in a short, concise answer. If it contains code or a problem, solve it.`;
-      const text = await this.generateWithVisionFallback(HARD_SYSTEM_PROMPT, prompt, imagePaths);
+      const text = await this.generateWithVisionFallback(CHAT_PROMPT, prompt, imagePaths);
 
       return { text: text, timestamp: Date.now() };
 
@@ -836,8 +833,8 @@ ANSWER DIRECTLY:`;
         ? `CONTEXT:\n${context}\n\nUSER QUESTION:\n${message}`
         : message;
 
-      const finalGeminiPrompt = this.injectLanguageInstruction(HARD_SYSTEM_PROMPT);
-      const finalGroqPrompt = alternateGroqMessage || this.injectLanguageInstruction(GROQ_SYSTEM_PROMPT);
+      const finalGeminiPrompt = this.injectLanguageInstruction(CHAT_PROMPT);
+      const finalGroqPrompt = alternateGroqMessage || this.injectLanguageInstruction(CHAT_PROMPT);
 
       const combinedMessages = {
         gemini: buildMessage(finalGeminiPrompt),
@@ -856,15 +853,15 @@ ANSWER DIRECTLY:`;
       }
 
       // System prompts for OpenAI/Claude (skipped if skipSystemPrompt)
-      const openaiSystemPrompt = skipSystemPrompt ? undefined : this.injectLanguageInstruction(OPENAI_SYSTEM_PROMPT);
-      const claudeSystemPrompt = skipSystemPrompt ? undefined : this.injectLanguageInstruction(CLAUDE_SYSTEM_PROMPT);
+      const openaiSystemPrompt = skipSystemPrompt ? undefined : this.injectLanguageInstruction(CHAT_PROMPT);
+      const claudeSystemPrompt = skipSystemPrompt ? undefined : this.injectLanguageInstruction(CHAT_PROMPT);
 
       if (this.useOllama) {
         return await this.callOllama(combinedMessages.gemini);
       }
 
       if (this.activeCurlProvider) {
-        return await this.chatWithCurl(message, skipSystemPrompt ? undefined : CUSTOM_SYSTEM_PROMPT);
+        return await this.chatWithCurl(message, skipSystemPrompt ? undefined : CHAT_PROMPT);
       }
 
       if (this.customProvider) {
@@ -873,7 +870,7 @@ ANSWER DIRECTLY:`;
         const response = await this.executeCustomProvider(
           this.customProvider.curlCommand,
           combinedMessages.gemini,
-          skipSystemPrompt ? "" : CUSTOM_SYSTEM_PROMPT,
+          skipSystemPrompt ? "" : CHAT_PROMPT,
           message,
           context || "",
           imagePaths?.[0]
@@ -1317,23 +1314,6 @@ ANSWER DIRECTLY:`;
     return JSON.stringify(data);
   }
 
-  /**
-   * Map UNIVERSAL (local model) prompts to richer CUSTOM prompts.
-   * Custom providers can be any cloud model, so they get detailed prompts.
-   */
-  private mapToCustomPrompt(prompt: string): string {
-    // Map from concise UNIVERSAL to rich CUSTOM equivalents
-    if (prompt === UNIVERSAL_SYSTEM_PROMPT || prompt === HARD_SYSTEM_PROMPT) return CUSTOM_SYSTEM_PROMPT;
-    if (prompt === UNIVERSAL_ANSWER_PROMPT) return CUSTOM_ANSWER_PROMPT;
-    if (prompt === UNIVERSAL_WHAT_TO_ANSWER_PROMPT) return CUSTOM_WHAT_TO_ANSWER_PROMPT;
-    if (prompt === UNIVERSAL_RECAP_PROMPT) return CUSTOM_RECAP_PROMPT;
-    if (prompt === UNIVERSAL_FOLLOWUP_PROMPT) return CUSTOM_FOLLOWUP_PROMPT;
-    if (prompt === UNIVERSAL_FOLLOW_UP_QUESTIONS_PROMPT) return CUSTOM_FOLLOW_UP_QUESTIONS_PROMPT;
-    if (prompt === UNIVERSAL_ASSIST_PROMPT) return CUSTOM_ASSIST_PROMPT;
-    // If it's already a different override (e.g. user-supplied), pass through
-    return prompt;
-  }
-
   private async tryGenerateResponse(fullMessage: string, imagePaths?: string[], modelIdOverride?: string): Promise<string> {
     let rawResponse: string;
 
@@ -1665,8 +1645,8 @@ ANSWER DIRECTLY:`;
       : message;
 
     const combinedMessages = {
-      gemini: buildCombinedMessage(HARD_SYSTEM_PROMPT),
-      groq: buildCombinedMessage(GROQ_SYSTEM_PROMPT),
+      gemini: buildCombinedMessage(CHAT_PROMPT),
+      groq: buildCombinedMessage(CHAT_PROMPT),
     };
 
     if (this.useOllama) {
@@ -1686,8 +1666,8 @@ ANSWER DIRECTLY:`;
     const providers: ProviderAttempt[] = [];
 
     // System prompts for OpenAI/Claude (skipped if skipSystemPrompt)
-    const openaiSystemPrompt = skipSystemPrompt ? undefined : this.injectLanguageInstruction(OPENAI_SYSTEM_PROMPT);
-    const claudeSystemPrompt = skipSystemPrompt ? undefined : this.injectLanguageInstruction(CLAUDE_SYSTEM_PROMPT);
+    const openaiSystemPrompt = skipSystemPrompt ? undefined : this.injectLanguageInstruction(CHAT_PROMPT);
+    const claudeSystemPrompt = skipSystemPrompt ? undefined : this.injectLanguageInstruction(CHAT_PROMPT);
 
     // Get auto-discovered text model IDs from ModelVersionManager
     const textOpenAI = this.modelVersionManager.getTextTieredModels(TextModelFamily.OPENAI).tier1;
@@ -1774,7 +1754,7 @@ ANSWER DIRECTLY:`;
     message: string,
     imagePaths?: string[],
     context?: string,
-    systemPromptOverride?: string // Optional override (defaults to HARD_SYSTEM_PROMPT)
+    systemPromptOverride?: string // Optional override (defaults to CHAT_PROMPT)
   ): AsyncGenerator<string, void, unknown> {
 
     // ============================================================
@@ -1810,8 +1790,8 @@ ANSWER DIRECTLY:`;
     const isMultimodal = !!(imagePaths?.length);
 
     // Determine the system prompt to use
-    // logic: if override provided, use it. otherwise use HARD_SYSTEM_PROMPT (which is the universal base)
-    const baseSystemPrompt = systemPromptOverride || HARD_SYSTEM_PROMPT;
+    // logic: if override provided, use it. otherwise use CHAT_PROMPT (which is the universal base)
+    const baseSystemPrompt = systemPromptOverride || CHAT_PROMPT;
     const finalSystemPrompt = this.injectLanguageInstruction(baseSystemPrompt);
 
     // Helper to build combined user message
@@ -1823,7 +1803,7 @@ ANSWER DIRECTLY:`;
     if (this.groqFastTextMode && !isMultimodal && this.groqClient) {
       console.log(`[LLMHelper] ⚡️ Groq Fast Text Mode Active (Streaming). Routing to Groq...`);
       try {
-        const groqSystem = systemPromptOverride || GROQ_SYSTEM_PROMPT;
+        const groqSystem = systemPromptOverride || CHAT_PROMPT;
         const finalGroqSystem = this.injectLanguageInstruction(groqSystem);
         const groqFullMessage = `${finalGroqSystem}\n\n${userContent}`;
         yield* this.streamWithGroq(groqFullMessage);
@@ -1861,7 +1841,7 @@ ANSWER DIRECTLY:`;
 
     // OpenAI
     if (route === 'openai') {
-      const openAiSystem = systemPromptOverride || OPENAI_SYSTEM_PROMPT;
+      const openAiSystem = systemPromptOverride || CHAT_PROMPT;
       const finalOpenAiSystem = this.injectLanguageInstruction(openAiSystem);
       if (isMultimodal && imagePaths) {
         yield* this.withModelRecovery('openai', () => this.streamWithOpenaiMultimodal(userContent, imagePaths, finalOpenAiSystem));
@@ -1873,7 +1853,7 @@ ANSWER DIRECTLY:`;
 
     // Claude
     if (route === 'claude') {
-      const claudeSystem = systemPromptOverride || CLAUDE_SYSTEM_PROMPT;
+      const claudeSystem = systemPromptOverride || CHAT_PROMPT;
       const finalClaudeSystem = this.injectLanguageInstruction(claudeSystem);
       if (isMultimodal && imagePaths) {
         yield* this.withModelRecovery('claude', () => this.streamWithClaudeMultimodal(userContent, imagePaths, finalClaudeSystem));
@@ -1887,13 +1867,13 @@ ANSWER DIRECTLY:`;
     if (route === 'groq') {
       if (isMultimodal && imagePaths) {
         // Route multimodal to Groq Llama 4 Scout (vision-capable)
-        const groqSystem = systemPromptOverride || OPENAI_SYSTEM_PROMPT;
+        const groqSystem = systemPromptOverride || CHAT_PROMPT;
         const finalGroqSystem = this.injectLanguageInstruction(groqSystem);
         yield* this.streamWithGroqMultimodal(userContent, imagePaths, finalGroqSystem);
         return;
       }
       // Text-only Groq
-      const groqSystem = systemPromptOverride ? baseSystemPrompt : GROQ_SYSTEM_PROMPT;
+      const groqSystem = systemPromptOverride ? baseSystemPrompt : CHAT_PROMPT;
       const finalGroqSystem = this.injectLanguageInstruction(groqSystem);
       const groqFullMessage = `${finalGroqSystem}\n\n${userContent}`;
       yield* this.streamWithGroq(groqFullMessage);
@@ -2204,7 +2184,7 @@ ANSWER DIRECTLY:`;
   }
 
   // --- OLLAMA STREAMING ---
-  private async * streamWithOllama(message: string, context?: string, systemPrompt: string = UNIVERSAL_SYSTEM_PROMPT): AsyncGenerator<string, void, unknown> {
+  private async * streamWithOllama(message: string, context?: string, systemPrompt: string = CHAT_PROMPT): AsyncGenerator<string, void, unknown> {
     const fullPrompt = context
       ? `SYSTEM: ${systemPrompt}\nCONTEXT: ${context}\nUSER: ${message}`
       : `SYSTEM: ${systemPrompt}\nUSER: ${message}`;
@@ -2246,7 +2226,7 @@ ANSWER DIRECTLY:`;
   }
 
   // --- CUSTOM PROVIDER STREAMING ---
-  private async * streamWithCustom(message: string, context?: string, imagePaths?: string[], systemPrompt: string = UNIVERSAL_SYSTEM_PROMPT): AsyncGenerator<string, void, unknown> {
+  private async * streamWithCustom(message: string, context?: string, imagePaths?: string[], systemPrompt: string = CHAT_PROMPT): AsyncGenerator<string, void, unknown> {
     if (!this.customProvider) return;
     // We reuse the executeCustomProvider logic but we need it to stream.
     // If the user provided a curl command, it might support streaming (SSE) or not.
@@ -2447,7 +2427,6 @@ ANSWER DIRECTLY:`;
 
   /**
    * Get the Gemini client for mode-specific LLMs
-   * Used by AnswerLLM, AssistLLM, FollowUpLLM, RecapLLM
    * RETURNS A PROXY client that handles retries and fallbacks transparently
    */
   public getGeminiClient(): GoogleGenAI | null {
@@ -2509,7 +2488,6 @@ ANSWER DIRECTLY:`;
 
   /**
    * Stream with Groq using a specific prompt, with Gemini fallback
-   * Used by mode-specific LLMs (RecapLLM, FollowUpLLM, WhatToAnswerLLM)
    * @param groqMessage - Message with Groq-optimized prompt
    * @param geminiMessage - Message with Gemini prompt (for fallback)
    * @param config - Optional temperature and max tokens

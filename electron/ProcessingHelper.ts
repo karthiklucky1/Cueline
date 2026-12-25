@@ -79,10 +79,6 @@ export class ProcessingHelper {
       this.llmHelper.setClaudeApiKey(claudeKey);
     }
 
-    // CRITICAL: Re-initialize IntelligenceManager now that keys are loaded
-    // This fixes the issue where buttons don't work in production because of late key loading
-    this.appState.getIntelligenceManager().initializeLLMs();
-
     // CRITICAL: Initialize RAGManager (Embeddings) with loaded keys
     // This fixes "RAG unavailable" in production where process.env is empty
     const ragManager = this.appState.getRAGManager();

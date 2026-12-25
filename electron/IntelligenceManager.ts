@@ -64,18 +64,6 @@ export class IntelligenceManager extends EventEmitter {
     }
 
     // ============================================
-    // LLM Initialization (delegates to engine)
-    // ============================================
-
-    initializeLLMs(): void {
-        this.engine.initializeLLMs();
-    }
-
-    reinitializeLLMs(): void {
-        this.engine.reinitializeLLMs();
-    }
-
-    // ============================================
     // Context Management (delegates to session)
     // ============================================
 

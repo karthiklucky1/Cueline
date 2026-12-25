@@ -1,7 +1,7 @@
 // Settings screen calls for documents and prep notes.
 
 import { dialog, ipcMain } from 'electron';
-import { describeAiError } from '../llm/aiErrors';
+import { describeAiError } from '../answers/aiErrors';
 import type { LLMHelper } from '../LLMHelper';
 import { MeetingType, toMeetingType } from '../meeting/meetingTypes';
 import { researchPrompt, researchTopic } from '../prep/webResearch';

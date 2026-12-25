@@ -5,7 +5,8 @@
 import { SessionTracker, TranscriptSegment } from './SessionTracker';
 import { LLMHelper } from './LLMHelper';
 import { DatabaseManager, Meeting } from './db/DatabaseManager';
-import { GROQ_TITLE_PROMPT, GROQ_SUMMARY_JSON_PROMPT } from './llm';
+import { taskPrompt } from './answers/prompts';
+import { MeetingNotes, cleanTitle, parseMeetingNotes } from './answers/meetingNotes';
 const crypto = require('crypto');
 
 export class MeetingPersistence {
@@ -83,7 +84,7 @@ export class MeetingPersistence {
      */
     private async processAndSaveMeeting(data: { transcript: TranscriptSegment[], usage: any[], startTime: number, durationMs: number, context: string }, meetingId: string): Promise<void> {
         let title = "Untitled Session";
-        let summaryData: { actionItems: string[], keyPoints: string[] } = { actionItems: [], keyPoints: [] };
+        let summaryData: MeetingNotes = { actionItems: [], keyPoints: [] };
 
         const metadata = this.session.getMeetingMetadata();
         let calendarEventId: string | undefined;
@@ -98,46 +99,16 @@ export class MeetingPersistence {
         try {
             // Generate Title (only if not set by calendar)
             if (!metadata || !metadata.title) {
-                const titlePrompt = `Generate a concise 3-6 word title for this meeting context. Output ONLY the title text. Do not use quotes or conversational filler.`;
-                const groqTitlePrompt = GROQ_TITLE_PROMPT;
-
-                const generatedTitle = await this.llmHelper.generateMeetingSummary(titlePrompt, data.context.substring(0, 5000), groqTitlePrompt);
-                if (generatedTitle) title = generatedTitle.replace(/["*]/g, '').trim();
+                const reply = await this.llmHelper.generateMeetingSummary(taskPrompt('title'), data.context.substring(0, 5000));
+                title = cleanTitle(reply) ?? title;
             }
 
             // Generate Structured Summary
             if (data.transcript.length > 2) {
-                const summaryPrompt = `You are a silent meeting summarizer. Convert this conversation into concise internal meeting notes.
-    
-    RULES:
-    - Do NOT invent information not present in the context
-    - You MAY infer implied action items or next steps if they are logical consequences of the discussion
-    - Do NOT explain or define concepts mentioned
-    - Do NOT use filler phrases like "The meeting covered..." or "Discussed various..."
-    - Do NOT mention transcripts, AI, or summaries
-    - Do NOT sound like an AI assistant
-    - Sound like a senior PM's internal notes
-    
-    STYLE: Calm, neutral, professional, skim-friendly. Short bullets, no sub-bullets.
-    
-    Return ONLY valid JSON (no markdown code blocks):
-    {
-      "overview": "1-2 sentence description of what was discussed",
-      "keyPoints": ["3-6 specific bullets - each = one concrete topic or point discussed"],
-      "actionItems": ["specific next steps, assigned tasks, or implied follow-ups. If absolutely none found, return empty array"]
-    }`;
-
-                const groqSummaryPrompt = GROQ_SUMMARY_JSON_PROMPT;
-
-                const generatedSummary = await this.llmHelper.generateMeetingSummary(summaryPrompt, data.context.substring(0, 10000), groqSummaryPrompt);
-
-                if (generatedSummary) {
-                    const jsonMatch = generatedSummary.match(/```json\n([\s\S]*?)\n```/) || [null, generatedSummary];
-                    const jsonStr = (jsonMatch[1] || generatedSummary).trim();
-                    try {
-                        summaryData = JSON.parse(jsonStr);
-                    } catch (e) { console.error("Failed to parse summary JSON", e); }
-                }
+                const reply = await this.llmHelper.generateMeetingSummary(taskPrompt('notes'), data.context.substring(0, 10000));
+                const notes = parseMeetingNotes(reply);
+                if (notes) summaryData = notes;
+                else console.error('The meeting notes were not valid JSON.');
             } else {
                 console.log("Transcript too short for summary generation.");
             }

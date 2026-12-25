@@ -19,7 +19,12 @@
     "../electron/documents/search.ts",
     "../electron/prep/*.ts",
     "../electron/profile/profileText.ts",
-    "../electron/llm/aiErrors.ts",
+    "../electron/answers/aiErrors.ts",
+    "../electron/answers/conversation.ts",
+    "../electron/answers/meetingNotes.ts",
+    "../electron/answers/prompts.ts",
+    "../electron/answers/questionGuide.ts",
+    "../electron/answers/writer.ts",
     "../electron/stealth/captureAnalysis.ts",
     "../electron/stealth/shareSignals.ts"
   ]

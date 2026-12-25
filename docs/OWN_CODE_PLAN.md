@@ -1,28 +1,30 @@
 # Making Eagle our own code
 
-Status: plan only. No rewrite has started.
+Status: step 1 (answers and prompts) is done. Everything else still has Natively code.
 
 ## Where the code comes from
 
 Eagle started as a copy of Natively v2.0.6 by Evin John. The first commit of
-this repository says so, and a line-by-line comparison confirms it: about 89%
-of the code lines match Natively v2.0.6 (upstream commit `ea59bcf`), ignoring
+this repository says so, and a line-by-line comparison confirms it. At the start about
+89% of the code lines matched; now about 86% match Natively v2.0.6 (upstream commit `ea59bcf`), ignoring
 blank lines and the app's name. Lock files, icons and other assets were not counted.
 
 | Part | Code lines | Same as Natively |
 | --- | ---: | ---: |
-| Screens (`src/`) | 14,650 | about 92% |
-| App shell, windows, IPC (`electron/*.ts`) | 9,760 | 94% |
+| Screens (`src/`) | 15,260 | about 90% |
+| App shell, windows, IPC (`electron/*.ts`) | 9,660 | 92% |
 | Search in past meetings (`electron/rag`) | 2,720 | 100% |
 | Services and keys (`electron/services`) | 2,450 | 99% |
 | Speech to text (`electron/audio`) | 2,380 | 98% |
 | Audio capture (`native-module`) | 2,360 | 94% |
-| Answers and prompts (`electron/llm`) | 2,240 | 93% |
+| Answers and prompts (`electron/answers`, was `electron/llm`) | 310 | **0%, ours** |
+| Documents and prep (`electron/documents`, `electron/prep`) | 390 | **0%, ours** |
+| Meeting types (`electron/meeting`) | 50 | **0%, ours** |
 | Database (`electron/db`) | 950 | almost 100% |
 | Auto-answer and practice (`electron/autodetect`) | 1,180 | **0%, ours** |
 | Screen-share hiding (`electron/stealth`) | 660 | **0%, ours** |
 | Resume and job description (`electron/profile`) | 230 | **0%, ours** |
-| Tests | 450 | **0%, ours** |
+| Tests | 680 | **0%, ours** |
 
 ## What the license allows
 
@@ -58,7 +60,7 @@ Keep the license and notices until the last Natively part is gone.
 
 | Step | Part | Why here |
 | --- | --- | --- |
-| 1 | Answers and prompts | Meeting formats and short answers change this part anyway. |
+| 1 (done) | Answers and prompts | Meeting formats and short answers change this part anyway. |
 | 2 | Documents and search | Answers from a document need a new search part. |
 | 3 | Speech to text, one provider at a time | Small separate files with a clear job. |
 | 4 | Database, settings and keys | Needs a careful move of existing data. |

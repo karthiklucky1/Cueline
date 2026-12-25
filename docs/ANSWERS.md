@@ -1,0 +1,42 @@
+# How answers are written
+
+Code: `electron/answers`. This part is our own; no Natively code is left in it.
+
+| File | Job |
+| --- | --- |
+| `conversation.ts` | Turns the heard conversation into text for the AI |
+| `questionGuide.ts` | Says which question to answer, and which answer shape fits it |
+| `prompts.ts` | One prompt per task, the same for every AI provider |
+| `writer.ts` | Sends a task to the AI and streams the text back |
+| `background.ts` | Reads the saved resume, job description and documents |
+| `meetingNotes.ts` | Reads the notes and title the AI wrote for a finished meeting |
+| `aiErrors.ts` | Turns a provider's error into a message the user can act on |
+
+## What a live answer gets
+
+1. The format of the meeting type, then the resume and job description. These stay
+   the same between questions, so the AI provider can reuse them and start sooner.
+2. Matching parts of the user's documents.
+3. The last three answers, so the new one is consistent.
+4. The last 12 turns of the conversation. At least 6 are from the other side when
+   they said that much.
+5. The question to answer now.
+
+## Good to know
+
+- Only hesitation sounds and stutter are removed from the conversation. Short
+  replies such as "yes", names, capitals and numbers stay.
+- The question type comes from the rules in `electron/autodetect/questionDetector.ts`.
+  The separate 100 MB language model for this is gone, so nothing waits for it and
+  the app no longer downloads it.
+- An empty reply or a failed call shows an error. It is never shown as an answer.
+- Notes and titles of finished meetings use the first 10,000 and 5,000
+  characters of the conversation, as before. Long meetings need a better way.
+
+## Changing it
+
+- Wording or format of a task: edit its text in `prompts.ts`. Meeting types are in
+  `electron/meeting/meetingTypes.ts`.
+- New task: add its name to `TASKS` and its text to `JOBS`.
+- Tests: `tests/answers.test.ts`. They check what is sent, not how good the AI's
+  answers are. Use practice mode with a real key for that.
