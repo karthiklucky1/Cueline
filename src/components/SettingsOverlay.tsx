@@ -1008,7 +1008,7 @@ const SettingsOverlay: React.FC<SettingsOverlayProps> = ({ isOpen, onClose, init
                                     onClick={() => window.electronAPI.quitApp()}
                                     className="w-full text-left px-3 py-2 rounded-lg text-sm font-medium text-red-400 hover:bg-red-500/10 transition-colors flex items-center gap-3"
                                 >
-                                    <LogOut size={16} /> Quit Cueline
+                                    <LogOut size={16} /> Quit Eagle
                                 </button>
                                 <button onClick={onClose} className="group mt-2 w-full text-left px-3 py-2 rounded-lg text-sm font-medium text-text-secondary hover:text-text-primary hover:bg-bg-item-active/50 transition-colors flex items-center gap-3">
                                     <X size={18} className="group-hover:text-red-500 transition-colors" /> Close
@@ -1047,7 +1047,7 @@ const SettingsOverlay: React.FC<SettingsOverlayProps> = ({ isOpen, onClose, init
                                                     <h3 className="text-lg font-bold text-text-primary">{isUndetectable ? 'Undetectable' : 'Detectable'}</h3>
                                                 </div>
                                                 <p className="text-xs text-text-secondary">
-                                                    Cueline is currently {isUndetectable ? 'undetectable' : 'detectable'} by screen-sharing. <button className="text-amber-400 hover:underline">Supported apps here</button>
+                                                    Eagle is currently {isUndetectable ? 'undetectable' : 'detectable'} by screen-sharing. <button className="text-amber-400 hover:underline">Supported apps here</button>
                                                 </p>
                                             </div>
                                             <div
@@ -1064,12 +1064,12 @@ const SettingsOverlay: React.FC<SettingsOverlayProps> = ({ isOpen, onClose, init
                                             </div>
                                         </div>
 
-                                        {/* Cueline: screen-share test and Mac auto-hide */}
+                                        {/* Eagle: screen-share test and Mac auto-hide */}
                                         <ScreenShareSection />
 
                                         <div>
                                             <h3 className="text-lg font-bold text-text-primary mb-1">General settings</h3>
-                                            <p className="text-xs text-text-secondary mb-2">Customize how Cueline works for you</p>
+                                            <p className="text-xs text-text-secondary mb-2">Customize how Eagle works for you</p>
 
                                             <div className="space-y-4">
                                                 {/* Open at Login */}
@@ -1079,8 +1079,8 @@ const SettingsOverlay: React.FC<SettingsOverlayProps> = ({ isOpen, onClose, init
                                                             <Power size={20} />
                                                         </div>
                                                         <div>
-                                                            <h3 className="text-sm font-bold text-text-primary">Open Cueline when you log in</h3>
-                                                            <p className="text-xs text-text-secondary mt-0.5">Cueline will open automatically when you log in to your computer</p>
+                                                            <h3 className="text-sm font-bold text-text-primary">Open Eagle when you log in</h3>
+                                                            <p className="text-xs text-text-secondary mt-0.5">Eagle will open automatically when you log in to your computer</p>
                                                         </div>
                                                     </div>
                                                     <div
@@ -1128,7 +1128,7 @@ const SettingsOverlay: React.FC<SettingsOverlayProps> = ({ isOpen, onClose, init
                                                         </div>
                                                         <div>
                                                             <h3 className="text-sm font-bold text-text-primary">Theme</h3>
-                                                            <p className="text-xs text-text-secondary mt-0.5">Customize how Cueline looks on your device</p>
+                                                            <p className="text-xs text-text-secondary mt-0.5">Customize how Eagle looks on your device</p>
                                                         </div>
                                                     </div>
 
@@ -1225,7 +1225,7 @@ const SettingsOverlay: React.FC<SettingsOverlayProps> = ({ isOpen, onClose, init
                                                         <div>
                                                             <h3 className="text-sm font-bold text-text-primary">Version</h3>
                                                             <p className="text-xs text-text-secondary mt-0.5">
-                                                                You are currently using Cueline version {packageJson.version}
+                                                                You are currently using Eagle version {packageJson.version}
                                                             </p>
                                                         </div>
                                                     </div>
@@ -1293,7 +1293,7 @@ const SettingsOverlay: React.FC<SettingsOverlayProps> = ({ isOpen, onClose, init
                                                 <h3 className="text-lg font-bold text-text-primary">Process Disguise</h3>
                                             </div>
                                             <p className="text-xs text-text-secondary">
-                                                Disguise Cueline as another application to prevent detection during screen sharing.
+                                                Disguise Eagle as another application to prevent detection during screen sharing.
                                                 <span className="block mt-1 text-text-tertiary">
                                                     Select a disguise to be automatically applied when Undetectable mode is on.
                                                 </span>
@@ -1352,7 +1352,7 @@ const SettingsOverlay: React.FC<SettingsOverlayProps> = ({ isOpen, onClose, init
                                             </div>
                                         </div>
                                         <p className="text-xs text-text-secondary mb-2">
-                                            Upload your resume and the job description. Cueline adds them to every answer, so answers use your real experience. They stay on this computer.
+                                            Upload your resume and the job description. Eagle adds them to every answer, so answers use your real experience. They stay on this computer.
                                         </p>
                                     </div>
 
@@ -1836,7 +1836,7 @@ const SettingsOverlay: React.FC<SettingsOverlayProps> = ({ isOpen, onClose, init
                                     <div className="flex items-start justify-between">
                                         <div>
                                             <h3 className="text-lg font-bold text-text-primary mb-1">Keyboard shortcuts</h3>
-                                            <p className="text-xs text-text-secondary">Cueline works with these easy to remember commands.</p>
+                                            <p className="text-xs text-text-secondary">Eagle works with these easy to remember commands.</p>
                                         </div>
                                         <button
                                             onClick={resetShortcuts}

@@ -41,7 +41,7 @@ export class WhatToAnswerLLM {
             // Note: We can't easily inject the complex temporal/intent logic into universal prompt *variables* 
             // but we can prepend it to the message.
 
-            // Cueline: the parts that stay the same between answers (instructions, resume, job
+            // Eagle: the parts that stay the same between answers (instructions, resume, job
             // description) go in the system prompt, so the AI provider can cache them and start
             // answering sooner. The parts that change go in the message, newest last.
             const profileContext = getProfileContext();
@@ -79,7 +79,7 @@ ANSWER SHAPE: ${intentResult.answerShape}
             yield* this.llmHelper.streamChat(fullMessage, imagePaths, undefined, systemPrompt);
 
         } catch (error) {
-            // Cueline: pass the real error on so the overlay can say what went wrong
+            // Eagle: pass the real error on so the overlay can say what went wrong
             console.error("[WhatToAnswerLLM] Stream failed:", error);
             throw error;
         }

@@ -327,6 +327,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "eagle-audio"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "cidre",
+ "cpal",
+ "machine-uid",
+ "napi",
+ "napi-derive",
+ "once_cell",
+ "rand",
+ "reqwest",
+ "ringbuf",
+ "rubato",
+ "serde_json",
+ "sha2",
+ "tracing",
+ "wasapi",
+ "webrtc-vad",
+ "windows 0.52.0",
+]
+
+[[package]]
 name = "either"
 version = "1.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -985,29 +1008,6 @@ dependencies = [
  "security-framework",
  "security-framework-sys",
  "tempfile",
-]
-
-[[package]]
-name = "cueline-audio"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "cidre",
- "cpal",
- "machine-uid",
- "napi",
- "napi-derive",
- "once_cell",
- "rand",
- "reqwest",
- "ringbuf",
- "rubato",
- "serde_json",
- "sha2",
- "tracing",
- "wasapi",
- "webrtc-vad",
- "windows 0.52.0",
 ]
 
 [[package]]

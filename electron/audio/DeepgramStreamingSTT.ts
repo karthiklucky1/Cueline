@@ -18,7 +18,7 @@ const RECONNECT_MAX_DELAY_MS = 30000;
 const KEEPALIVE_INTERVAL_MS = 15000;
 
 /**
- * Cueline: Nova-3 keyterm prompting. Tech words from your resume and job description
+ * Eagle: Nova-3 keyterm prompting. Tech words from your resume and job description
  * (e.g. FastAPI, Kubernetes) are recognised more reliably. English only.
  */
 function keytermParams(languageCode: string): string {
@@ -44,7 +44,7 @@ export class DeepgramStreamingSTT extends EventEmitter {
     private languageCode = 'en'; // Default to English
 
     private reconnectAttempts = 0;
-    /** Cueline: set if Deepgram rejected the keyterm hints; reconnect without them. */
+    /** Eagle: set if Deepgram rejected the keyterm hints; reconnect without them. */
     private keytermsOff = false;
     private reconnectTimer: NodeJS.Timeout | null = null;
     private keepAliveTimer: NodeJS.Timeout | null = null;
@@ -64,7 +64,7 @@ export class DeepgramStreamingSTT extends EventEmitter {
         const changed = rate !== this.sampleRate;
         this.sampleRate = rate;
         console.log(`[DeepgramStreaming] Sample rate set to ${rate}`);
-        // Cueline: already connected with another rate -> reconnect, or the audio plays at the wrong speed
+        // Eagle: already connected with another rate -> reconnect, or the audio plays at the wrong speed
         if (changed && this.ws && this.shouldReconnect) {
             const old = this.ws;
             this.ws = null;
@@ -186,7 +186,7 @@ export class DeepgramStreamingSTT extends EventEmitter {
             `&language=${this.languageCode}` +
             `&smart_format=true` +
             `&interim_results=true` +
-            // Cueline: wait for a natural pause before finalizing (Deepgram's default is ~10ms,
+            // Eagle: wait for a natural pause before finalizing (Deepgram's default is ~10ms,
             // which split questions into fragments), and report when an utterance ends.
             `&endpointing=400` +
             `&utterance_end_ms=1000` +

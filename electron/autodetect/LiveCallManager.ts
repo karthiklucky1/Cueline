@@ -1,4 +1,4 @@
-// Live-call features for Cueline:
+// Live-call features for Eagle:
 //   - automatic answers (spoken questions, "in the chat" / "my screen" cues, new chat messages)
 //   - skipping repeated questions
 //   - overlay transparency, click-through and pop-up behaviour
@@ -31,7 +31,7 @@ export interface LiveCallHost {
     runWhatToAnswer(question: string | undefined, imagePaths: string[] | undefined, hint: string | undefined): Promise<string | null>;
     getOverlayWindow(): BrowserWindow | null;
     showOverlayInactive(): void;
-    /** Undetectable is on: Cueline's windows should stay out of screen shares. */
+    /** Undetectable is on: Eagle's windows should stay out of screen shares. */
     isUndetectable?(): boolean;
     setOverlayOpacity(opacity: number): void;
     broadcast(channel: string, payload: unknown): void;
@@ -120,7 +120,7 @@ export class LiveCallManager {
                 this.syncWatcher();
                 break;
         }
-        this.host.broadcast('cueline:live-settings', this.getSettings());
+        this.host.broadcast('eagle:live-settings', this.getSettings());
     }
 
     // ---------------------------------------------------------------- meeting
@@ -147,7 +147,7 @@ export class LiveCallManager {
     /** Read the practice questions aloud, one by one, like an interviewer. */
     startPractice(): { ok: boolean; error?: string } {
         if (!this.host.isMeetingActive()) {
-            return { ok: false, error: 'Click Start Cueline first, then start the practice.' };
+            return { ok: false, error: 'Click Start Eagle first, then start the practice.' };
         }
         this.stopPractice();
         const run = ++this.practiceRun;
@@ -159,7 +159,7 @@ export class LiveCallManager {
                 if (run !== this.practiceRun || !this.host.isMeetingActive()) return;
                 const q = PRACTICE_QUESTIONS[i];
                 rec.startQuestion(i + 1, q.text, q.expect);
-                this.host.broadcast('cueline:practice', { running: true, index: i + 1, total, question: q.text, expect: q.expect });
+                this.host.broadcast('eagle:practice', { running: true, index: i + 1, total, question: q.text, expect: q.expect });
                 await this.speak(q.text);
                 if (run !== this.practiceRun) return;
                 rec.speechEnded();
@@ -187,7 +187,7 @@ export class LiveCallManager {
         this.practiceRec = null;
         if (!rec) return;
         if (!rec.questions.length) {
-            this.host.broadcast('cueline:practice', { running: false });
+            this.host.broadcast('eagle:practice', { running: false });
             return;
         }
         const rates = this.host.getAudioRates?.() ?? { systemRate: 0, sttRate: 0 };
@@ -200,7 +200,7 @@ export class LiveCallManager {
         } catch (e) {
             console.warn('[Practice] Could not save the report:', e);
         }
-        this.host.broadcast('cueline:practice', { running: false, finished: true, summary, report });
+        this.host.broadcast('eagle:practice', { running: false, finished: true, summary, report });
     }
 
     // Practice bookkeeping, fed from the audio pipeline in main.ts
@@ -293,7 +293,7 @@ export class LiveCallManager {
 
     private onSkip(skip: AutoSkip): void {
         this.practiceRec?.skipped();
-        this.host.broadcast('cueline:auto-skip', skip);
+        this.host.broadcast('eagle:auto-skip', skip);
     }
 
     private notify(info: { kind: AutoTrigger['kind']; question: string; imagePath?: string; qtype?: QuestionType }): void {
@@ -305,7 +305,7 @@ export class LiveCallManager {
                 if (!img.isEmpty()) preview = img.resize({ width: Math.min(420, img.getSize().width) }).toDataURL();
             } catch { /* preview is optional */ }
         }
-        this.host.broadcast('cueline:auto-answer', { kind: info.kind, question: info.question, qtype: info.qtype, preview });
+        this.host.broadcast('eagle:auto-answer', { kind: info.kind, question: info.question, qtype: info.qtype, preview });
     }
 
     // ---------------------------------------------------------------- overlay
@@ -402,20 +402,20 @@ export class LiveCallManager {
     // ---------------------------------------------------------------- IPC
 
     private registerIpc(): void {
-        ipcMain.handle('cueline:get-live-settings', () => this.getSettings());
-        ipcMain.handle('cueline:set-live-setting', (_e, key: keyof LiveSettings, value: any) => {
+        ipcMain.handle('eagle:get-live-settings', () => this.getSettings());
+        ipcMain.handle('eagle:set-live-setting', (_e, key: keyof LiveSettings, value: any) => {
             const allowed: (keyof LiveSettings)[] = ['autoAnswer', 'autoPopup', 'overlayOpacity', 'clickThrough', 'chatWatch', 'chatArea'];
             if (!allowed.includes(key)) return this.getSettings();
             if (key === 'chatArea' && value !== null) return this.getSettings(); // only the picker sets an area
             this.setSetting(key, value);
             return this.getSettings();
         });
-        ipcMain.handle('cueline:pick-chat-area', () => { this.openAreaPicker(); return true; });
-        ipcMain.handle('cueline:practice-start', () => this.startPractice());
-        ipcMain.handle('cueline:practice-stop', () => { this.stopPractice(); return true; });
-        ipcMain.handle('cueline:practice-report', () => this.lastPracticeReport);
-        ipcMain.on('cueline:area-picked', (_e, rect) => this.finishPick(isRect(rect) ? rect : null));
-        ipcMain.on('cueline:area-cancelled', () => this.finishPick(null));
+        ipcMain.handle('eagle:pick-chat-area', () => { this.openAreaPicker(); return true; });
+        ipcMain.handle('eagle:practice-start', () => this.startPractice());
+        ipcMain.handle('eagle:practice-stop', () => { this.stopPractice(); return true; });
+        ipcMain.handle('eagle:practice-report', () => this.lastPracticeReport);
+        ipcMain.on('eagle:area-picked', (_e, rect) => this.finishPick(isRect(rect) ? rect : null));
+        ipcMain.on('eagle:area-cancelled', () => this.finishPick(null));
     }
 }
 

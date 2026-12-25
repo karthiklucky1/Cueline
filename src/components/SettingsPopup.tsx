@@ -262,7 +262,7 @@ const SettingsPopup = () => {
 
                 <LiveCallSection />
 
-                {/* Show/Hide Cueline */}
+                {/* Show/Hide Eagle */}
                 <div className="flex items-center justify-between px-3 py-2 hover:bg-white/5 rounded-lg transition-colors duration-200 group cursor-pointer interaction-base interaction-press">
                     <div className="flex items-center gap-3">
                         <MessageSquare className="w-3.5 h-3.5 text-slate-500 group-hover:text-slate-300 transition-colors" />

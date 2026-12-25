@@ -17,7 +17,7 @@ interface GeneratedSuggestion {
 }
 
 /**
- * Cueline-style suggestion overlay component
+ * Eagle-style suggestion overlay component
  * Displays real-time transcripts and AI-generated suggestions
  */
 export const SuggestionOverlay: React.FC<SuggestionOverlayProps> = ({ className }) => {

@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useStreamBuffer } from '../hooks/useStreamBuffer';
 import { X, Copy, Check } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
-import cuelineIcon from './icon.png';
+import eagleIcon from './icon.png';
 
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -272,7 +272,7 @@ const MeetingChatOverlay: React.FC<MeetingChatOverlayProps> = ({
         if (meetingContext.transcript?.length) {
             const recentTranscript = meetingContext.transcript.slice(-20);
             const transcriptText = recentTranscript
-                .map(t => `[${t.speaker === 'user' ? 'Me' : t.speaker === 'assistant' ? 'Cueline (suggested answer)' : 'Them'}]: ${t.text}`)
+                .map(t => `[${t.speaker === 'user' ? 'Me' : t.speaker === 'assistant' ? 'Eagle (suggested answer)' : 'Them'}]: ${t.text}`)
                 .join('\n');
             parts.push(`\nRECENT TRANSCRIPT:\n${transcriptText}`);
         }
@@ -507,7 +507,7 @@ ${contextString}`;
                         {/* Header with close button */}
                         <div className="flex items-center justify-between px-4 py-3 border-b border-border-subtle shrink-0">
                             <div className="flex items-center gap-2 text-text-tertiary">
-                                <img src={cuelineIcon} className="w-3.5 h-3.5 brightness-0 dark:brightness-100 dark:opacity-50 dark:grayscale" alt="logo" />
+                                <img src={eagleIcon} className="w-3.5 h-3.5 brightness-0 dark:brightness-100 dark:opacity-50 dark:grayscale" alt="logo" />
                                 <span className="text-[13px] font-medium">Search this meeting</span>
                             </div>
                             <button

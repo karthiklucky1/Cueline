@@ -10,7 +10,7 @@ export interface AppSettings {
     isUndetectable?: boolean;
     disguiseMode?: 'terminal' | 'settings' | 'activity' | 'none';
 
-    // Cueline live-call settings
+    // Eagle live-call settings
     autoAnswer?: boolean;
     autoPopup?: boolean;
     overlayOpacity?: number;

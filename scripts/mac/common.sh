@@ -24,7 +24,7 @@ check_tools() {
   local major
   major=$(node -p 'process.versions.node.split(".")[0]')
   if [ "$major" -lt 20 ]; then
-    echo "Node $(node -v) found; Cueline needs Node 20 or newer."
+    echo "Node $(node -v) found; Eagle needs Node 20 or newer."
     pause_and_exit 0
   fi
   echo "Node $(node -v)"
@@ -69,14 +69,26 @@ pull_latest() {
   fi
 }
 
+# The launchers were renamed from Cueline to Eagle. If an old one is still running after it
+# pulled the rename, hand over to the new one: the old steps look for Cueline.app.
+case "$(basename "$0")" in   # file name only: the folder itself may be called Cueline
+  *Cueline*)
+    new_launcher="./$(basename "$0" | sed 's/Cueline/Eagle/')"
+    if [ -f "$new_launcher" ]; then
+      echo "Cueline is now called Eagle. Next time, double-click \"$(basename "$new_launcher")\"."
+      exec bash "$new_launcher"
+    fi
+    ;;
+esac
+
 # npm install only when package-lock.json changed since the last install.
 install_packages() {
   local want have
   want=$(shasum package-lock.json | cut -d' ' -f1)
-  have=$(cat node_modules/.cueline-lock-hash 2>/dev/null || true)
+  have=$(cat node_modules/.eagle-lock-hash 2>/dev/null || true)
   if [ ! -d node_modules ] || [ "$want" != "$have" ]; then
     npm install --no-audit --no-fund
-    echo "$want" > node_modules/.cueline-lock-hash
+    echo "$want" > node_modules/.eagle-lock-hash
   else
     echo "Packages are up to date."
   fi

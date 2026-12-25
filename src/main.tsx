@@ -3,7 +3,7 @@ import ReactDOM from "react-dom/client"
 import App from "./App"
 import CrashScreen from "./components/CrashScreen"
 
-// Cueline: errors outside React (timers, promises) also go to cueline.log
+// Eagle: errors outside React (timers, promises) also go to eagle.log
 window.addEventListener("error", (e) => console.error(`[window.error] ${e.message} (${e.filename}:${e.lineno})`))
 window.addEventListener("unhandledrejection", (e) => console.error(`[unhandledrejection] ${(e.reason && (e.reason.stack || e.reason.message)) || e.reason}`))
 import "./index.css"

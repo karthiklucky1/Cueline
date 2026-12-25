@@ -1,5 +1,5 @@
-// Cueline's own resume + job description store (open source).
-// Natively kept this feature in a closed paid module; Cueline stores the text
+// Eagle's own resume + job description store (open source).
+// Natively kept this feature in a closed paid module; Eagle stores the text
 // locally and adds it to every answer prompt so answers use your real experience.
 
 import { app } from 'electron';

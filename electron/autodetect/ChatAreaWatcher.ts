@@ -143,7 +143,7 @@ export async function captureDisplay(displayId?: number): Promise<string | null>
 }
 
 function saveImage(image: Electron.NativeImage, prefix: string): string {
-    const dir = path.join(app.getPath('temp'), 'cueline-chat');
+    const dir = path.join(app.getPath('temp'), 'eagle-chat');
     fs.mkdirSync(dir, { recursive: true });
     // Keep only the most recent captures.
     try {

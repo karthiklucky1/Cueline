@@ -78,7 +78,7 @@ export class IntelligenceEngine extends EventEmitter {
     // Timestamps for tracking
     private lastTranscriptTime: number = 0;
     private lastTriggerTime: number = 0;
-    // Cueline: each answer gets a number; a newer question stops the older answer mid-stream
+    // Eagle: each answer gets a number; a newer question stops the older answer mid-stream
     private answerRunId = 0;
     private lastTriggerQuestion = '';
     private readonly triggerCooldown: number = 3000; // 3 seconds
@@ -221,7 +221,7 @@ export class IntelligenceEngine extends EventEmitter {
     async runWhatShouldISay(question?: string, confidence: number = 0.8, imagePaths?: string[], screenHint?: string): Promise<string | null> {
         const now = Date.now();
 
-        // Cueline: only block the same question fired twice in a row. A different question
+        // Eagle: only block the same question fired twice in a row. A different question
         // (the interviewer moved on, or added to it) always gets a fresh answer.
         const questionKey = (question || '').trim().toLowerCase();
         if (now - this.lastTriggerTime < this.triggerCooldown && questionKey === this.lastTriggerQuestion) {
@@ -338,7 +338,7 @@ export class IntelligenceEngine extends EventEmitter {
 
         } catch (error) {
             if (!isCurrent()) return null;
-            // Cueline: show why it failed instead of a made-up "Could you repeat that?" answer
+            // Eagle: show why it failed instead of a made-up "Could you repeat that?" answer
             console.error('[IntelligenceEngine] Answer failed:', error);
             this.emit('error', new Error(describeAiError(error)), 'what_to_say');
             this.setMode('idle');

@@ -45,10 +45,10 @@ pub struct SilenceSuppressionConfig {
     /// Native sample rate of the audio being processed (e.g. 48000)
     /// Used to calculate decimation ratio for 16kHz VAD input.
     pub native_sample_rate: u32,
-    /// Cueline: use the least aggressive VAD mode. Meeting/system audio often has music or
+    /// Eagle: use the least aggressive VAD mode. Meeting/system audio often has music or
     /// compression that the Aggressive mode rejects, which dropped real words.
     pub lenient_vad: bool,
-    /// Cueline: audio kept from just before speech is detected and sent with the first
+    /// Eagle: audio kept from just before speech is detected and sent with the first
     /// speech frame, so the start of a word isn't cut off.
     pub preroll: Duration,
 }
@@ -120,7 +120,7 @@ pub struct SilenceSuppressor {
     vad: Vad,
     /// Decimation factor: native_sample_rate / 16000 (may be non-integer, e.g. 44100/16000 = 2.75625)
     decimation_factor: f64,
-    /// Recent suppressed frames, replayed when speech starts (Cueline pre-roll)
+    /// Recent suppressed frames, replayed when speech starts (Eagle pre-roll)
     preroll_buf: VecDeque<Vec<i16>>,
     preroll_samples: usize,
     preroll_max_samples: usize,

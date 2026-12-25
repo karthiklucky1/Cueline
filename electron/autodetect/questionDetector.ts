@@ -1,4 +1,4 @@
-// Text rules for Cueline's automatic answers.
+// Text rules for Eagle's automatic answers.
 // Pure functions, no Electron imports, so they can be unit tested.
 
 export type ContentCue = 'chat' | 'screen';
@@ -33,7 +33,7 @@ const REQUEST_CUES: RegExp[] = [
     /\bi'?d like (you )?to (hear|know|understand)\b/,
 ];
 
-// Check-ins that end in "?" but don't need an answer from Cueline.
+// Check-ins that end in "?" but don't need an answer from Eagle.
 const NOT_REAL_QUESTIONS: RegExp[] = [
     /^(right|okay|ok|yeah|yes|no|correct|sure|cool|great|alright|really|hello|hi)\??$/,
     /\b(does that make sense|you know what i mean|can you hear me|are you there|is that clear|sounds? good|you know|got it|make sense|are we good|shall we (start|begin)|ready to (start|begin)|can you see (me|my video)|is my audio)\??$/,

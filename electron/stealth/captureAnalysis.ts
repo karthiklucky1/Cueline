@@ -2,7 +2,7 @@
 //
 // The test puts the same magenta window on screen several times, each with a different
 // hiding setting, plus one "control" window with no protection at all. The control must
-// show up (otherwise the screenshot didn't capture Cueline's windows and we can't judge).
+// show up (otherwise the screenshot didn't capture Eagle's windows and we can't judge).
 // Every other window counts as visible if its area looks like the control.
 //
 // Bitmaps are BGRA (what Electron's nativeImage.toBitmap() returns).

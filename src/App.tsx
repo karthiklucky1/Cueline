@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react" // forcing refresh
 import { QueryClient, QueryClientProvider } from "react-query"
 import { ToastProvider, ToastViewport } from "./components/ui/toast"
-import CuelineInterface from "./components/CuelineInterface"
+import EagleInterface from "./components/EagleInterface"
 import SettingsPopup from "./components/SettingsPopup" // Keeping for legacy/specific window support if needed
 import AreaPicker from "./components/AreaPicker"
 import Launcher from "./components/Launcher"
@@ -262,7 +262,7 @@ const App: React.FC = () => {
         <div className="w-full relative bg-transparent">
           <QueryClientProvider client={queryClient}>
             <ToastProvider>
-              <CuelineInterface
+              <EagleInterface
                 onEndMeeting={handleEndMeeting}
               />
               <ToastViewport />

@@ -182,7 +182,7 @@ export class PracticeRecorder {
         const ratio = this.speedRatio(info.sttRate);
         const lines: string[] = [];
         const when = (info.when ?? new Date()).toLocaleString();
-        lines.push(`Cueline practice report (${when})${info.finishedAll ? '' : ' (stopped early)'}`);
+        lines.push(`Eagle practice report (${when})${info.finishedAll ? '' : ' (stopped early)'}`);
         const spoken = this.questions.reduce((n, q) => n + q.spokenLines, 0);
         lines.push(`Questions heard: ${s.heard}/${s.total} · handled as expected: ${s.rightType}/${s.total} · answered: ${s.answered} · echo shown as You: ${s.echoLeaks} · your own lines: ${spoken}`);
         const speedText = ratio === undefined ? 'not measured (too little sound)'

@@ -145,7 +145,7 @@ export class SessionTracker {
     addAssistantMessage(text: string): void {
         console.log(`[SessionTracker] addAssistantMessage called with:`, text.substring(0, 50));
 
-        // Cueline-style filtering
+        // Eagle-style filtering
         if (!text) return;
 
         const cleanText = text.trim();

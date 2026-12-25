@@ -28,7 +28,7 @@ const RollingTranscript: React.FC<RollingTranscriptProps> = ({ text, isActive = 
 
     return (
         <div className="relative w-[92%] mx-auto pt-2 flex items-center gap-2">
-            {/* Cueline: label + bright, readable text (was faint grey italics) */}
+            {/* Eagle: label + bright, readable text (was faint grey italics) */}
             <span className="shrink-0 px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 text-[10px] font-semibold uppercase tracking-wider">Them</span>
             {/* Scrolling Container */}
             <div

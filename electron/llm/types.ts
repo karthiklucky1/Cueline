@@ -1,5 +1,5 @@
 // electron/llm/types.ts
-// Shared types for the Cueline LLM system
+// Shared types for the Eagle LLM system
 
 import { GoogleGenAI } from "@google/genai";
 

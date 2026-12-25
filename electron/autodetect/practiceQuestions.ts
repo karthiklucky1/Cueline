@@ -7,7 +7,7 @@ import type { QuestionType } from './questionDetector';
 
 export interface PracticeQuestion {
     text: string;
-    /** The type Cueline should show for this question. */
+    /** The type Eagle should show for this question. */
     expect: QuestionType | 'Repeat (skipped)';
     /** Seconds to wait after reading it, so the answer can appear and be read. */
     waitSeconds: number;

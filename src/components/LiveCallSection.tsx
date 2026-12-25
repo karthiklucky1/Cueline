@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Sparkles, BellRing, Eye, MousePointer2, SquareDashedMousePointer, GraduationCap } from 'lucide-react';
-import type { CuelineLiveSettings } from '../types/electron';
+import type { EagleLiveSettings } from '../types/electron';
 
 // "Live call" controls in the quick settings popup: auto-answer, pop-up,
 // see-through overlay, click-through and the watched chat area.
@@ -40,7 +40,7 @@ const Row: React.FC<{ icon: React.ReactNode; label: string; active?: boolean; ch
 );
 
 const LiveCallSection: React.FC = () => {
-    const [s, setS] = useState<CuelineLiveSettings | null>(null);
+    const [s, setS] = useState<EagleLiveSettings | null>(null);
     const [practiceOn, setPracticeOn] = useState(false);
     const [practiceMsg, setPracticeMsg] = useState('');
 
@@ -68,7 +68,7 @@ const LiveCallSection: React.FC = () => {
 
     if (!s) return null;
 
-    const set = (key: keyof CuelineLiveSettings, value: any) => {
+    const set = (key: keyof EagleLiveSettings, value: any) => {
         window.electronAPI.setLiveSetting(key, value).then(setS).catch(console.error);
     };
     const pct = Math.round(s.overlayOpacity * 100);

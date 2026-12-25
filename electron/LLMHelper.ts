@@ -32,7 +32,7 @@ interface OllamaResponse {
 const GEMINI_FLASH_MODEL = "gemini-3.1-flash-lite-preview"
 const GEMINI_PRO_MODEL = "gemini-3.1-pro-preview"
 const GROQ_MODEL = "llama-3.3-70b-versatile"
-// Cueline: defaults when Settings has no model for that provider. "chat-latest" always points at
+// Eagle: defaults when Settings has no model for that provider. "chat-latest" always points at
 // OpenAI's current fast chat model; a retired name is replaced automatically (withModelRecovery).
 const OPENAI_MODEL = "chat-latest"
 const CLAUDE_MODEL = "claude-sonnet-5-5"
@@ -213,7 +213,7 @@ export class LLMHelper {
     return modelId.startsWith("gemini-") || modelId.startsWith("models/");
   }
 
-  // --- Cueline: which model each provider really uses ---
+  // --- Eagle: which model each provider really uses ---
   // The model picked in Settings wins. Otherwise the defaults above. If the provider says a
   // model doesn't exist, it is swapped for one the account has (see withModelRecovery).
   private openaiFallbackModel = OPENAI_MODEL;
@@ -705,7 +705,7 @@ export class LLMHelper {
   }
 
   /**
-   * Generate a suggestion based on conversation transcript - Cueline-style
+   * Generate a suggestion based on conversation transcript - Eagle-style
    * This uses Gemini Flash to reason about what the user should say
    * @param context - The full conversation transcript
    * @param lastQuestion - The most recent question from the interviewer
@@ -1852,7 +1852,7 @@ ANSWER DIRECTLY:`;
     }
 
     // 3. Cloud Provider Routing
-    // Cueline: if the model picked in Settings has no API key, use a provider that has one
+    // Eagle: if the model picked in Settings has no API key, use a provider that has one
     // instead of failing ("No LLM provider available").
     const route = this.pickCloudRoute();
 

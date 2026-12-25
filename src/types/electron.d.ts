@@ -1,4 +1,4 @@
-export interface CuelineLiveSettings {
+export interface EagleLiveSettings {
   autoAnswer: boolean
   autoPopup: boolean
   overlayOpacity: number
@@ -190,13 +190,13 @@ export interface ElectronAPI {
   flushDatabase: () => Promise<{ success: boolean }>;
 
   profileAddText: (kind: 'resume' | 'jd', title: string, text: string) => Promise<{ success: boolean; error?: string }>
-  // Cueline live-call features
-  getLiveSettings: () => Promise<CuelineLiveSettings>
-  setLiveSetting: (key: keyof CuelineLiveSettings, value: any) => Promise<CuelineLiveSettings>
+  // Eagle live-call features
+  getLiveSettings: () => Promise<EagleLiveSettings>
+  setLiveSetting: (key: keyof EagleLiveSettings, value: any) => Promise<EagleLiveSettings>
   pickChatArea: () => Promise<boolean>
   chatAreaPicked: (rect: { x: number; y: number; width: number; height: number }) => void
   chatAreaCancelled: () => void
-  onLiveSettings: (callback: (settings: CuelineLiveSettings) => void) => () => void
+  onLiveSettings: (callback: (settings: EagleLiveSettings) => void) => () => void
   onAutoAnswer: (callback: (info: { kind: 'question' | 'chat' | 'screen'; question: string; qtype?: string; preview?: string }) => void) => () => void
   onAutoSkip: (callback: (info: { question: string; previous: string }) => void) => () => void
   onAudioStatus: (callback: (status: { level: 'error'; source: string; message: string }) => void) => () => void

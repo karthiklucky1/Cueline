@@ -73,7 +73,7 @@ export class CalendarManager extends EventEmitter {
                         }
 
                         if (code) {
-                            res.end('Authentication successful! You can close this window and return to Cueline.');
+                            res.end('Authentication successful! You can close this window and return to Eagle.');
                             server.close();
 
                             // 2. Exchange code for tokens
@@ -295,7 +295,7 @@ export class CalendarManager extends EventEmitter {
         const { Notification } = require('electron');
         const notif = new Notification({
             title: 'Meeting starting soon',
-            body: `"${event.title}" starts in 2 minutes. Start Cueline?`,
+            body: `"${event.title}" starts in 2 minutes. Start Eagle?`,
             actions: [
                 { type: 'button', text: 'Start Meeting' },
                 { type: 'button', text: 'Dismiss' }

@@ -1,3 +1,4 @@
+import { APP_NAME, showAppName } from "./config/dataIdentity" // must stay first
 import { app, BrowserWindow, Tray, Menu, nativeImage, ipcMain, shell } from "electron"
 import path from "path"
 import fs from "fs"
@@ -20,7 +21,7 @@ process.on('unhandledRejection', (reason, promise) => {
   logToFile('[CRITICAL] Unhandled Rejection at: ' + promise + ' reason: ' + (reason instanceof Error ? reason.stack : reason));
 });
 
-// Cueline: log to ~/Library/Logs/Cueline/cueline.log (Windows: %APPDATA%\Cueline\logs) in every build,
+// Eagle: log to ~/Library/Logs/Eagle/eagle.log (Windows: %APPDATA%\cueline\logs) in every build,
 // so problems can be diagnosed. Rotated at 5 MB. Stays on this computer.
 let logFile: string | null = null;
 function getLogFile(): string | null {
@@ -28,7 +29,7 @@ function getLogFile(): string | null {
   try {
     const dir = app.getPath('logs');
     require('fs').mkdirSync(dir, { recursive: true });
-    logFile = path.join(dir, 'cueline.log');
+    logFile = path.join(dir, 'eagle.log');
     try {
       const st = require('fs').statSync(logFile);
       if (st.size > 5 * 1024 * 1024) require('fs').renameSync(logFile, logFile + '.old');
@@ -277,12 +278,12 @@ export class AppState {
 
     this.setupIntelligenceEvents()
 
-    // Cueline live-call features: auto answers, chat watching, overlay transparency
+    // Eagle live-call features: auto answers, chat watching, overlay transparency
     this.liveCall = new LiveCallManager({
       isMeetingActive: () => this.isMeetingActive,
       runWhatToAnswer: (question, imagePaths, hint) => this.intelligenceManager.runWhatShouldISay(question, 0.8, imagePaths, hint),
       getOverlayWindow: () => this.getWindowHelper().getOverlayWindow(),
-      // Never pop up while Cueline is hidden for a screen share
+      // Never pop up while Eagle is hidden for a screen share
       showOverlayInactive: () => { if (!this.stealth?.isHiddenForShare()) this.getWindowHelper().showOverlayInactive() },
       isUndetectable: () => this.isUndetectable,
       setOverlayOpacity: (opacity) => this.getWindowHelper().setOverlayOpacity(opacity),
@@ -291,7 +292,7 @@ export class AppState {
       getAudioRates: () => ({ systemRate: this.systemAudioCapture?.getSampleRate() ?? 0, sttRate: this.sysSttRate }),
     })
 
-    // Cueline: staying out of screen shares (test, Mac share watcher)
+    // Eagle: staying out of screen shares (test, Mac share watcher)
     this.stealth = new StealthManager({
       isMeetingActive: () => this.isMeetingActive,
       isUndetectable: () => this.isUndetectable,
@@ -563,7 +564,7 @@ export class AppState {
     // Workaround: Open the folder containing the downloaded update so user can install manually
     if (process.platform === 'darwin') {
       try {
-        // Get the downloaded update file path (e.g., .../Cueline-1.0.9-mac.zip)
+        // Get the downloaded update file path (e.g., .../Eagle-1.0.9-mac.zip)
         const updateFile = (autoUpdater as any).downloadedUpdateHelper?.file
         console.log('[AutoUpdater] Downloaded update file:', updateFile)
 
@@ -687,7 +688,7 @@ export class AppState {
         return;
       }
 
-      // Cueline: without headphones your mic also hears the other side through the speakers.
+      // Eagle: without headphones your mic also hears the other side through the speakers.
       // Drop mic text that is just an echo of what the other side said.
       if (speaker === 'interviewer') {
         this.echoFilter.noteOtherSide(segment.text, segment.isFinal);
@@ -1078,7 +1079,7 @@ export class AppState {
 
     this.isMeetingActive = true;
     this.isListeningPaused = false;
-    this.broadcast('cueline:listening', { paused: false });
+    this.broadcast('eagle:listening', { paused: false });
     this.echoFilter.reset();
     this.liveCall?.onMeetingStart();
     this.stealth?.onMeetingStart();
@@ -1138,7 +1139,7 @@ export class AppState {
     this.googleSTT?.stop();
     this.microphoneCapture?.stop();
     this.googleSTT_User?.stop();
-    this.broadcast('cueline:listening', { paused: true });
+    this.broadcast('eagle:listening', { paused: true });
     return true;
   }
 
@@ -1157,7 +1158,7 @@ export class AppState {
     } catch (err) {
       this.reportAudioIssue('Audio start', err as Error);
     }
-    this.broadcast('cueline:listening', { paused: false });
+    this.broadcast('eagle:listening', { paused: false });
     return false;
   }
 
@@ -1396,14 +1397,14 @@ export class AppState {
     return this.windowHelper
   }
 
-  /** Cueline: show audio and speech-to-text problems in the overlay instead of failing silently. */
+  /** Eagle: show audio and speech-to-text problems in the overlay instead of failing silently. */
   private lastAudioIssueAt = 0;
   private reportAudioIssue(source: string, err: unknown): void {
     const now = Date.now();
     if (now - this.lastAudioIssueAt < 3000) return; // don't flood the screen
     this.lastAudioIssueAt = now;
     const message = (err instanceof Error ? err.message : String(err || 'Unknown error')).slice(0, 300);
-    this.broadcast('cueline:audio-status', { level: 'error', source, message });
+    this.broadcast('eagle:audio-status', { level: 'error', source, message });
   }
 
   public getLiveCall(): LiveCallManager | null {
@@ -1639,7 +1640,7 @@ export class AppState {
     trayIcon.setTemplateImage(iconToUse.endsWith('Template.png'));
 
     this.tray = new Tray(trayIcon)
-    this.tray.setToolTip('Cueline') // This tooltip might also need update if we change global shortcut, but global shortcut is removed.
+    this.tray.setToolTip('Eagle') // This tooltip might also need update if we change global shortcut, but global shortcut is removed.
     this.updateTrayMenu();
 
     // Double-click to show window
@@ -1657,7 +1658,7 @@ export class AppState {
     console.log('[Main] updateTrayMenu called. Screenshot Accelerator:', screenshotAccel);
 
     // Update tooltip for verification
-    this.tray.setToolTip('Cueline');
+    this.tray.setToolTip('Eagle');
 
     // Helper to format accelerator for display (e.g. CommandOrControl+H -> Cmd+H)
     const formatAccel = (accel: string) => {
@@ -1677,7 +1678,7 @@ export class AppState {
 
     const contextMenu = Menu.buildFromTemplate([
       {
-        label: 'Show Cueline',
+        label: 'Show Eagle',
         click: () => {
           this.centerAndShowWindow()
         }
@@ -1844,7 +1845,7 @@ export class AppState {
   }
 
   private _applyDisguise(mode: 'terminal' | 'settings' | 'activity' | 'none'): void {
-    let appName = "Cueline";
+    let appName = APP_NAME;
     let iconPath = "";
 
     const isWin = process.platform === 'win32';
@@ -1888,11 +1889,11 @@ export class AppState {
         }
         break;
       case 'none':
-        appName = "Cueline";
+        appName = APP_NAME;
         if (isMac) {
           iconPath = app.isPackaged
-            ? path.join(process.resourcesPath, "cueline.icns")
-            : path.join(app.getAppPath(), "assets/cueline.icns");
+            ? path.join(process.resourcesPath, "eagle.icns")
+            : path.join(app.getAppPath(), "assets/eagle.icns");
         } else if (isWin) {
           iconPath = app.isPackaged
             ? path.join(process.resourcesPath, "assets/icons/win/icon.ico")
@@ -1924,7 +1925,7 @@ export class AppState {
     // 3. Update App User Model ID (Windows Taskbar grouping)
     if (isWin) {
       // Use unique AUMID per disguise to avoid grouping with the real app
-      app.setAppUserModelId(`com.cueline.assistant.${mode}`);
+      app.setAppUserModelId(`com.eagle.assistant.${mode}`);
     }
 
     // 4. Update Icons
@@ -2022,6 +2023,7 @@ export class AppState {
 async function initializeApp() {
   // 2. Wait for app to be ready
   await app.whenReady()
+  showAppName()
 
   // 3. Initialize Managers
   // Initialize CredentialsManager and load keys explicitly

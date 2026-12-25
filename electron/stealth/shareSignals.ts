@@ -1,13 +1,13 @@
 // Mac: tells from the list of on-screen windows whether a screen share is running.
 //
 // On macOS 15 and newer, apps that capture the whole screen with ScreenCaptureKit (new
-// Teams, Zoom, QuickTime) also capture Cueline, and there is no public way to stop that.
+// Teams, Zoom, QuickTime) also capture Eagle, and there is no public way to stop that.
 // What we can do is notice that a share started and get out of the way.
 //
 // Two kinds of signal:
 //   1. Built-in: window titles that sharing apps commonly show ("is sharing your screen",
 //      "Stop sharing", share toolbars).
-//   2. Learned: the user starts a share once while Cueline watches; any window that
+//   2. Learned: the user starts a share once while Eagle watches; any window that
 //      appears only while sharing becomes a signal for this Mac and this meeting app.
 
 export interface WindowInfo {
@@ -51,7 +51,7 @@ function counts(list: WindowInfo[], ownPid: number): Map<string, number> {
 
 /**
  * Windows that are there in every sample taken while sharing, more often than in any
- * sample taken before. Cueline's own windows (ownPid) are ignored.
+ * sample taken before. Eagle's own windows (ownPid) are ignored.
  */
 export function learnSignatures(before: WindowInfo[][], during: WindowInfo[][], ownPid: number): ShareSignature[] {
     if (!before.length || !during.length) return [];

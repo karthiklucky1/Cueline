@@ -23,21 +23,21 @@ interface FeatureSlide {
 const FEATURES: FeatureSlide[] = [
     {
         id: 'auto_detect',
-        headline: 'Coming to Cueline',
+        headline: 'Coming to Eagle',
         subtitle: 'Questions caught on their own',
         bullets: ['Spoken cues like "I put it in the chat"', 'New chat messages and shared screens', 'No key to press during the call'],
         type: 'feature',
     },
     {
         id: 'short_answers',
-        headline: 'Coming to Cueline',
+        headline: 'Coming to Eagle',
         subtitle: 'Cue lines, not scripts',
         bullets: ['Two short paragraphs per answer', 'Key words in bold to glance at', 'Built from your resume and real stories'],
         type: 'feature',
     },
     {
         id: 'prep_mode',
-        headline: 'Coming to Cueline',
+        headline: 'Coming to Eagle',
         subtitle: 'Prep mode before the call',
         bullets: ['Research the company and role', 'You approve every fact first'],
         type: 'feature',

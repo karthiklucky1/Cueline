@@ -129,7 +129,7 @@ export function initializeIpcHandlers(appState: AppState): void {
       } else if (
         overlayWin && !overlayWin.isDestroyed() && overlayWin.webContents.id === senderWebContents.id
       ) {
-        // CuelineInterface logic - Resize ONLY the overlay window using dedicated method
+        // EagleInterface logic - Resize ONLY the overlay window using dedicated method
         appState.getWindowHelper().setOverlayDimensions(width, height)
       }
     }
@@ -251,7 +251,7 @@ export function initializeIpcHandlers(appState: AppState): void {
   });
 
 
-  // Generate suggestion from transcript - Cueline-style text-only reasoning
+  // Generate suggestion from transcript - Eagle-style text-only reasoning
   safeHandle("generate-suggestion", async (event, context: string, lastQuestion: string) => {
     try {
       const suggestion = await appState.processingHelper.getLLMHelper().generateSuggestion(context, lastQuestion)
@@ -1263,7 +1263,7 @@ export function initializeIpcHandlers(appState: AppState): void {
       // Close the selector window if open
       appState.modelSelectorWindowHelper.hideWindow();
 
-      // Broadcast to all windows so CuelineInterface can update its selector (session-only update)
+      // Broadcast to all windows so EagleInterface can update its selector (session-only update)
       BrowserWindow.getAllWindows().forEach(win => {
         if (!win.isDestroyed()) {
           win.webContents.send('model-changed', modelId);
@@ -1294,7 +1294,7 @@ export function initializeIpcHandlers(appState: AppState): void {
       // Close the selector window if open
       appState.modelSelectorWindowHelper.hideWindow();
 
-      // Broadcast to all windows so CuelineInterface can update its selector
+      // Broadcast to all windows so EagleInterface can update its selector
       BrowserWindow.getAllWindows().forEach(win => {
         if (!win.isDestroyed()) {
           win.webContents.send('model-changed', modelId);
@@ -1380,9 +1380,9 @@ export function initializeIpcHandlers(appState: AppState): void {
     }
   });
 
-  // Cueline top bar: pause / continue listening without ending the session
-  safeHandle("cueline:pause-listening", async () => appState.pauseListening());
-  safeHandle("cueline:resume-listening", async () => appState.resumeListening());
+  // Eagle top bar: pause / continue listening without ending the session
+  safeHandle("eagle:pause-listening", async () => appState.pauseListening());
+  safeHandle("eagle:resume-listening", async () => appState.resumeListening());
 
   safeHandle("end-meeting", async () => {
     try {
@@ -1891,15 +1891,15 @@ export function initializeIpcHandlers(appState: AppState): void {
   // ==========================================
   // Profile Engine IPC Handlers
   // ==========================================
-  // Cueline: Natively's profile engine is a closed paid module. When it's absent,
-  // use Cueline's open ProfileStore (resume + job description as plain text).
+  // Eagle: Natively's profile engine is a closed paid module. When it's absent,
+  // use Eagle's open ProfileStore (resume + job description as plain text).
   const premiumAvailable = (() => {
     try { require.resolve('../premium/electron/services/LicenseManager'); return true; } catch { return false; }
   })();
   const openProfile = () => ProfileStore.getInstance();
 
-  // Cueline: paste resume or JD text with a title, instead of choosing a file
-  safeHandle("cueline:profile-add-text", async (_, kind: 'resume' | 'jd', title: string, text: string) => {
+  // Eagle: paste resume or JD text with a title, instead of choosing a file
+  safeHandle("eagle:profile-add-text", async (_, kind: 'resume' | 'jd', title: string, text: string) => {
     return openProfile().addText(kind, title, text);
   });
 
@@ -2054,7 +2054,7 @@ export function initializeIpcHandlers(appState: AppState): void {
   });
 
   safeHandle("profile:research-company", async (_, companyName: string) => {
-    if (!premiumAvailable) return { success: false, error: "Company research isn't in Cueline yet." };
+    if (!premiumAvailable) return { success: false, error: "Company research isn't in Eagle yet." };
     try {
       // Premium gate
       const { LicenseManager } = require('../premium/electron/services/LicenseManager');

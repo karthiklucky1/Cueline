@@ -60,7 +60,7 @@ interface Message {
     skipOf?: string;
 }
 
-/** Cueline: one question and its answer, shown one at a time in the answer column. */
+/** Eagle: one question and its answer, shown one at a time in the answer column. */
 interface AnswerCard {
     id: string;
     question?: string;
@@ -69,31 +69,31 @@ interface AnswerCard {
     body: Message[];
 }
 
-interface CuelineInterfaceProps {
+interface EagleInterfaceProps {
     onEndMeeting?: () => void;
 }
 
 // onEndMeeting is no longer used here: ending keeps the top bar (see handleEndSession)
-const CuelineInterface: React.FC<CuelineInterfaceProps> = () => {
+const EagleInterface: React.FC<EagleInterfaceProps> = () => {
     const [isExpanded, setIsExpanded] = useState(true);
-    // Cueline: Minimize (isExpanded) only folds the panel; the top bar stays. ⌘B hides the whole window.
+    // Eagle: Minimize (isExpanded) only folds the panel; the top bar stays. ⌘B hides the whole window.
     const [windowShown, setWindowShown] = useState(true);
     const [inputValue, setInputValue] = useState('');
     const { shortcuts, isShortcutPressed } = useShortcuts();
     const [messages, setMessages] = useState<Message[]>([]);
     const [isConnected, setIsConnected] = useState(false);
     const [isProcessing, setIsProcessing] = useState(false);
-    // Cueline live call: overlay ignores the mouse while click-through is on
+    // Eagle live call: overlay ignores the mouse while click-through is on
     const [clickThrough, setClickThrough] = useState(false);
-    // Cueline: audio problems shown on screen, and whether the other side has been heard yet
+    // Eagle: audio problems shown on screen, and whether the other side has been heard yet
     const [audioIssue, setAudioIssue] = useState<{ source: string; message: string } | null>(null);
     const [heardOtherSide, setHeardOtherSide] = useState(false);
-    // Cueline: left column — both speakers, merged into turns
+    // Eagle: left column — both speakers, merged into turns
     const [conversation, setConversation] = useState<ConversationLine[]>([]);
-    // Cueline practice mode: the computer reads interview questions aloud
+    // Eagle practice mode: the computer reads interview questions aloud
     const [practice, setPractice] = useState<{ running: boolean; index?: number; total?: number; expect?: string; finished?: boolean; summary?: { total: number; heard: number; rightType: number; answered: number; echoLeaks: number; speed?: 'normal' | 'double' | 'off' }; report?: string }>({ running: false });
     const [reportCopied, setReportCopied] = useState(false);
-    // Cueline top bar and answer column
+    // Eagle top bar and answer column
     const [listeningPaused, setListeningPaused] = useState(false);
     const [sessionEnded, setSessionEnded] = useState(false);
     const [viewIndex, setViewIndex] = useState<number | null>(null); // null = newest answer
@@ -211,7 +211,7 @@ const CuelineInterface: React.FC<CuelineInterfaceProps> = () => {
 
                 // Send exact dimensions to Electron
                 // Removed buffer to ensure tight fit
-                console.log('[CuelineInterface] ResizeObserver:', Math.ceil(rect.width), Math.ceil(rect.height));
+                console.log('[EagleInterface] ResizeObserver:', Math.ceil(rect.width), Math.ceil(rect.height));
                 window.electronAPI?.updateContentDimensions({
                     width: Math.ceil(rect.width),
                     height: Math.ceil(rect.height)
@@ -300,7 +300,7 @@ const CuelineInterface: React.FC<CuelineInterfaceProps> = () => {
     useEffect(() => {
         if (!window.electronAPI?.onSessionReset) return;
         const unsubscribe = window.electronAPI.onSessionReset(() => {
-            console.log('[CuelineInterface] Resetting session state...');
+            console.log('[EagleInterface] Resetting session state...');
             setMessages([]);
             setConversation([]);
             setViewIndex(null);
@@ -351,7 +351,7 @@ const CuelineInterface: React.FC<CuelineInterfaceProps> = () => {
 
         // Real-time Transcripts
         cleanups.push(window.electronAPI.onNativeAudioTranscript((transcript) => {
-            // Cueline: keep the two-column conversation view up to date for both speakers
+            // Eagle: keep the two-column conversation view up to date for both speakers
             const words = (transcript.text || '').trim();
             if (words) {
                 const speaker: 'them' | 'you' = transcript.speaker === 'interviewer' ? 'them' : 'you';
@@ -434,7 +434,7 @@ const CuelineInterface: React.FC<CuelineInterfaceProps> = () => {
             }
         }));
 
-        // Cueline auto-answer: show what triggered it, then the answer streams in below
+        // Eagle auto-answer: show what triggered it, then the answer streams in below
         cleanups.push(window.electronAPI.onAutoAnswer((info) => {
             setIsExpanded(true);
             setWindowShown(true);
@@ -975,7 +975,7 @@ const CuelineInterface: React.FC<CuelineInterfaceProps> = () => {
             setManualTranscript('');  // Clear live preview
 
             // Send manual finalization signal to STT Providers
-            window.electronAPI.finalizeMicSTT().catch(err => console.error('[CuelineInterface] Failed to send finalizeMicSTT:', err));
+            window.electronAPI.finalizeMicSTT().catch(err => console.error('[EagleInterface] Failed to send finalizeMicSTT:', err));
 
             const currentAttachments = attachedContext;
             setAttachedContext([]); // Clear context immediately on send
@@ -1316,7 +1316,7 @@ Provide only the answer, nothing else.`;
 
             return (
                 <div>
-                    {/* Cueline: no "Say this" box; the answer column header already says what this is */}
+                    {/* Eagle: no "Say this" box; the answer column header already says what this is */}
                     <div className="text-slate-100 text-[13.5px] leading-[1.6]">
                         {parts.map((part, i) => {
                             if (part.startsWith('```')) {
@@ -1588,7 +1588,7 @@ Provide only the answer, nothing else.`;
         return () => window.removeEventListener('keydown', handleGeneralKeyDown);
     }, [isShortcutPressed]);
 
-    // ---- Cueline: answers as cards, one shown at a time ----
+    // ---- Eagle: answers as cards, one shown at a time ----
     const cards = useMemo<AnswerCard[]>(() => {
         const out: AnswerCard[] = [];
         for (const m of messages) {
@@ -1650,7 +1650,7 @@ Provide only the answer, nothing else.`;
         try {
             await window.electronAPI.endMeeting();
         } catch (e) {
-            console.error('[CuelineInterface] End session failed:', e);
+            console.error('[EagleInterface] End session failed:', e);
         }
     };
 
@@ -1672,7 +1672,7 @@ Provide only the answer, nothing else.`;
         try {
             setListeningPaused(listeningPaused ? await window.electronAPI.resumeListening() : await window.electronAPI.pauseListening());
         } catch (e) {
-            console.error('[CuelineInterface] Pause/continue failed:', e);
+            console.error('[EagleInterface] Pause/continue failed:', e);
         }
     };
 
@@ -1750,7 +1750,7 @@ Provide only the answer, nothing else.`;
                 </div>
             )}
 
-            {/* Cueline: the panel. Minimize keeps only the top bar (listening goes on). */}
+            {/* Eagle: the panel. Minimize keeps only the top bar (listening goes on). */}
             <AnimatePresence>
                 {isExpanded && !sessionEnded && (
                     <motion.div
@@ -2005,4 +2005,4 @@ Provide only the answer, nothing else.`;
     );
 };
 
-export default CuelineInterface;
+export default EagleInterface;
