@@ -51,7 +51,7 @@ export class Meeting {
             tell: news => tell('answer', news),
             failed: problem => this.live.practiceAiError(problem),
         });
-        this.saver = new MeetingSaver(meetings(), ai, () => tell('meetingsUpdated'));
+        this.saver = new MeetingSaver(meetings(), ai, () => tell('meetingsUpdated'), () => savedBackground.profile());
 
         this.stealth = new StealthManager({
             isMeetingActive: () => this.active,

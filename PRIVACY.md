@@ -26,7 +26,8 @@ You can delete a meeting in the app. To delete everything, delete the app's fold
 ## Permissions
 
 - **Microphone:** to hear you.
-- **Screen recording:** to hear the other side on a Mac, and for screenshots and chat watching.
+- **System audio recording (Mac):** to hear the other side. macOS before 14.2 has no such permission and asks for screen recording.
+- **Screen recording:** for screenshots, chat watching and questions about your screen.
 
 Tell the people in your meetings that you transcribe them where the law asks for it.
 

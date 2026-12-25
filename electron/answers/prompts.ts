@@ -94,7 +94,8 @@ Reply with one JSON object and nothing around it:
 - overview: one or two sentences on what the meeting was for and how it ended.
 - keyPoints: 3 to 6 short, specific points. Fewer if little was said.
 - actionItems: things someone agreed to do or was asked to do, with the person and the date when they were said. Use [] when there are none.
-- Plain, factual wording, in the language of the meeting.`,
+- Plain, factual wording, in the language of the meeting.
+- The user's resume may follow. Use it only to put right a name or number that was clearly misheard, such as "four minutes of experience". If it doesn't help, leave that detail out. Don't mention mishearing, and don't add anything from the resume that wasn't talked about.`,
 
     memory: `The user asks about their own past meetings. Answer from the meeting material you get.
 

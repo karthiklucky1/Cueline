@@ -13,6 +13,13 @@ export interface PracticeQuestion {
     waitSeconds: number;
 }
 
+const QUIET_MS = 3000;
+const LONGEST_EXTRA_MS = 60_000;
+
+/** Whether the next question should wait, because the person is still saying their answer. */
+export const stillAnswering = (lastWordAt: number, waitingSince: number, now: number): boolean =>
+    now - lastWordAt < QUIET_MS && now - waitingSince < LONGEST_EXTRA_MS;
+
 export const PRACTICE_QUESTIONS: PracticeQuestion[] = [
     { text: 'Hi, thanks for joining us today. To start, tell me about yourself.', expect: 'About you', waitSeconds: 16 },
     { text: 'Tell me about a time you had a conflict with a teammate. How did you handle it?', expect: 'Behavioral', waitSeconds: 18 },

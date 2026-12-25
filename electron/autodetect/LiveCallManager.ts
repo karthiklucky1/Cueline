@@ -10,7 +10,7 @@ import { app, type BrowserWindow } from 'electron';
 import path from 'path';
 import { spawn, ChildProcess } from 'child_process';
 import fs from 'fs';
-import { PRACTICE_QUESTIONS } from './practiceQuestions';
+import { PRACTICE_QUESTIONS, stillAnswering } from './practiceQuestions';
 import { PracticeRecorder } from './practiceReport';
 import { appSettings } from '../storage/settings';
 import { AutoAnswerController, AutoTrigger, AutoSkip, TranscriptInput } from './AutoAnswerController';
@@ -67,6 +67,7 @@ export class LiveCallManager {
     private practiceChild: ChildProcess | null = null;
     private practiceWake: (() => void) | null = null;
     private practiceRec: PracticeRecorder | null = null;
+    private myLastWordAt = 0;
 
     constructor(private readonly host: LiveCallHost) {
         this.controller = new AutoAnswerController(t => void this.runTrigger(t), s => this.onSkip(s));
@@ -170,6 +171,8 @@ export class LiveCallManager {
                 if (run !== this.practiceRun) return;
                 rec.speechEnded();
                 await this.pause(q.waitSeconds * 1000);
+                const since = Date.now();
+                while (run === this.practiceRun && stillAnswering(this.myLastWordAt, since, Date.now())) await this.pause(500);
             }
             if (run === this.practiceRun) {
                 this.practiceRun++;
@@ -243,6 +246,7 @@ export class LiveCallManager {
     }
 
     onTranscript(segment: TranscriptInput): void {
+        if (segment.speaker === 'user') this.myLastWordAt = Date.now();
         this.controller.onTranscript(segment);
     }
 

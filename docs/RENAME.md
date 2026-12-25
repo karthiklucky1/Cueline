@@ -25,7 +25,7 @@ import in `electron/main.ts`.
 
 ## After updating on a Mac
 
-- macOS sees Eagle as a new app, so it asks for Microphone and Screen Recording again.
+- macOS sees Eagle as a new app, so it asks for its permissions again.
 - It may ask to use `cueline Safe Storage` from the Keychain. That is your own
   saved keys; choose Always Allow.
 - If "Open when you log in" was on, turn it on again in Eagle.

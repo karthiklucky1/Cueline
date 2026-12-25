@@ -101,7 +101,7 @@ Windows.
   2004 or later.
 - **Linux:** not supported yet. The native module has no system-audio capture
   for Linux, so it doesn't compile there.
-- **macOS:** grant Microphone and Screen Recording permission on first run.
+- **macOS:** allow Microphone and System Audio Recording when asked. Screen Recording is only for screenshots and chat watching.
   Test screen-share hiding on a real call; recent macOS versions capture
   screens differently and it may not hold.
 

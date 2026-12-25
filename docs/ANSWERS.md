@@ -40,3 +40,8 @@ Code: `electron/answers`. This part is our own; no Natively code is left in it.
 - New task: add its name to `TASKS` and its text to `JOBS`.
 - Tests: `tests/answers.test.ts`. They check what is sent, not how good the AI's
   answers are. Use practice mode with a real key for that.
+
+## Notes and practice
+
+- Notes get the saved resume too, only to put right a name or number that was clearly misheard.
+- In practice mode the next question waits until you have been quiet for 3 seconds, up to a minute extra.

@@ -26,6 +26,8 @@ export class MeetingSaver {
         private readonly ai: MeetingWriter,
         /** The list of meetings changed. */
         private readonly changed: () => void,
+        /** What the person saved about themselves, to put right what was misheard. */
+        private readonly aboutPerson: () => string = () => '',
     ) {}
 
     /** Resolves when the words are saved. `notes` resolves when the rest is written too. */
@@ -64,7 +66,7 @@ export class MeetingSaver {
                 this.store.finish(id, {});
             } else {
                 const text = plainText(lines);
-                const notes = parseMeetingNotes(await this.ai.write(taskPrompt('notes'), middleOut(text, NOTES_CHARS)));
+                const notes = parseMeetingNotes(await this.ai.write([taskPrompt('notes'), this.aboutPerson()].filter(Boolean).join('\n\n'), middleOut(text, NOTES_CHARS)));
                 if (!notes) throw new Error('The notes came back in a form that could not be read.');
                 if (needsName(meeting, usual)) {
                     // A meeting with notes but without a good name is still fine
