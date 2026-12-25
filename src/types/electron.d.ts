@@ -1,4 +1,19 @@
-export interface CuelineLiveSettings {
+/** A document used in answers, or prep notes. `text` is only there for drafts. */
+export interface EagleDocument {
+  id: string
+  name: string
+  kind: 'file' | 'prep'
+  status: 'draft' | 'approved'
+  enabled: boolean
+  chars: number
+  text?: string
+  sources?: Array<{ title: string; url: string }>
+  suggestionsHtml?: string
+  addedAt: string
+}
+
+export interface EagleLiveSettings {
+  meetingType: 'interview' | 'coding' | 'presentation' | 'board'
   autoAnswer: boolean
   autoPopup: boolean
   overlayOpacity: number
@@ -190,13 +205,20 @@ export interface ElectronAPI {
   flushDatabase: () => Promise<{ success: boolean }>;
 
   profileAddText: (kind: 'resume' | 'jd', title: string, text: string) => Promise<{ success: boolean; error?: string }>
-  // Cueline live-call features
-  getLiveSettings: () => Promise<CuelineLiveSettings>
-  setLiveSetting: (key: keyof CuelineLiveSettings, value: any) => Promise<CuelineLiveSettings>
+  // Eagle live-call features
+  getLiveSettings: () => Promise<EagleLiveSettings>
+  documentsList: () => Promise<EagleDocument[]>
+  documentsAdd: () => Promise<{ success: boolean; error?: string }>
+  documentsEnable: (id: string, enabled: boolean) => Promise<{ success: boolean; error?: string }>
+  documentsRemove: (id: string) => Promise<{ success: boolean; error?: string }>
+  prepResearch: (topic: string) => Promise<{ success: boolean; error?: string }>
+  prepApprove: (id: string, text: string) => Promise<{ success: boolean; error?: string }>
+  shortAnswer: () => Promise<{ ok: boolean; error?: string }>
+  setLiveSetting: (key: keyof EagleLiveSettings, value: any) => Promise<EagleLiveSettings>
   pickChatArea: () => Promise<boolean>
   chatAreaPicked: (rect: { x: number; y: number; width: number; height: number }) => void
   chatAreaCancelled: () => void
-  onLiveSettings: (callback: (settings: CuelineLiveSettings) => void) => () => void
+  onLiveSettings: (callback: (settings: EagleLiveSettings) => void) => () => void
   onAutoAnswer: (callback: (info: { kind: 'question' | 'chat' | 'screen'; question: string; qtype?: string; preview?: string }) => void) => () => void
   onAutoSkip: (callback: (info: { question: string; previous: string }) => void) => () => void
   onAudioStatus: (callback: (status: { level: 'error'; source: string; message: string }) => void) => () => void

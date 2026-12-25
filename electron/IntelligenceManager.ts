@@ -142,8 +142,8 @@ export class IntelligenceManager extends EventEmitter {
         this.engine.cancelWhatToSay();
     }
 
-    async runWhatShouldISay(question?: string, confidence?: number, imagePaths?: string[], screenHint?: string): Promise<string | null> {
-        return this.engine.runWhatShouldISay(question, confidence, imagePaths, screenHint);
+    async runWhatShouldISay(question?: string, confidence?: number, imagePaths?: string[], screenHint?: string, short?: boolean): Promise<string | null> {
+        return this.engine.runWhatShouldISay(question, confidence, imagePaths, screenHint, short);
     }
 
     async runFollowUp(intent: string, userRequest?: string): Promise<string | null> {

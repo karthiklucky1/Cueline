@@ -1,4 +1,4 @@
-// Decides when Cueline answers on its own during a call.
+// Decides when Eagle answers on its own during a call.
 //
 // - Waits for the interviewer to pause after a question, then fires once.
 // - If they keep talking after a short pause, it waits again and uses the full text.

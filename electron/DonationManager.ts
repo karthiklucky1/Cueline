@@ -46,7 +46,7 @@ export class DonationManager {
     }
 
     public shouldShowToaster(): boolean {
-        // Cueline has no donation prompt.
+        // Eagle has no donation prompt.
         return false;
         const state = this.getDonationState();
 

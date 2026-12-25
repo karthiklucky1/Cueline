@@ -6,7 +6,7 @@ import path from 'path';
 let NativeModule: any = null;
 
 try {
-    NativeModule = require('cueline-audio');
+    NativeModule = require('eagle-audio');
 } catch (e) {
     console.error('[MicrophoneCapture] Failed to load native module:', e);
 }

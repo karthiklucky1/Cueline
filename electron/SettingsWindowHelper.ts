@@ -18,7 +18,9 @@ export class SettingsWindowHelper {
     }
 
     public setWindowDimensions(win: BrowserWindow, width: number, height: number): void {
-        if (!win || win.isDestroyed() || !win.isVisible()) return
+        // The window is created hidden and reports its height once, before it is ever shown,
+        // so a hidden window must be resized too. Otherwise the lower rows are cut off.
+        if (!win || win.isDestroyed()) return
 
         const currentBounds = win.getBounds()
         // Only update if dimensions actually change (avoid infinite loops)
@@ -172,7 +174,7 @@ export class SettingsWindowHelper {
         if (process.platform === "darwin") {
             this.settingsWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
             this.settingsWindow.setHiddenInMissionControl(true)
-            // Cueline: with Undetectable on, the overlay sits at the top "screen-saver" level, so this
+            // Eagle: with Undetectable on, the overlay sits at the top "screen-saver" level, so this
             // pop-up has to sit there too or it would open behind the overlay
             this.settingsWindow.setAlwaysOnTop(true, this.contentProtection ? "screen-saver" : "floating")
         }

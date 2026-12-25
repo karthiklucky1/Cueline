@@ -11,6 +11,7 @@ import { analytics } from '../lib/analytics/analytics.service';
 import { AboutSection } from './AboutSection';
 import { AIProvidersSettings } from './settings/AIProvidersSettings';
 import PasteTextPanel from './settings/PasteTextPanel';
+import DocumentsSection from './settings/DocumentsSection';
 import ScreenShareSection from './settings/ScreenShareSection';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useShortcuts } from '../hooks/useShortcuts';
@@ -1008,7 +1009,7 @@ const SettingsOverlay: React.FC<SettingsOverlayProps> = ({ isOpen, onClose, init
                                     onClick={() => window.electronAPI.quitApp()}
                                     className="w-full text-left px-3 py-2 rounded-lg text-sm font-medium text-red-400 hover:bg-red-500/10 transition-colors flex items-center gap-3"
                                 >
-                                    <LogOut size={16} /> Quit Cueline
+                                    <LogOut size={16} /> Quit Eagle
                                 </button>
                                 <button onClick={onClose} className="group mt-2 w-full text-left px-3 py-2 rounded-lg text-sm font-medium text-text-secondary hover:text-text-primary hover:bg-bg-item-active/50 transition-colors flex items-center gap-3">
                                     <X size={18} className="group-hover:text-red-500 transition-colors" /> Close
@@ -1047,7 +1048,7 @@ const SettingsOverlay: React.FC<SettingsOverlayProps> = ({ isOpen, onClose, init
                                                     <h3 className="text-lg font-bold text-text-primary">{isUndetectable ? 'Undetectable' : 'Detectable'}</h3>
                                                 </div>
                                                 <p className="text-xs text-text-secondary">
-                                                    Cueline is currently {isUndetectable ? 'undetectable' : 'detectable'} by screen-sharing. <button className="text-amber-400 hover:underline">Supported apps here</button>
+                                                    Eagle is currently {isUndetectable ? 'undetectable' : 'detectable'} by screen-sharing. <button className="text-amber-400 hover:underline">Supported apps here</button>
                                                 </p>
                                             </div>
                                             <div
@@ -1064,12 +1065,12 @@ const SettingsOverlay: React.FC<SettingsOverlayProps> = ({ isOpen, onClose, init
                                             </div>
                                         </div>
 
-                                        {/* Cueline: screen-share test and Mac auto-hide */}
+                                        {/* Eagle: screen-share test and Mac auto-hide */}
                                         <ScreenShareSection />
 
                                         <div>
                                             <h3 className="text-lg font-bold text-text-primary mb-1">General settings</h3>
-                                            <p className="text-xs text-text-secondary mb-2">Customize how Cueline works for you</p>
+                                            <p className="text-xs text-text-secondary mb-2">Customize how Eagle works for you</p>
 
                                             <div className="space-y-4">
                                                 {/* Open at Login */}
@@ -1079,8 +1080,8 @@ const SettingsOverlay: React.FC<SettingsOverlayProps> = ({ isOpen, onClose, init
                                                             <Power size={20} />
                                                         </div>
                                                         <div>
-                                                            <h3 className="text-sm font-bold text-text-primary">Open Cueline when you log in</h3>
-                                                            <p className="text-xs text-text-secondary mt-0.5">Cueline will open automatically when you log in to your computer</p>
+                                                            <h3 className="text-sm font-bold text-text-primary">Open Eagle when you log in</h3>
+                                                            <p className="text-xs text-text-secondary mt-0.5">Eagle will open automatically when you log in to your computer</p>
                                                         </div>
                                                     </div>
                                                     <div
@@ -1128,7 +1129,7 @@ const SettingsOverlay: React.FC<SettingsOverlayProps> = ({ isOpen, onClose, init
                                                         </div>
                                                         <div>
                                                             <h3 className="text-sm font-bold text-text-primary">Theme</h3>
-                                                            <p className="text-xs text-text-secondary mt-0.5">Customize how Cueline looks on your device</p>
+                                                            <p className="text-xs text-text-secondary mt-0.5">Customize how Eagle looks on your device</p>
                                                         </div>
                                                     </div>
 
@@ -1225,7 +1226,7 @@ const SettingsOverlay: React.FC<SettingsOverlayProps> = ({ isOpen, onClose, init
                                                         <div>
                                                             <h3 className="text-sm font-bold text-text-primary">Version</h3>
                                                             <p className="text-xs text-text-secondary mt-0.5">
-                                                                You are currently using Cueline version {packageJson.version}
+                                                                You are currently using Eagle version {packageJson.version}
                                                             </p>
                                                         </div>
                                                     </div>
@@ -1293,7 +1294,7 @@ const SettingsOverlay: React.FC<SettingsOverlayProps> = ({ isOpen, onClose, init
                                                 <h3 className="text-lg font-bold text-text-primary">Process Disguise</h3>
                                             </div>
                                             <p className="text-xs text-text-secondary">
-                                                Disguise Cueline as another application to prevent detection during screen sharing.
+                                                Disguise Eagle as another application to prevent detection during screen sharing.
                                                 <span className="block mt-1 text-text-tertiary">
                                                     Select a disguise to be automatically applied when Undetectable mode is on.
                                                 </span>
@@ -1352,7 +1353,7 @@ const SettingsOverlay: React.FC<SettingsOverlayProps> = ({ isOpen, onClose, init
                                             </div>
                                         </div>
                                         <p className="text-xs text-text-secondary mb-2">
-                                            Upload your resume and the job description. Cueline adds them to every answer, so answers use your real experience. They stay on this computer.
+                                            Upload your resume and the job description. Eagle adds them to every answer, so answers use your real experience. They stay on this computer.
                                         </p>
                                     </div>
 
@@ -1374,7 +1375,7 @@ const SettingsOverlay: React.FC<SettingsOverlayProps> = ({ isOpen, onClose, init
                                                                 {profileData?.identity?.name || 'Identity Node Inactive'}
                                                             </h4>
                                                             <p className="text-xs text-text-secondary mt-0.5 tracking-wide">
-                                                                {profileData?.identity?.email || 'Upload a resume to begin mapping.'}
+                                                                {profileData?.identity?.email || (profileStatus.hasProfile ? 'Resume added' : 'Add your resume to start.')}
                                                             </p>
                                                         </div>
                                                     </div>
@@ -1423,10 +1424,10 @@ const SettingsOverlay: React.FC<SettingsOverlayProps> = ({ isOpen, onClose, init
                                             <div className="p-5 pt-0 mt-auto">
                                                 <div className="flex items-center justify-between bg-bg-item-surface dark:bg-[#1A1A1A] border border-border-subtle py-4 px-6 rounded-2xl shadow-sm">
                                                     <div className="flex flex-col items-center justify-center flex-1">
-                                                        <span className="text-[20px] font-bold text-text-primary tracking-tight leading-none mb-1">{profileData?.experienceCount || 0}</span>
+                                                        <span className="text-[20px] font-bold text-text-primary tracking-tight leading-none mb-1">{profileData?.experienceYears || 0}</span>
                                                         <div className="flex items-center gap-1.5">
                                                             <div className="w-1.5 h-1.5 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.4)]" />
-                                                            <span className="text-[10px] font-semibold text-text-secondary uppercase tracking-widest">Experience</span>
+                                                            <span className="text-[10px] font-semibold text-text-secondary uppercase tracking-widest">Years of work</span>
                                                         </div>
                                                     </div>
 
@@ -1721,6 +1722,8 @@ const SettingsOverlay: React.FC<SettingsOverlayProps> = ({ isOpen, onClose, init
                                         </div>
                                     </div>
 
+                                    <DocumentsSection />
+
                                     {/* Company Research Section */}
                                     {profileData?.hasActiveJD && profileData?.activeJD?.company && (
                                         <div className="mt-5">
@@ -1836,7 +1839,7 @@ const SettingsOverlay: React.FC<SettingsOverlayProps> = ({ isOpen, onClose, init
                                     <div className="flex items-start justify-between">
                                         <div>
                                             <h3 className="text-lg font-bold text-text-primary mb-1">Keyboard shortcuts</h3>
-                                            <p className="text-xs text-text-secondary">Cueline works with these easy to remember commands.</p>
+                                            <p className="text-xs text-text-secondary">Eagle works with these easy to remember commands.</p>
                                         </div>
                                         <button
                                             onClick={resetShortcuts}

@@ -8,7 +8,7 @@
  * It exists solely to estimate total install counts for the open-source project.
  *
  * WHAT IS SENT (exactly):
- * - "app": "cueline" (hardcoded app identifier)
+ * - "app": "eagle" (hardcoded app identifier)
  * - "install_id": A random UUID generated once per install (NOT tied to user/hardware)
  * - "version": The app version from package.json
  * - "platform": "darwin" | "win32" | "linux"
@@ -45,7 +45,7 @@ import { v4 as uuidv4 } from 'uuid';
  * Anonymous install ping endpoint.
  * Replace this URL with your actual Cloudflare Worker endpoint.
  */
-// Cueline sends no install ping. Left empty on purpose.
+// Eagle sends no install ping. Left empty on purpose.
 const INSTALL_PING_URL = '';
 
 // Local storage paths (inside user data directory)
@@ -138,7 +138,7 @@ export async function sendAnonymousInstallPing(): Promise<void> {
         const platform = process.platform; // 'darwin' | 'win32' | 'linux'
 
         const payload = {
-            app: 'cueline',
+            app: 'eagle',
             install_id: installId,
             version: version,
             platform: platform

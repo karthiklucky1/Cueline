@@ -51,11 +51,11 @@ test("no verdict when the unprotected window isn't in the picture (no permission
 
 const win = (owner: string, name: string, layer = 0, pid = 100): WindowInfo => ({ owner, name, layer, pid });
 
-test('built-in share titles are recognised, Cueline itself is ignored', () => {
+test('built-in share titles are recognised, Eagle itself is ignored', () => {
     assert.equal(detectShare([win('Google Chrome', 'meet.google.com is sharing your screen.')], [], 1).sharing, true);
     assert.equal(detectShare([win('zoom.us', 'Stop Share')], [], 1).sharing, true);
     assert.equal(detectShare([win('Microsoft Teams', 'Chat | Microsoft Teams')], [], 1).sharing, false);
-    assert.equal(detectShare([win('Cueline', 'Stop sharing', 0, 1)], [], 1).sharing, false, 'own pid');
+    assert.equal(detectShare([win('Eagle', 'Stop sharing', 0, 1)], [], 1).sharing, false, 'own pid');
 });
 
 test('learning picks up only what appears while sharing', () => {

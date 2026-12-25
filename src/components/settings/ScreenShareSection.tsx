@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { MonitorX, Copy, Check, Loader2 } from 'lucide-react';
 
-// Cueline: staying out of screen shares. A test you can run in 5 seconds, and on the Mac the
+// Eagle: staying out of screen shares. A test you can run in 5 seconds, and on the Mac the
 // "hide while I share" switch with a learn step.
 
 type StealthInfo = Awaited<ReturnType<typeof window.electronAPI.stealthGet>>;
@@ -56,7 +56,7 @@ export default function ScreenShareSection() {
             const r = await window.electronAPI.shareLearnFinish();
             setLearnStep('idle');
             setLearnMsg(r.ok
-                ? `Learned. Cueline will now hide when it sees: ${(r.learned || []).map(s => s.label).join('; ')}. You can stop sharing.`
+                ? `Learned. Eagle will now hide when it sees: ${(r.learned || []).map(s => s.label).join('; ')}. You can stop sharing.`
                 : r.error || 'Nothing learned.');
             refresh();
         }
@@ -71,9 +71,9 @@ export default function ScreenShareSection() {
             <p className="text-xs text-text-secondary mb-4 leading-relaxed">
                 {isMac
                     ? macMajor >= 15
-                        ? 'On macOS 15 and newer, apps that share your entire screen (new Teams, Zoom) can capture Cueline even when Undetectable is on. Apple has no way to block that, so Cueline can hide itself while you share. Sharing one window instead of the whole screen keeps Cueline out.'
-                        : 'With Undetectable on, macOS keeps Cueline out of screen shares on this version.'
-                    : 'With Undetectable on, Windows leaves Cueline out of every screen share and recording (Windows 10 version 2004 or newer).'}
+                        ? 'On macOS 15 and newer, apps that share your entire screen (new Teams, Zoom) can capture Eagle even when Undetectable is on. Apple has no way to block that, so Eagle can hide itself while you share. Sharing one window instead of the whole screen keeps Eagle out.'
+                        : 'With Undetectable on, macOS keeps Eagle out of screen shares on this version.'
+                    : 'With Undetectable on, Windows leaves Eagle out of every screen share and recording (Windows 10 version 2004 or newer).'}
             </p>
 
             {/* The test */}
@@ -113,7 +113,7 @@ export default function ScreenShareSection() {
                         <div>
                             <div className="text-sm font-medium text-text-primary">Hide while I share my screen</div>
                             <div className="text-xs text-text-secondary">
-                                During a call, Cueline disappears when a screen share starts and comes back when it stops.
+                                During a call, Eagle disappears when a screen share starts and comes back when it stops.
                                 {info.sharing ? ` Sharing detected now (${info.shareReason}).` : ''}
                                 {info.watcherError ? ` Watcher problem: ${info.watcherError}` : ''}
                             </div>
@@ -128,13 +128,13 @@ export default function ScreenShareSection() {
 
                     <div className="flex items-center justify-between gap-4">
                         <div>
-                            <div className="text-sm font-medium text-text-primary">Teach Cueline what your share looks like</div>
+                            <div className="text-sm font-medium text-text-primary">Teach Eagle what your share looks like</div>
                             <div className="text-xs text-text-secondary leading-relaxed">
                                 {learnStep === 'share'
                                     ? 'Now start sharing your screen in Teams (or Zoom, Meet), then click "I\'m sharing now".'
                                     : learnStep === 'baseline' || learnStep === 'reading'
                                         ? 'Watching…'
-                                        : 'Cueline already knows common share toolbars. For extra safety: click Start, start a share in your meeting app, then click "I\'m sharing now".'}
+                                        : 'Eagle already knows common share toolbars. For extra safety: click Start, start a share in your meeting app, then click "I\'m sharing now".'}
                             </div>
                             {info.signatures.length > 0 && (
                                 <div className="text-[11px] text-text-tertiary mt-1">

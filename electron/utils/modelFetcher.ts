@@ -47,7 +47,7 @@ async function fetchOpenAIModels(apiKey: string): Promise<ProviderModel[]> {
     // Only include: gpt-4o series, gpt-5.x+, o1, o3, o4 series
     const filtered = models.filter((m: any) => {
         const id = (m.id || '').toLowerCase();
-        // Cueline: OpenAI's always-current fast chat model
+        // Eagle: OpenAI's always-current fast chat model
         if (id === 'chat-latest') return true;
         // Include gpt-4o variants
         if (id.includes('gpt-4o')) return true;
@@ -109,7 +109,7 @@ async function fetchAnthropicModels(apiKey: string): Promise<ProviderModel[]> {
         
         // Match models that are version 3.5, 3.7, 4.0, etc.
         // e.g. claude-3-5-sonnet, claude-3-7-sonnet, and the newer claude-sonnet-5-5 naming
-        // (Cueline: the old pattern needed the number right after "claude-", so it dropped every current model)
+        // (Eagle: the old pattern needed the number right after "claude-", so it dropped every current model)
         const versionMatch = id.match(/claude-(?:[a-z]+-)?(\d+)(?:-(\d+))?/);
         if (versionMatch) {
             const major = parseInt(versionMatch[1], 10);

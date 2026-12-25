@@ -1,3 +1,4 @@
+import type { ResearchProvider } from "./prep/webResearch"
 import { GoogleGenAI } from "@google/genai"
 import Groq from "groq-sdk"
 import OpenAI from "openai"
@@ -32,9 +33,11 @@ interface OllamaResponse {
 const GEMINI_FLASH_MODEL = "gemini-3.1-flash-lite-preview"
 const GEMINI_PRO_MODEL = "gemini-3.1-pro-preview"
 const GROQ_MODEL = "llama-3.3-70b-versatile"
-// Cueline: defaults when Settings has no model for that provider. "chat-latest" always points at
+// Eagle: defaults when Settings has no model for that provider. "chat-latest" always points at
 // OpenAI's current fast chat model; a retired name is replaced automatically (withModelRecovery).
 const OPENAI_MODEL = "chat-latest"
+// Eagle: used for prep when the picked OpenAI model can't search the web
+const OPENAI_SEARCH_MODEL = "gpt-6.3-astra"
 const CLAUDE_MODEL = "claude-sonnet-5-5"
 const MAX_OUTPUT_TOKENS = 65536
 const CLAUDE_MAX_OUTPUT_TOKENS = 64000
@@ -213,7 +216,7 @@ export class LLMHelper {
     return modelId.startsWith("gemini-") || modelId.startsWith("models/");
   }
 
-  // --- Cueline: which model each provider really uses ---
+  // --- Eagle: which model each provider really uses ---
   // The model picked in Settings wins. Otherwise the defaults above. If the provider says a
   // model doesn't exist, it is swapped for one the account has (see withModelRecovery).
   private openaiFallbackModel = OPENAI_MODEL;
@@ -705,7 +708,7 @@ export class LLMHelper {
   }
 
   /**
-   * Generate a suggestion based on conversation transcript - Cueline-style
+   * Generate a suggestion based on conversation transcript - Eagle-style
    * This uses Gemini Flash to reason about what the user should say
    * @param context - The full conversation transcript
    * @param lastQuestion - The most recent question from the interviewer
@@ -1852,7 +1855,7 @@ ANSWER DIRECTLY:`;
     }
 
     // 3. Cloud Provider Routing
-    // Cueline: if the model picked in Settings has no API key, use a provider that has one
+    // Eagle: if the model picked in Settings has no API key, use a provider that has one
     // instead of failing ("No LLM provider available").
     const route = this.pickCloudRoute();
 
@@ -2478,6 +2481,16 @@ ANSWER DIRECTLY:`;
    */
   public getClaudeClient(): Anthropic | null {
     return this.claudeClient;
+  }
+
+  /** Eagle: providers that can search the web, the one picked in Settings first. */
+  public getResearchProviders(): ResearchProvider[] {
+    const providers: ResearchProvider[] = [];
+    if (this.claudeClient) providers.push({ name: 'claude', client: this.claudeClient, models: [...new Set([this.activeClaudeModel(), CLAUDE_MODEL])] });
+    if (this.openaiClient) providers.push({ name: 'openai', client: this.openaiClient, models: [...new Set([this.activeOpenAiModel(), OPENAI_SEARCH_MODEL])] });
+    if (this.client) providers.push({ name: 'gemini', client: this.client, models: [...new Set([this.isGeminiModel(this.currentModelId) ? this.currentModelId : GEMINI_FLASH_MODEL, GEMINI_PRO_MODEL])] });
+    const picked = this.isClaudeModel(this.currentModelId) ? 'claude' : this.isOpenAiModel(this.currentModelId) ? 'openai' : 'gemini';
+    return providers.sort((a, b) => Number(b.name === picked) - Number(a.name === picked));
   }
 
   /**

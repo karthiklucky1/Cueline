@@ -1,10 +1,10 @@
-// Cueline: staying out of screen shares.
+// Eagle: staying out of screen shares.
 //
 // Windows: content protection = SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE). The window
 //   is left out of every capture (Teams, Zoom, Meet, OBS) on Windows 10 2004 and newer.
 // Mac: content protection = NSWindowSharingNone. Since macOS 15, apps that capture the whole
 //   screen with ScreenCaptureKit (new Teams, Zoom, QuickTime) ignore it, and Apple has no
-//   public replacement. So on the Mac Cueline also watches for a screen share and hides
+//   public replacement. So on the Mac Eagle also watches for a screen share and hides
 //   itself while one is running.
 //
 // The built-in test shows small magenta windows with different settings, captures the screen
@@ -49,7 +49,7 @@ function saveStealthStore(data: StealthStoreData): void {
 export interface StealthHost {
     isMeetingActive(): boolean;
     isUndetectable(): boolean;
-    /** Cueline windows to hide while a share is running (overlay, popups). */
+    /** Eagle windows to hide while a share is running (overlay, popups). */
     getShareWindows(): Array<BrowserWindow | null>;
     getOverlayWindow(): BrowserWindow | null;
     setOverlayLevel(level: 'floating' | 'screen-saver'): void;
@@ -121,7 +121,7 @@ export class StealthManager {
         return this.store.variant;
     }
 
-    /** True while Cueline is hidden because a screen share is running. */
+    /** True while Eagle is hidden because a screen share is running. */
     isHiddenForShare(): boolean {
         return this.hiddenForShare.length > 0 || (this.sharing && this.store.autoHideOnShare);
     }
@@ -193,7 +193,7 @@ export class StealthManager {
         for (const l of [...this.sampleListeners]) l(list);
 
         const d = detectShare(list, this.store.signatures, process.pid);
-        // Two samples in a row before switching, so a passing window doesn't flicker Cueline
+        // Two samples in a row before switching, so a passing window doesn't flicker Eagle
         if (d.sharing !== this.sharing) {
             this.streak++;
             if (this.streak >= 2) {
@@ -201,7 +201,7 @@ export class StealthManager {
                 this.sharing = d.sharing;
                 this.shareReason = d.reason || '';
                 console.log(`[Stealth] Screen share ${d.sharing ? 'started' : 'stopped'}${d.reason ? ` (${d.reason})` : ''}`);
-                this.host.broadcast('cueline:share-state', { sharing: d.sharing, reason: d.reason || '' });
+                this.host.broadcast('eagle:share-state', { sharing: d.sharing, reason: d.reason || '' });
                 if (d.sharing) this.hideForShare();
                 else this.restoreAfterShare();
             }
@@ -251,7 +251,7 @@ export class StealthManager {
         this.updateWatcher(true);
         this.learnBefore = await this.nextSamples(3, 7000);
         if (this.learnBefore.length < 2) {
-            return { ok: false, error: `Cueline couldn't read the window list${this.watcherError ? ` (${this.watcherError})` : ''}.` };
+            return { ok: false, error: `Eagle couldn't read the window list${this.watcherError ? ` (${this.watcherError})` : ''}.` };
         }
         return { ok: true };
     }
@@ -282,7 +282,7 @@ export class StealthManager {
         const list: TestVariant[] = [
             { id: 'control', label: 'No protection (must be visible)', protect: false },
             { id: 'standard', label: 'Protection on', protect: true },
-            { id: 'overlay', label: "Protection on, see-through window (like Cueline's)", protect: true, transparent: true },
+            { id: 'overlay', label: "Protection on, see-through window (like Eagle's)", protect: true, transparent: true },
         ];
         if (process.platform === 'darwin') {
             list.push({ id: 'saver', label: 'Protection on + top window level', protect: true, level: 'screen-saver' });
@@ -345,7 +345,7 @@ export class StealthManager {
             return {
                 id, label, status: 'no-own-windows', verdict,
                 note: process.platform === 'darwin'
-                    ? "the unprotected test window wasn't in the picture. Allow Cueline under System Settings > Privacy & Security > Screen & System Audio Recording, then test again."
+                    ? "the unprotected test window wasn't in the picture. Allow Eagle under System Settings > Privacy & Security > Screen & System Audio Recording, then test again."
                     : "the unprotected test window wasn't in the picture",
             };
         }
@@ -353,7 +353,7 @@ export class StealthManager {
     }
 
     private async captureMacSystem(): Promise<{ img: NativeImage | null; note?: string }> {
-        const file = path.join(os.tmpdir(), `cueline-share-test-${Date.now()}.png`);
+        const file = path.join(os.tmpdir(), `eagle-share-test-${Date.now()}.png`);
         try {
             await execFileP('/usr/sbin/screencapture', ['-x', '-t', 'png', file], 10000);
             return { img: nativeImage.createFromPath(file) };
@@ -365,8 +365,8 @@ export class StealthManager {
     }
 
     private async captureWindowsGdi(): Promise<{ img: NativeImage | null; note?: string }> {
-        const file = path.join(os.tmpdir(), `cueline-share-test-${Date.now()}.png`);
-        const script = path.join(os.tmpdir(), `cueline-share-test-${Date.now()}.ps1`);
+        const file = path.join(os.tmpdir(), `eagle-share-test-${Date.now()}.png`);
+        const script = path.join(os.tmpdir(), `eagle-share-test-${Date.now()}.ps1`);
         fs.writeFileSync(script, [
             'Add-Type -AssemblyName System.Windows.Forms',
             'Add-Type -AssemblyName System.Drawing',
@@ -444,9 +444,9 @@ export class StealthManager {
                 ? 'Hiding works on this computer, but Undetectable is OFF in Settings. Turn it on.'
                 : process.platform === 'darwin'
                     // Seen on macOS 15.7: Apple's own capture respects the protection, but new Teams
-                    // still showed Cueline in a whole-screen share. So don't promise more than we measured.
-                    ? "Hidden from this test's capture. This test can't reproduce new Teams' capture exactly: to be sure, start Cueline, share your entire screen in Teams and check from another device (or make a screen recording with Cmd+Shift+5)."
-                    : 'Cueline is hidden from full-screen sharing on this computer.';
+                    // still showed Eagle in a whole-screen share. So don't promise more than we measured.
+                    ? "Hidden from this test's capture. This test can't reproduce new Teams' capture exactly: to be sure, start Eagle, share your entire screen in Teams and check from another device (or make a screen recording with Cmd+Shift+5)."
+                    : 'Eagle is hidden from full-screen sharing on this computer.';
         } else if (process.platform === 'darwin' && (seen(main, 'saver') === false || seen(main, 'panel') === false)) {
             hiddenInMeetingApps = true;
             const pick: StealthVariant = seen(main, 'saver') === false ? 'saver' : 'panel';
@@ -454,20 +454,20 @@ export class StealthManager {
             saveStealthStore(this.store);
             this.applyVariantNow();
             applied = pick === 'saver'
-                ? 'Switched Cueline to the top window level, which this Mac keeps out of captures.'
-                : 'Cueline will use a panel window from the next start, which this Mac keeps out of captures. Quit and reopen Cueline.';
+                ? 'Switched Eagle to the top window level, which this Mac keeps out of captures.'
+                : 'Eagle will use a panel window from the next start, which this Mac keeps out of captures. Quit and reopen Eagle.';
             advice = applied;
         } else {
             hiddenInMeetingApps = false;
             advice = process.platform === 'darwin'
-                ? `On this macOS version, apps that capture the whole screen can see Cueline. Share a single window instead of the entire screen, or keep "Hide while I share my screen" on.`
-                : 'Cueline was visible. Make sure Windows 10 is version 2004 or newer and Undetectable is on.';
+                ? `On this macOS version, apps that capture the whole screen can see Eagle. Share a single window instead of the entire screen, or keep "Hide while I share my screen" on.`
+                : 'Eagle was visible. Make sure Windows 10 is version 2004 or newer and Undetectable is on.';
         }
 
         const mark = (v: boolean | null | undefined, id: string) =>
             v === null || v === undefined ? "can't tell" : id === 'control' ? (v ? 'visible (as expected)' : 'hidden') : v ? 'VISIBLE' : 'hidden';
         const lines: string[] = [];
-        lines.push(`Cueline screen-share test (${new Date().toLocaleString()})`);
+        lines.push(`Eagle screen-share test (${new Date().toLocaleString()})`);
         lines.push(`${process.platform === 'darwin' ? 'macOS' : process.platform === 'win32' ? 'Windows' : process.platform} ${process.getSystemVersion()} · Electron ${process.versions.electron} · Undetectable ${this.host.isUndetectable() ? 'on' : 'off'}`);
         for (const m of methods) {
             lines.push('');
@@ -499,7 +499,7 @@ export class StealthManager {
     // ------------------------------------------------------------------ IPC
 
     private registerIpc(): void {
-        ipcMain.handle('cueline:stealth-get', () => ({
+        ipcMain.handle('eagle:stealth-get', () => ({
             platform: process.platform,
             osVersion: process.getSystemVersion(),
             autoHideOnShare: this.store.autoHideOnShare,
@@ -511,7 +511,7 @@ export class StealthManager {
             watcherError: this.watcherError,
             lastTest: this.lastTestText,
         }));
-        ipcMain.handle('cueline:stealth-set', (_e, key: string, value: unknown) => {
+        ipcMain.handle('eagle:stealth-set', (_e, key: string, value: unknown) => {
             if (key === 'autoHideOnShare') {
                 this.store.autoHideOnShare = !!value;
                 saveStealthStore(this.store);
@@ -520,10 +520,10 @@ export class StealthManager {
             }
             return true;
         });
-        ipcMain.handle('cueline:stealth-test', () => this.runTest());
-        ipcMain.handle('cueline:share-learn-begin', () => this.learnBegin());
-        ipcMain.handle('cueline:share-learn-finish', () => this.learnFinish());
-        ipcMain.handle('cueline:share-forget', () => {
+        ipcMain.handle('eagle:stealth-test', () => this.runTest());
+        ipcMain.handle('eagle:share-learn-begin', () => this.learnBegin());
+        ipcMain.handle('eagle:share-learn-finish', () => this.learnFinish());
+        ipcMain.handle('eagle:share-forget', () => {
             this.store.signatures = [];
             saveStealthStore(this.store);
             return true;

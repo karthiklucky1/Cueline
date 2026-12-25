@@ -1,5 +1,5 @@
 #!/bin/bash
-# Double-click this file in Finder to build Cueline.app for this Mac and open it.
+# Double-click this file in Finder to build Eagle.app for this Mac and open it.
 # Safe to run again: it gets the latest code and reuses what's already built.
 
 set -eE
@@ -21,16 +21,16 @@ install_packages
 step "4/6 Audio module ($ARCH)"
 build_native_if_needed
 
-step "5/6 Building and packaging Cueline.app"
+step "5/6 Building and packaging Eagle.app"
 npm run build
 npx tsc -p electron/tsconfig.json
 npx electron-builder --mac dir --"$ARCH" --publish never
 
-APP=$(find release -maxdepth 2 -name "Cueline.app" -type d | head -1)
+APP=$(find release -maxdepth 2 -name "Eagle.app" -type d | head -1)
 step "6/6 Opening $APP"
 open "$APP"
 echo
-echo "Cueline is open. When macOS asks for Microphone and Screen & System Audio Recording,"
-echo "allow them for Cueline. If no prompt shows, add Cueline.app (in the release folder) under"
+echo "Eagle is open. When macOS asks for Microphone and Screen & System Audio Recording,"
+echo "allow them for Eagle. If no prompt shows, add Eagle.app (in the release folder) under"
 echo "System Settings > Privacy & Security."
 read -r -p "Press Enter to close this window. "

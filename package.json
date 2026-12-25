@@ -1,8 +1,8 @@
 {
-  "name": "cueline",
+  "name": "eagle",
   "version": "0.1.0",
   "main": "./dist-electron/electron/main.js",
-  "description": "Cueline is a desktop interview copilot that shows short cue lines from your own resume and stories. Based on Natively v2.0.6 (AGPL-3.0).",
+  "description": "Eagle is a desktop interview copilot that shows short cue lines from your own resume and stories. Based on Natively v2.0.6 (AGPL-3.0).",
   "scripts": {
     "clean": "rimraf dist dist-electron",
     "dev": "vite",
@@ -17,12 +17,12 @@
     "start": "npm run app:dev",
     "dist": "npm run app:build",
     "build:native": "node scripts/build-native.js",
-    "test": "tsc -p tests/tsconfig.json && node --test .test-build/tests/autodetect.test.js .test-build/tests/profile.test.js .test-build/tests/practice.test.js .test-build/tests/aiErrors.test.js .test-build/tests/stealth.test.js"
+    "test": "tsc -p tests/tsconfig.json && node --test .test-build/tests/autodetect.test.js .test-build/tests/profile.test.js .test-build/tests/practice.test.js .test-build/tests/aiErrors.test.js .test-build/tests/stealth.test.js .test-build/tests/meetingTypes.test.js .test-build/tests/documents.test.js .test-build/tests/prep.test.js"
   },
   "build": {
-    "appId": "com.cueline.app",
+    "appId": "com.karthiklucky1.eagle",
     "afterPack": "./scripts/ad-hoc-sign.js",
-    "productName": "Cueline",
+    "productName": "Eagle",
     "files": [
       "dist",
       "dist-electron",
@@ -46,8 +46,8 @@
         "to": "assets/"
       },
       {
-        "from": "assets/cueline.icns",
-        "to": "cueline.icns"
+        "from": "assets/eagle.icns",
+        "to": "eagle.icns"
       },
       {
         "from": "resources/models/",
@@ -72,12 +72,12 @@
           ]
         }
       ],
-      "icon": "assets/cueline.icns",
+      "icon": "assets/eagle.icns",
       "identity": null,
       "hardenedRuntime": false,
       "extendInfo": {
-        "NSAudioCaptureUsageDescription": "Cueline listens to your meeting audio so it can transcribe what the other person says.",
-        "NSMicrophoneUsageDescription": "Cueline listens to your microphone so it knows when you are answering."
+        "NSAudioCaptureUsageDescription": "Eagle listens to your meeting audio so it can transcribe what the other person says.",
+        "NSMicrophoneUsageDescription": "Eagle listens to your microphone so it knows when you are answering."
       }
     },
     "win": {
@@ -224,7 +224,7 @@
     "ws": "^8.19.0"
   },
   "optionalDependencies": {
-    "cueline-audio": "file:./native-module",
+    "eagle-audio": "file:./native-module",
     "sqlite-vec-darwin-arm64": "^0.1.7-alpha.2",
     "sqlite-vec-darwin-x64": "^0.1.7-alpha.2"
   },

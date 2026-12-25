@@ -1,7 +1,7 @@
 import { ChevronUp, ChevronDown, Pause, Play, Square, RotateCcw, X } from "lucide-react";
 import icon from "../icon.png";
 
-// Cueline top bar. Always visible during a session, even when the panel is minimized.
+// Eagle top bar. Always visible during a session, even when the panel is minimized.
 //   Live:    [logo] [Minimize/Show] [Pause/Continue] [End]
 //   Ended:   [logo] Session saved [New session] [Close]
 
@@ -41,7 +41,7 @@ export default function TopPill({ expanded, paused, ended, onToggle, onPauseTogg
                 <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center relative">
                     <img
                         src={icon}
-                        alt="Cueline"
+                        alt="Eagle"
                         className="w-[24px] h-[24px] object-contain opacity-90"
                         draggable="false"
                         onDragStart={(e) => e.preventDefault()}
@@ -67,7 +67,7 @@ export default function TopPill({ expanded, paused, ended, onToggle, onPauseTogg
                         <button
                             onClick={onClose}
                             className={`${round} w-8 bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white`}
-                            title="Close and go back to Cueline"
+                            title="Close and go back to Eagle"
                         >
                             <X className="w-3.5 h-3.5" />
                         </button>

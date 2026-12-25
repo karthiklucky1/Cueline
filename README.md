@@ -1,11 +1,13 @@
-# Cueline
+# Eagle
+
+> Called Cueline until December 2026. What changed and what stayed: [docs/RENAME.md](docs/RENAME.md).
 
 A desktop interview copilot that listens to the call, spots the question and
 shows you short cue lines built from your own resume, job description and real
 stories. Built for macOS (Intel and Apple Silicon) and Windows.
 
 > This project is based on Natively, originally developed by Evin John.
-> Cueline is a modified version of Natively v2.0.6 and is licensed under
+> Eagle is a modified version of Natively v2.0.6 and is licensed under
 > AGPL-3.0. See [NOTICE.md](NOTICE.md).
 
 ## What it does today
@@ -15,7 +17,7 @@ stories. Built for macOS (Intel and Apple Silicon) and Windows.
   appears on its own. If they keep talking, it waits. If you start answering,
   it stays quiet.
 - **Chat and screen cues:** "I put it in the chat" or "look at my screen"
-  makes Cueline read the chat or screen and answer from it, coding problems
+  makes Eagle read the chat or screen and answer from it, coding problems
   included.
 - **Chat watching:** pick your meeting's chat area once, and new messages
   are answered even when nobody mentions them.
@@ -25,6 +27,8 @@ stories. Built for macOS (Intel and Apple Silicon) and Windows.
 - Your resume and job description added to every answer: upload a PDF, Word or
   text file, or paste the text with a title. Stored only on your computer
   (Settings → Profile Intelligence)
+- Answers from your own documents ([docs/DOCUMENTS.md](docs/DOCUMENTS.md)) and web research you approve before a
+  meeting ([docs/PREP.md](docs/PREP.md))
 - Overlay hidden from screen sharing, with adjustable see-through, a
   click-through mode, and pop-up for new answers without stealing focus
 
@@ -35,18 +39,19 @@ Open quick settings (the gear on the overlay) and find **Live call**.
 | Control | What it does | Shortcut (Mac / Windows) |
 | --- | --- | --- |
 | Auto-answer | Answer questions without pressing anything | ⌘⌥A / Ctrl+Alt+A |
+| Meeting type | Interview, coding, presenting or board: changes how answers look ([more](docs/MEETING_TYPES.md)) | |
+| Short answer | One or two sentences on the last question | ⌘⌥S / Ctrl+Alt+S |
 | Pop up for answers | Show the overlay for a new answer without taking focus | |
 | See-through | Make the overlay more or less transparent | ⌘⌥↓ / ⌘⌥↑ (Ctrl+Alt+↓/↑) |
 | Click-through | Clicks pass through the overlay to the app behind | ⌘⌥G / Ctrl+Alt+G |
 | Chat area | Pick the chat area once; new messages there get answered | |
 | Show / hide | Open or close the overlay | ⌘B / Ctrl+B |
-| Practice interview | Your computer reads 9 interview questions aloud so you can test everything alone. Ends with a report (Copy report, also saved as practice-report.txt next to cueline.log) | |
+| Practice interview | Your computer reads 9 interview questions aloud so you can test everything alone. Ends with a report (Copy report, also saved as practice-report.txt next to eagle.log) | |
 
-## Planned (see the feature spec)
+## Planned (see [docs/ROADMAP.md](docs/ROADMAP.md))
 
 - Fast answer first, checked by a bigger model in the background
 - Story bank for "tell me about a time" questions
-- Prep mode: research the company and role before the call
 - A one-line nudge when you say something that contradicts your notes
 
 ## Run it
@@ -55,9 +60,9 @@ Open quick settings (the gear on the overlay) and find **Live call**.
 Finder. Both get the latest code first and download the ready-made audio
 module that GitHub built for it, so you don't need Rust or Xcode.
 
-- `Start Cueline (dev).command` runs Cueline straight from the code. Use it
+- `Start Eagle (dev).command` runs Eagle straight from the code. Use it
   while features are changing: updating takes seconds.
-- `Build and Start Cueline.command` builds `Cueline.app` for your Mac and
+- `Build and Start Eagle.command` builds `Eagle.app` for your Mac and
   opens it. Use it for the copy you take into real interviews.
 
 ```bash
@@ -103,4 +108,5 @@ Windows.
 ## License
 
 GNU Affero General Public License v3.0. See [LICENSE](LICENSE) and
-[NOTICE.md](NOTICE.md).
+[NOTICE.md](NOTICE.md). Where the code comes from and the plan to replace it:
+[docs/OWN_CODE_PLAN.md](docs/OWN_CODE_PLAN.md).

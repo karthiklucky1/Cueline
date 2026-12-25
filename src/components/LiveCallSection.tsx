@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Sparkles, BellRing, Eye, MousePointer2, SquareDashedMousePointer, GraduationCap } from 'lucide-react';
-import type { CuelineLiveSettings } from '../types/electron';
+import { Sparkles, BellRing, Eye, MousePointer2, SquareDashedMousePointer, GraduationCap, Users } from 'lucide-react';
+import type { EagleLiveSettings } from '../types/electron';
 
 // "Live call" controls in the quick settings popup: auto-answer, pop-up,
 // see-through overlay, click-through and the watched chat area.
@@ -39,8 +39,15 @@ const Row: React.FC<{ icon: React.ReactNode; label: string; active?: boolean; ch
     </div>
 );
 
+const MEETING_TYPES: Array<{ id: EagleLiveSettings['meetingType']; label: string; hint: string }> = [
+    { id: 'interview', label: 'Interview', hint: 'Two short paragraphs in your own voice' },
+    { id: 'coding', label: 'Coding', hint: 'Approach, full code, complexity, edge cases' },
+    { id: 'presentation', label: 'Presenting', hint: 'One-line answer, a few points, a way back to your talk' },
+    { id: 'board', label: 'Board', hint: 'Bottom line, why, risk, next step' },
+];
+
 const LiveCallSection: React.FC = () => {
-    const [s, setS] = useState<CuelineLiveSettings | null>(null);
+    const [s, setS] = useState<EagleLiveSettings | null>(null);
     const [practiceOn, setPracticeOn] = useState(false);
     const [practiceMsg, setPracticeMsg] = useState('');
 
@@ -68,7 +75,7 @@ const LiveCallSection: React.FC = () => {
 
     if (!s) return null;
 
-    const set = (key: keyof CuelineLiveSettings, value: any) => {
+    const set = (key: keyof EagleLiveSettings, value: any) => {
         window.electronAPI.setLiveSetting(key, value).then(setS).catch(console.error);
     };
     const pct = Math.round(s.overlayOpacity * 100);
@@ -76,6 +83,26 @@ const LiveCallSection: React.FC = () => {
     return (
         <>
             <div className="px-3 pt-1 pb-0.5 text-[10px] uppercase tracking-wider text-slate-500 font-semibold">Live call</div>
+
+            <Row
+                icon={<Users className="w-3.5 h-3.5" />}
+                label="Meeting type"
+                active
+                sub={
+                    <div className="grid grid-cols-2 gap-1 mt-1.5 pl-7">
+                        {MEETING_TYPES.map(t => (
+                            <button
+                                key={t.id}
+                                title={t.hint}
+                                onClick={() => set('meetingType', t.id)}
+                                className={`px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors ${s.meetingType === t.id ? 'bg-amber-500/20 text-amber-300' : 'bg-white/5 text-slate-400 hover:bg-white/10'}`}
+                            >
+                                {t.label}
+                            </button>
+                        ))}
+                    </div>
+                }
+            />
 
             <Row icon={<Sparkles className="w-3.5 h-3.5" />} label="Auto-answer" active={s.autoAnswer}>
                 <Toggle on={s.autoAnswer} onClick={() => set('autoAnswer', !s.autoAnswer)} title={`${MOD.join('')}A`} />

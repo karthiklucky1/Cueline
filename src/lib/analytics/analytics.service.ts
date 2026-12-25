@@ -46,7 +46,7 @@ interface SessionDurationPayload {
 
 // --- Configuration ---
 
-// Cueline ships with analytics off. Put your own GA4 ID here only if you want it.
+// Eagle ships with analytics off. Put your own GA4 ID here only if you want it.
 const GA4_MEASUREMENT_ID: string = "";
 const APP_VERSION = "1.1.3";
 

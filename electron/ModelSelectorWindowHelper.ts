@@ -57,7 +57,7 @@ export class ModelSelectorWindowHelper {
         if (process.platform === "darwin") {
             // Align with parent window behavior
             this.window.setVisibleOnAllWorkspaces(isOverlay, { visibleOnFullScreen: isOverlay });
-            // Cueline: same level as the overlay (top "screen-saver" level when Undetectable is on)
+            // Eagle: same level as the overlay (top "screen-saver" level when Undetectable is on)
             this.window.setAlwaysOnTop(isOverlay, this.contentProtection ? "screen-saver" : "floating");
             // Always hide from MC as it's a dropdown
             this.window.setHiddenInMissionControl(true);

@@ -1,7 +1,22 @@
 import { contextBridge, ipcRenderer } from "electron"
 
 // Types for the exposed Electron API
-export interface CuelineLiveSettings {
+/** A document used in answers, or prep notes. `text` is only there for drafts. */
+export interface EagleDocument {
+  id: string
+  name: string
+  kind: 'file' | 'prep'
+  status: 'draft' | 'approved'
+  enabled: boolean
+  chars: number
+  text?: string
+  sources?: Array<{ title: string; url: string }>
+  suggestionsHtml?: string
+  addedAt: string
+}
+
+export interface EagleLiveSettings {
+  meetingType: 'interview' | 'coding' | 'presentation' | 'board'
   autoAnswer: boolean
   autoPopup: boolean
   overlayOpacity: number
@@ -171,13 +186,20 @@ interface ElectronAPI {
 
 
   profileAddText: (kind: 'resume' | 'jd', title: string, text: string) => Promise<{ success: boolean; error?: string }>
-  // Cueline live-call features
-  getLiveSettings: () => Promise<CuelineLiveSettings>
-  setLiveSetting: (key: keyof CuelineLiveSettings, value: any) => Promise<CuelineLiveSettings>
+  // Eagle live-call features
+  getLiveSettings: () => Promise<EagleLiveSettings>
+  documentsList: () => Promise<EagleDocument[]>
+  documentsAdd: () => Promise<{ success: boolean; error?: string }>
+  documentsEnable: (id: string, enabled: boolean) => Promise<{ success: boolean; error?: string }>
+  documentsRemove: (id: string) => Promise<{ success: boolean; error?: string }>
+  prepResearch: (topic: string) => Promise<{ success: boolean; error?: string }>
+  prepApprove: (id: string, text: string) => Promise<{ success: boolean; error?: string }>
+  shortAnswer: () => Promise<{ ok: boolean; error?: string }>
+  setLiveSetting: (key: keyof EagleLiveSettings, value: any) => Promise<EagleLiveSettings>
   pickChatArea: () => Promise<boolean>
   chatAreaPicked: (rect: { x: number; y: number; width: number; height: number }) => void
   chatAreaCancelled: () => void
-  onLiveSettings: (callback: (settings: CuelineLiveSettings) => void) => () => void
+  onLiveSettings: (callback: (settings: EagleLiveSettings) => void) => () => void
   onAutoAnswer: (callback: (info: { kind: 'question' | 'chat' | 'screen'; question: string; qtype?: string; preview?: string }) => void) => () => void
   onAutoSkip: (callback: (info: { question: string; previous: string }) => void) => () => void
   onAudioStatus: (callback: (status: { level: 'error'; source: string; message: string }) => void) => () => void
@@ -888,58 +910,65 @@ contextBridge.exposeInMainWorld("electronAPI", {
     }
   },
 
-  profileAddText: (kind: 'resume' | 'jd', title: string, text: string) => ipcRenderer.invoke('cueline:profile-add-text', kind, title, text),
-  // Cueline live-call features
-  getLiveSettings: () => ipcRenderer.invoke('cueline:get-live-settings'),
-  setLiveSetting: (key: string, value: any) => ipcRenderer.invoke('cueline:set-live-setting', key, value),
-  pickChatArea: () => ipcRenderer.invoke('cueline:pick-chat-area'),
-  chatAreaPicked: (rect: { x: number; y: number; width: number; height: number }) => ipcRenderer.send('cueline:area-picked', rect),
-  chatAreaCancelled: () => ipcRenderer.send('cueline:area-cancelled'),
+  profileAddText: (kind: 'resume' | 'jd', title: string, text: string) => ipcRenderer.invoke('eagle:profile-add-text', kind, title, text),
+  // Eagle live-call features
+  documentsList: () => ipcRenderer.invoke('eagle:documents-list'),
+  documentsAdd: () => ipcRenderer.invoke('eagle:documents-add'),
+  documentsEnable: (id: string, enabled: boolean) => ipcRenderer.invoke('eagle:documents-enable', id, enabled),
+  documentsRemove: (id: string) => ipcRenderer.invoke('eagle:documents-remove', id),
+  prepResearch: (topic: string) => ipcRenderer.invoke('eagle:prep-research', topic),
+  prepApprove: (id: string, text: string) => ipcRenderer.invoke('eagle:prep-approve', id, text),
+  shortAnswer: () => ipcRenderer.invoke('eagle:short-answer'),
+  getLiveSettings: () => ipcRenderer.invoke('eagle:get-live-settings'),
+  setLiveSetting: (key: string, value: any) => ipcRenderer.invoke('eagle:set-live-setting', key, value),
+  pickChatArea: () => ipcRenderer.invoke('eagle:pick-chat-area'),
+  chatAreaPicked: (rect: { x: number; y: number; width: number; height: number }) => ipcRenderer.send('eagle:area-picked', rect),
+  chatAreaCancelled: () => ipcRenderer.send('eagle:area-cancelled'),
   onLiveSettings: (callback: (settings: any) => void) => {
     const subscription = (_: any, settings: any) => callback(settings)
-    ipcRenderer.on('cueline:live-settings', subscription)
-    return () => { ipcRenderer.removeListener('cueline:live-settings', subscription) }
+    ipcRenderer.on('eagle:live-settings', subscription)
+    return () => { ipcRenderer.removeListener('eagle:live-settings', subscription) }
   },
   onAutoAnswer: (callback: (info: any) => void) => {
     const subscription = (_: any, info: any) => callback(info)
-    ipcRenderer.on('cueline:auto-answer', subscription)
-    return () => { ipcRenderer.removeListener('cueline:auto-answer', subscription) }
+    ipcRenderer.on('eagle:auto-answer', subscription)
+    return () => { ipcRenderer.removeListener('eagle:auto-answer', subscription) }
   },
   onAutoSkip: (callback: (info: any) => void) => {
     const subscription = (_: any, info: any) => callback(info)
-    ipcRenderer.on('cueline:auto-skip', subscription)
-    return () => { ipcRenderer.removeListener('cueline:auto-skip', subscription) }
+    ipcRenderer.on('eagle:auto-skip', subscription)
+    return () => { ipcRenderer.removeListener('eagle:auto-skip', subscription) }
   },
-  practiceStart: () => ipcRenderer.invoke('cueline:practice-start'),
-  practiceStop: () => ipcRenderer.invoke('cueline:practice-stop'),
-  practiceReport: () => ipcRenderer.invoke('cueline:practice-report'),
-  stealthGet: () => ipcRenderer.invoke('cueline:stealth-get'),
-  stealthSet: (key: 'autoHideOnShare', value: boolean) => ipcRenderer.invoke('cueline:stealth-set', key, value),
-  stealthTest: () => ipcRenderer.invoke('cueline:stealth-test'),
-  shareLearnBegin: () => ipcRenderer.invoke('cueline:share-learn-begin'),
-  shareLearnFinish: () => ipcRenderer.invoke('cueline:share-learn-finish'),
-  shareForget: () => ipcRenderer.invoke('cueline:share-forget'),
+  practiceStart: () => ipcRenderer.invoke('eagle:practice-start'),
+  practiceStop: () => ipcRenderer.invoke('eagle:practice-stop'),
+  practiceReport: () => ipcRenderer.invoke('eagle:practice-report'),
+  stealthGet: () => ipcRenderer.invoke('eagle:stealth-get'),
+  stealthSet: (key: 'autoHideOnShare', value: boolean) => ipcRenderer.invoke('eagle:stealth-set', key, value),
+  stealthTest: () => ipcRenderer.invoke('eagle:stealth-test'),
+  shareLearnBegin: () => ipcRenderer.invoke('eagle:share-learn-begin'),
+  shareLearnFinish: () => ipcRenderer.invoke('eagle:share-learn-finish'),
+  shareForget: () => ipcRenderer.invoke('eagle:share-forget'),
   onShareState: (callback: (state: { sharing: boolean; reason: string }) => void) => {
     const subscription = (_: any, state: any) => callback(state)
-    ipcRenderer.on('cueline:share-state', subscription)
-    return () => { ipcRenderer.removeListener('cueline:share-state', subscription) }
+    ipcRenderer.on('eagle:share-state', subscription)
+    return () => { ipcRenderer.removeListener('eagle:share-state', subscription) }
   },
-  pauseListening: () => ipcRenderer.invoke('cueline:pause-listening'),
-  resumeListening: () => ipcRenderer.invoke('cueline:resume-listening'),
+  pauseListening: () => ipcRenderer.invoke('eagle:pause-listening'),
+  resumeListening: () => ipcRenderer.invoke('eagle:resume-listening'),
   onListening: (callback: (state: { paused: boolean }) => void) => {
     const subscription = (_: any, state: any) => callback(state)
-    ipcRenderer.on('cueline:listening', subscription)
-    return () => { ipcRenderer.removeListener('cueline:listening', subscription) }
+    ipcRenderer.on('eagle:listening', subscription)
+    return () => { ipcRenderer.removeListener('eagle:listening', subscription) }
   },
   onPractice: (callback: (state: any) => void) => {
     const subscription = (_: any, state: any) => callback(state)
-    ipcRenderer.on('cueline:practice', subscription)
-    return () => { ipcRenderer.removeListener('cueline:practice', subscription) }
+    ipcRenderer.on('eagle:practice', subscription)
+    return () => { ipcRenderer.removeListener('eagle:practice', subscription) }
   },
   onAudioStatus: (callback: (status: any) => void) => {
     const subscription = (_: any, status: any) => callback(status)
-    ipcRenderer.on('cueline:audio-status', subscription)
-    return () => { ipcRenderer.removeListener('cueline:audio-status', subscription) }
+    ipcRenderer.on('eagle:audio-status', subscription)
+    return () => { ipcRenderer.removeListener('eagle:audio-status', subscription) }
   },
 
   // Keybind Management

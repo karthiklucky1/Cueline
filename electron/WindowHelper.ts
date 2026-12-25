@@ -29,7 +29,7 @@ export class WindowHelper {
 
   private appState: AppState
   private contentProtection: boolean = false
-  // Cueline: overlay transparency (0.3-1) and the last place you dragged it to
+  // Eagle: overlay transparency (0.3-1) and the last place you dragged it to
   private overlayOpacity: number = 1
   private overlayPosition: { x: number; y: number } | null = null
   private opacityTimeout: NodeJS.Timeout | null = null
@@ -163,8 +163,8 @@ export class WindowHelper {
         if (mode === 'none') {
           if (isMac) {
             return app.isPackaged
-              ? path.join(process.resourcesPath, "cueline.icns")
-              : path.resolve(__dirname, "../../assets/cueline.icns");
+              ? path.join(process.resourcesPath, "eagle.icns")
+              : path.resolve(__dirname, "../../assets/eagle.icns");
           } else if (isWin) {
             return app.isPackaged
               ? path.join(process.resourcesPath, "assets/icons/win/icon.ico")
@@ -237,7 +237,7 @@ export class WindowHelper {
       hasShadow: false, // Prevent shadow from adding perceived size/artifacts
     }
 
-    // Cueline: the screen-share test found that a panel window stays out of captures on this Mac
+    // Eagle: the screen-share test found that a panel window stays out of captures on this Mac
     if (process.platform === 'darwin' && loadStealthStore().variant === 'panel') {
       overlaySettings.type = 'panel'
     }
@@ -254,7 +254,7 @@ export class WindowHelper {
         console.error('[WindowHelper] Failed to load Overlay URL:', e);
     })
 
-    // Cueline: a window whose page crashed stays black. Log why and reload it by itself.
+    // Eagle: a window whose page crashed stays black. Log why and reload it by itself.
     this.watchForCrashes(this.launcherWindow, 'launcher');
     this.watchForCrashes(this.overlayWindow, 'overlay');
 
@@ -329,7 +329,7 @@ export class WindowHelper {
   }
 
   // Specific getters if needed
-  // Cueline: window level for the overlay on the Mac.
+  // Eagle: window level for the overlay on the Mac.
   // Measured on macOS 15.7.4: a protected window at the normal "floating" level (3) still showed
   // up in a new-Teams whole-screen share, while HuddleMate's protected window at the top
   // "screen-saver" level (1000) did not. So with Undetectable on, the overlay sits at that level.
@@ -448,7 +448,7 @@ export class WindowHelper {
     }
   }
 
-  /** Log page errors and crashes to cueline.log, and reload a crashed page instead of leaving it black. */
+  /** Log page errors and crashes to eagle.log, and reload a crashed page instead of leaving it black. */
   private watchForCrashes(win: BrowserWindow | null, name: string): void {
     if (!win) return;
     const wc = win.webContents;
@@ -520,7 +520,7 @@ export class WindowHelper {
     }
   }
 
-  // --- Cueline: transparency and pop-up without stealing focus ---
+  // --- Eagle: transparency and pop-up without stealing focus ---
 
   public setOverlayOpacity(opacity: number): void {
     this.overlayOpacity = Math.min(1, Math.max(0.3, opacity))

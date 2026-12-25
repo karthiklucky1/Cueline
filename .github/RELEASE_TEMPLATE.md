@@ -33,17 +33,17 @@ If you see "App is damaged":
 
 - **For .zip downloads:**
   1. Move the app to your Applications folder.
-  2. Open Terminal and run: `xattr -cr /Applications/Cueline.app`
+  2. Open Terminal and run: `xattr -cr /Applications/Eagle.app`
 
 - **For .dmg downloads:**
   1. Open Terminal and run:
      ```bash
-     xattr -cr ~/Downloads/Cueline-2.0.2-arm64.dmg
+     xattr -cr ~/Downloads/Eagle-2.0.2-arm64.dmg
      # Or for Intel Macs:
-     xattr -cr ~/Downloads/Cueline-2.0.2-x64.dmg
+     xattr -cr ~/Downloads/Eagle-2.0.2-x64.dmg
      ```
-  2. Install the cueline.dmg
-  3. Open Terminal and run: `xattr -cr /Applications/Cueline.app`
+  2. Install the eagle.dmg
+  3. Open Terminal and run: `xattr -cr /Applications/Eagle.app`
 
 ## ⚠️Windows Installation (Unsigned Build)
 

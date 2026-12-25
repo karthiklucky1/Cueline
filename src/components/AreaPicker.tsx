@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 
-// Full-screen picker: drag a box around your meeting's chat so Cueline can
+// Full-screen picker: drag a box around your meeting's chat so Eagle can
 // notice new messages there. Esc cancels.
 
 type Point = { x: number; y: number };

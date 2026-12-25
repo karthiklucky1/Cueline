@@ -11,7 +11,7 @@ struct Ctx {
     producer: HeapProd<f32>,
     channels: u32,
     current_sample_rate: Arc<AtomicU32>,
-    // Cueline: channel count measured from how many samples arrive per second.
+    // Eagle: channel count measured from how many samples arrive per second.
     // The old code assumed 2 channels whenever macOS reported 1. If the tap really is
     // mono, that averaged neighbouring samples and the audio played at double speed.
     calib_start: Option<Instant>,
@@ -92,7 +92,7 @@ impl SpeakerInput {
         );
 
         // 3. Create aggregate device descriptor
-        let agg_name = cf::String::from_str("CuelineSystemAudioTap");
+        let agg_name = cf::String::from_str("EagleSystemAudioTap");
         let agg_uid = cf::Uuid::new().to_cf_string();
 
         // Assign arrays to variables first to prevent temporary lifetime drops

@@ -1,0 +1,70 @@
+# Making Eagle our own code
+
+Status: plan only. No rewrite has started.
+
+## Where the code comes from
+
+Eagle started as a copy of Natively v2.0.6 by Evin John. The first commit of
+this repository says so, and a line-by-line comparison confirms it: about 89%
+of the code lines match Natively v2.0.6 (upstream commit `ea59bcf`), ignoring
+blank lines and the app's name. Lock files, icons and other assets were not counted.
+
+| Part | Code lines | Same as Natively |
+| --- | ---: | ---: |
+| Screens (`src/`) | 14,650 | about 92% |
+| App shell, windows, IPC (`electron/*.ts`) | 9,760 | 94% |
+| Search in past meetings (`electron/rag`) | 2,720 | 100% |
+| Services and keys (`electron/services`) | 2,450 | 99% |
+| Speech to text (`electron/audio`) | 2,380 | 98% |
+| Audio capture (`native-module`) | 2,360 | 94% |
+| Answers and prompts (`electron/llm`) | 2,240 | 93% |
+| Database (`electron/db`) | 950 | almost 100% |
+| Auto-answer and practice (`electron/autodetect`) | 1,180 | **0%, ours** |
+| Screen-share hiding (`electron/stealth`) | 660 | **0%, ours** |
+| Resume and job description (`electron/profile`) | 230 | **0%, ours** |
+| Tests | 450 | **0%, ours** |
+
+## What the license allows
+
+Natively v2.0.6 is under **AGPL-3.0**, and so is Eagle while any of that code remains.
+
+- You may use it, change it, rename it, share it and sell it.
+- Anyone who gets the app, or uses a changed version over a network, must be
+  able to get the full source code of that version under AGPL-3.0.
+- Keep `LICENSE`, `NOTICE.md` and the credit to Natively.
+- You can't make it closed source, or add rules that stop others from sharing it.
+
+Natively versions from June 2026 on use a different "Personal Use Source
+License". It forbids commercial use and competing products. **Never copy code,
+prompts or designs from those versions.** The current `main` branch of
+`evinjohnn/natively-cluely-ai-assistant` is under that license.
+
+Renaming files, or rewording code while reading the original, does not make it
+ours. A closed-source or differently licensed Eagle is possible only when no
+Natively code is left. Check that with a lawyer before selling it that way.
+This page is not legal advice.
+
+## How to rewrite a part
+
+1. Write down what the part must do: inputs, outputs and behaviour. Do not copy code into it.
+2. Write tests from that description.
+3. Build a new design from the description, without the Natively file open.
+4. Swap it in, delete the old file and run the tests.
+5. Compare with v2.0.6 again and update the table above.
+
+Keep the license and notices until the last Natively part is gone.
+
+## Order
+
+| Step | Part | Why here |
+| --- | --- | --- |
+| 1 | Answers and prompts | Meeting formats and short answers change this part anyway. |
+| 2 | Documents and search | Answers from a document need a new search part. |
+| 3 | Speech to text, one provider at a time | Small separate files with a clear job. |
+| 4 | Database, settings and keys | Needs a careful move of existing data. |
+| 5 | Screens, one at a time | The largest part, with no hard dependencies. |
+| 6 | Audio capture (Rust) | Needs testing on real Macs and Windows PCs. |
+| 7 | App shell, windows and IPC | Everything connects here, so it goes last. |
+
+Icons, fonts, sounds and images need the same check: replace each one we can't
+show a right to use.

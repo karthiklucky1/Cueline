@@ -2,6 +2,8 @@
 // LLM mode routing and orchestration.
 // Extracted from IntelligenceManager to decouple LLM logic from state management.
 
+import { SettingsManager } from './services/SettingsManager';
+import { toMeetingType } from './meeting/meetingTypes';
 import { describeAiError } from './llm/aiErrors';
 import { EventEmitter } from 'events';
 import { LLMHelper } from './LLMHelper';
@@ -78,7 +80,7 @@ export class IntelligenceEngine extends EventEmitter {
     // Timestamps for tracking
     private lastTranscriptTime: number = 0;
     private lastTriggerTime: number = 0;
-    // Cueline: each answer gets a number; a newer question stops the older answer mid-stream
+    // Eagle: each answer gets a number; a newer question stops the older answer mid-stream
     private answerRunId = 0;
     private lastTriggerQuestion = '';
     private readonly triggerCooldown: number = 3000; // 3 seconds
@@ -218,12 +220,12 @@ export class IntelligenceEngine extends EventEmitter {
         this.answerRunId++;
     }
 
-    async runWhatShouldISay(question?: string, confidence: number = 0.8, imagePaths?: string[], screenHint?: string): Promise<string | null> {
+    async runWhatShouldISay(question?: string, confidence: number = 0.8, imagePaths?: string[], screenHint?: string, short: boolean = false): Promise<string | null> {
         const now = Date.now();
 
-        // Cueline: only block the same question fired twice in a row. A different question
+        // Eagle: only block the same question fired twice in a row. A different question
         // (the interviewer moved on, or added to it) always gets a fresh answer.
-        const questionKey = (question || '').trim().toLowerCase();
+        const questionKey = `${short ? 'short:' : ''}${(question || '').trim().toLowerCase()}`;
         if (now - this.lastTriggerTime < this.triggerCooldown && questionKey === this.lastTriggerQuestion) {
             return null;
         }
@@ -290,8 +292,10 @@ export class IntelligenceEngine extends EventEmitter {
             );
 
             const lastInterviewerTurn = this.session.getLastInterviewerTurn();
-            // Auto-answers already know the question type (screenHint); skip the slower intent model
-            const intentResult = screenHint ? undefined : await classifyIntent(
+            const meetingType = toMeetingType(SettingsManager.getInstance().get('meetingType'));
+            // Auto-answers already know the question type (screenHint); skip the slower intent model.
+            // Its answer shapes are for interviews, so other meeting types and short answers skip it too.
+            const intentResult = screenHint || short || meetingType !== 'interview' ? undefined : await classifyIntent(
                 lastInterviewerTurn,
                 preparedTranscript,
                 this.session.getAssistantResponseHistory().length
@@ -301,7 +305,8 @@ export class IntelligenceEngine extends EventEmitter {
             console.log(`[IntelligenceEngine] Temporal RAG: ${temporalContext.previousResponses.length} responses, tone: ${temporalContext.toneSignals[0]?.type || 'neutral'}, intent: ${intentResult?.intent ?? 'from question type'}${imagePaths?.length ? `, with ${imagePaths.length} image(s)` : ''}`);
 
             let fullAnswer = "";
-            const stream = this.whatToAnswerLLM.generateStream(preparedTranscript, temporalContext, intentResult, imagePaths, screenHint);
+            const stream = this.whatToAnswerLLM.generateStream(preparedTranscript, temporalContext, intentResult, imagePaths, screenHint,
+                { meetingType, short, question: question || lastInterviewerTurn || undefined });
 
             const startedAt = Date.now();
             let firstTokenAt = 0;
@@ -338,7 +343,7 @@ export class IntelligenceEngine extends EventEmitter {
 
         } catch (error) {
             if (!isCurrent()) return null;
-            // Cueline: show why it failed instead of a made-up "Could you repeat that?" answer
+            // Eagle: show why it failed instead of a made-up "Could you repeat that?" answer
             console.error('[IntelligenceEngine] Answer failed:', error);
             this.emit('error', new Error(describeAiError(error)), 'what_to_say');
             this.setMode('idle');
