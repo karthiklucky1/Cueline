@@ -21,6 +21,7 @@
     "../electron/memory/meetingSearch.ts",
     "../electron/prep/*.ts",
     "../electron/profile/profileText.ts",
+    "../electron/speech/*.ts",
     "../electron/answers/aiErrors.ts",
     "../electron/answers/conversation.ts",
     "../electron/answers/meetingNotes.ts",

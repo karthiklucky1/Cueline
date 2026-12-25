@@ -1,12 +1,12 @@
 # Making Eagle our own code
 
-Status: steps 1 (answers and prompts) and 2 (search in past meetings) are done. Everything else still has Natively code.
+Status: steps 1 (answers and prompts), 2 (search in past meetings) and 3 (speech to text) are done. Everything else still has Natively code.
 
 ## Where the code comes from
 
 Eagle started as a copy of Natively v2.0.6 by Evin John. The first commit of
 this repository says so, and a line-by-line comparison confirms it. At the start about
-89% of the code lines matched; now about 83% match Natively v2.0.6 (upstream commit `ea59bcf`), ignoring
+89% of the code lines matched; now about 79% match Natively v2.0.6 (upstream commit `ea59bcf`), ignoring
 blank lines and the app's name. Lock files, icons and other assets were not counted.
 
 | Part | Code lines | Same as Natively |
@@ -15,7 +15,8 @@ blank lines and the app's name. Lock files, icons and other assets were not coun
 | App shell, windows, IPC (`electron/*.ts`) | 9,320 | 92% |
 | Search in past meetings (`electron/memory`, was `electron/rag`) | 200 | **0%, ours** |
 | Services and keys (`electron/services`) | 2,450 | 99% |
-| Speech to text (`electron/audio`) | 2,380 | 98% |
+| Speech to text (`electron/speech`) | 990 | **0%, ours** |
+| Audio capture wrappers (`electron/audio`) | 240 | 100% |
 | Audio capture (`native-module`) | 2,360 | 94% |
 | Answers and prompts (`electron/answers`, was `electron/llm`) | 310 | **0%, ours** |
 | Documents and prep (`electron/documents`, `electron/prep`) | 390 | **0%, ours** |
@@ -24,7 +25,7 @@ blank lines and the app's name. Lock files, icons and other assets were not coun
 | Auto-answer and practice (`electron/autodetect`) | 1,180 | **0%, ours** |
 | Screen-share hiding (`electron/stealth`) | 660 | **0%, ours** |
 | Resume and job description (`electron/profile`) | 230 | **0%, ours** |
-| Tests | 780 | **0%, ours** |
+| Tests | 1,050 | **0%, ours** |
 
 ## What the license allows
 
@@ -62,7 +63,7 @@ Keep the license and notices until the last Natively part is gone.
 | --- | --- | --- |
 | 1 (done) | Answers and prompts | Meeting formats and short answers change this part anyway. |
 | 2 (done) | Documents and search | Answers from a document need a new search part. |
-| 3 | Speech to text, one provider at a time | Small separate files with a clear job. |
+| 3 (done) | Speech to text | Small separate files with a clear job. |
 | 4 | Database, settings and keys | Needs a careful move of existing data. |
 | 5 | Screens, one at a time | The largest part, with no hard dependencies. |
 | 6 | Audio capture (Rust) | Needs testing on real Macs and Windows PCs. |

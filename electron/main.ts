@@ -94,21 +94,9 @@ import { EchoFilter } from "./autodetect/echoFilter"
 import { StealthManager } from './stealth/StealthManager'
 import { SystemAudioCapture } from "./audio/SystemAudioCapture"
 import { MicrophoneCapture } from "./audio/MicrophoneCapture"
-import { GoogleSTT } from "./audio/GoogleSTT"
-import { RestSTT } from "./audio/RestSTT"
-import { DeepgramStreamingSTT } from "./audio/DeepgramStreamingSTT"
-import { SonioxStreamingSTT } from "./audio/SonioxStreamingSTT"
-import { ElevenLabsStreamingSTT } from "./audio/ElevenLabsStreamingSTT"
-import { OpenAIStreamingSTT } from "./audio/OpenAIStreamingSTT"
+import { createSpeech, type Heard, type SpeechListener } from "./speech"
 import { ThemeManager } from "./ThemeManager"
 import { DatabaseManager } from "./db/DatabaseManager"
-
-/** Unified type for all STT providers with optional extended capabilities */
-type STTProvider = (GoogleSTT | RestSTT | DeepgramStreamingSTT | SonioxStreamingSTT | ElevenLabsStreamingSTT | OpenAIStreamingSTT) & {
-  finalize?: () => void;
-  setAudioChannelCount?: (count: number) => void;
-  notifySpeechEnded?: () => void;
-};
 
 // Premium: Knowledge modules loaded conditionally
 let KnowledgeOrchestratorClass: any = null;
@@ -518,84 +506,34 @@ export class AppState {
   private systemAudioCapture: SystemAudioCapture | null = null;
   private microphoneCapture: MicrophoneCapture | null = null;
   private audioTestCapture: MicrophoneCapture | null = null; // For audio settings test
-  private googleSTT: STTProvider | null = null; // Interviewer
-  private googleSTT_User: STTProvider | null = null; // User
+  private otherSideSpeech: SpeechListener | null = null; // Interviewer
+  private micSpeech: SpeechListener | null = null; // User
 
-  private createSTTProvider(speaker: 'interviewer' | 'user'): STTProvider {
+  private createSpeechListener(speaker: 'interviewer' | 'user'): SpeechListener {
     const { CredentialsManager } = require('./services/CredentialsManager');
-    const sttProvider = CredentialsManager.getInstance().getSttProvider();
-    const sttLanguage = CredentialsManager.getInstance().getSttLanguage();
-
-    let stt: STTProvider;
-
-    if (sttProvider === 'deepgram') {
-      const apiKey = CredentialsManager.getInstance().getDeepgramApiKey();
-      if (apiKey) {
-        console.log(`[Main] Using DeepgramStreamingSTT for ${speaker}`);
-        stt = new DeepgramStreamingSTT(apiKey);
-      } else {
-        console.warn(`[Main] No API key for Deepgram STT, falling back to GoogleSTT`);
-        stt = new GoogleSTT();
-      }
-    } else if (sttProvider === 'soniox') {
-      const apiKey = CredentialsManager.getInstance().getSonioxApiKey();
-      if (apiKey) {
-        console.log(`[Main] Using SonioxStreamingSTT for ${speaker}`);
-        stt = new SonioxStreamingSTT(apiKey);
-      } else {
-        console.warn(`[Main] No API key for Soniox STT, falling back to GoogleSTT`);
-        stt = new GoogleSTT();
-      }
-    } else if (sttProvider === 'elevenlabs') {
-      const apiKey = CredentialsManager.getInstance().getElevenLabsApiKey();
-      if (apiKey) {
-        console.log(`[Main] Using ElevenLabsStreamingSTT for ${speaker}`);
-        stt = new ElevenLabsStreamingSTT(apiKey);
-      } else {
-        console.warn(`[Main] No API key for ElevenLabs STT, falling back to GoogleSTT`);
-        stt = new GoogleSTT();
-      }
-    } else if (sttProvider === 'openai') {
-      // OpenAI: WebSocket Realtime (gpt-4o-transcribe → gpt-4o-mini-transcribe) with whisper-1 REST fallback
-      const apiKey = CredentialsManager.getInstance().getOpenAiSttApiKey();
-      if (apiKey) {
-        console.log(`[Main] Using OpenAIStreamingSTT (WebSocket+REST fallback) for ${speaker}`);
-        stt = new OpenAIStreamingSTT(apiKey);
-      } else {
-        console.warn(`[Main] No API key for OpenAI STT, falling back to GoogleSTT`);
-        stt = new GoogleSTT();
-      }
-    } else if (sttProvider === 'groq' || sttProvider === 'azure' || sttProvider === 'ibmwatson') {
-      let apiKey: string | undefined;
-      let region: string | undefined;
-      let modelOverride: string | undefined;
-
-      if (sttProvider === 'groq') {
-        apiKey = CredentialsManager.getInstance().getGroqSttApiKey();
-        modelOverride = CredentialsManager.getInstance().getGroqSttModel();
-      } else if (sttProvider === 'azure') {
-        apiKey = CredentialsManager.getInstance().getAzureApiKey();
-        region = CredentialsManager.getInstance().getAzureRegion();
-      } else if (sttProvider === 'ibmwatson') {
-        apiKey = CredentialsManager.getInstance().getIbmWatsonApiKey();
-        region = CredentialsManager.getInstance().getIbmWatsonRegion();
-      }
-
-      if (apiKey) {
-        console.log(`[Main] Using RestSTT (${sttProvider}) for ${speaker}`);
-        stt = new RestSTT(sttProvider, apiKey, modelOverride, region);
-      } else {
-        console.warn(`[Main] No API key for ${sttProvider} STT, falling back to GoogleSTT`);
-        stt = new GoogleSTT();
-      }
-    } else {
-      stt = new GoogleSTT();
-    }
-
-    stt.setRecognitionLanguage(sttLanguage);
+    const { ProfileStore } = require('./profile/ProfileStore');
+    const saved = CredentialsManager.getInstance();
+    const provider = saved.getSttProvider() || 'google';
+    const settings: Record<string, { key?: string; region?: string; model?: string }> = {
+      deepgram: { key: saved.getDeepgramApiKey() },
+      soniox: { key: saved.getSonioxApiKey() },
+      elevenlabs: { key: saved.getElevenLabsApiKey() },
+      openai: { key: saved.getOpenAiSttApiKey() },
+      groq: { key: saved.getGroqSttApiKey(), model: saved.getGroqSttModel() },
+      azure: { key: saved.getAzureApiKey(), region: saved.getAzureRegion() },
+      ibmwatson: { key: saved.getIbmWatsonApiKey(), region: saved.getIbmWatsonRegion() },
+    };
+    console.log(`[Main] Speech-to-text for ${speaker}: ${provider}`);
+    const stt = createSpeech({ provider, ...settings[provider] }, {
+      // The mic reports a pause after 150 ms, so wait a little in case you go on.
+      // The other side's audio already waits 800 ms.
+      pauseMs: speaker === 'user' ? 400 : 0,
+      terms: () => ProfileStore.getInstance().getKeyterms(),
+    });
+    stt.setRecognitionLanguage(saved.getSttLanguage());
 
     // Wire Transcript Events
-    stt.on('transcript', (segment: { text: string, isFinal: boolean, confidence: number }) => {
+    stt.on('transcript', (segment: Heard) => {
       if (!this.isMeetingActive) {
         return;
       }
@@ -666,12 +604,12 @@ export class AppState {
 
   private setSystemSttRate(rate: number): void {
     this.sysSttRate = rate;
-    this.googleSTT?.setSampleRate(rate);
+    this.otherSideSpeech?.setSampleRate(rate);
   }
 
   private setMicSttRate(rate: number): void {
     this.micSttRate = rate;
-    this.googleSTT_User?.setSampleRate(rate);
+    this.micSpeech?.setSampleRate(rate);
   }
 
   /**
@@ -723,16 +661,16 @@ export class AppState {
 
     try {
       // 1. Initialize Captures if missing
-      // If they already exist (e.g. from reconfigureAudio), they are already wired to write to this.googleSTT/User
+      // If they already exist (e.g. from reconfigureAudio), they are already wired to write to this.otherSideSpeech/User
       if (!this.systemAudioCapture) {
         this.systemAudioCapture = new SystemAudioCapture();
         // Wire Capture -> STT
         this.systemAudioCapture.on('data', (chunk: Buffer) => {
           this.noteSystemAudio(chunk);
-          this.googleSTT?.write(chunk);
+          this.otherSideSpeech?.write(chunk);
         });
         this.systemAudioCapture.on('speech_ended', () => {
-          this.googleSTT?.notifySpeechEnded?.();
+          this.otherSideSpeech?.notifySpeechEnded();
         });
         this.systemAudioCapture.on('error', (err: Error) => {
           console.error('[Main] SystemAudioCapture Error:', err);
@@ -743,10 +681,10 @@ export class AppState {
       if (!this.microphoneCapture) {
         this.microphoneCapture = new MicrophoneCapture();
         this.microphoneCapture.on('data', (chunk: Buffer) => {
-          this.googleSTT_User?.write(chunk);
+          this.micSpeech?.write(chunk);
         });
         this.microphoneCapture.on('speech_ended', () => {
-          this.googleSTT_User?.notifySpeechEnded?.();
+          this.micSpeech?.notifySpeechEnded();
         });
         this.microphoneCapture.on('error', (err: Error) => {
           console.error('[Main] MicrophoneCapture Error:', err);
@@ -755,12 +693,12 @@ export class AppState {
       }
 
       // 2. Initialize STT Services if missing
-      if (!this.googleSTT) {
-        this.googleSTT = this.createSTTProvider('interviewer');
+      if (!this.otherSideSpeech) {
+        this.otherSideSpeech = this.createSpeechListener('interviewer');
       }
 
-      if (!this.googleSTT_User) {
-        this.googleSTT_User = this.createSTTProvider('user');
+      if (!this.micSpeech) {
+        this.micSpeech = this.createSpeechListener('user');
       }
 
       // --- CRITICAL FIX: SYNC SAMPLE RATES ---
@@ -770,13 +708,11 @@ export class AppState {
       const sysRate = this.systemAudioCapture?.getSampleRate() || 48000;
       console.log(`[Main] Configuring Interviewer STT to ${sysRate}Hz`);
       this.setSystemSttRate(sysRate);
-      this.googleSTT?.setAudioChannelCount?.(1);
 
       // 2. Sync Mic Rate
       const micRate = this.microphoneCapture?.getSampleRate() || 48000;
       console.log(`[Main] Configuring User STT to ${micRate}Hz`);
       this.setMicSttRate(micRate);
-      this.googleSTT_User?.setAudioChannelCount?.(1);
 
       console.log('[Main] Full Audio Pipeline (System + Mic) Initialized (Ready)');
 
@@ -804,10 +740,10 @@ export class AppState {
       this.systemAudioCapture.on('data', (chunk: Buffer) => {
         // console.log('[Main] SysAudio chunk', chunk.length);
         this.noteSystemAudio(chunk);
-        this.googleSTT?.write(chunk);
+        this.otherSideSpeech?.write(chunk);
       });
       this.systemAudioCapture.on('speech_ended', () => {
-        this.googleSTT?.notifySpeechEnded?.();
+        this.otherSideSpeech?.notifySpeechEnded();
       });
       this.systemAudioCapture.on('error', (err: Error) => {
         console.error('[Main] SystemAudioCapture Error:', err);
@@ -824,10 +760,10 @@ export class AppState {
 
         this.systemAudioCapture.on('data', (chunk: Buffer) => {
           this.noteSystemAudio(chunk);
-          this.googleSTT?.write(chunk);
+          this.otherSideSpeech?.write(chunk);
         });
         this.systemAudioCapture.on('speech_ended', () => {
-          this.googleSTT?.notifySpeechEnded?.();
+          this.otherSideSpeech?.notifySpeechEnded();
         });
         this.systemAudioCapture.on('error', (err: Error) => {
           console.error('[Main] SystemAudioCapture (Default) Error:', err);
@@ -853,10 +789,10 @@ export class AppState {
 
       this.microphoneCapture.on('data', (chunk: Buffer) => {
         // console.log('[Main] Mic chunk', chunk.length);
-        this.googleSTT_User?.write(chunk);
+        this.micSpeech?.write(chunk);
       });
       this.microphoneCapture.on('speech_ended', () => {
-        this.googleSTT_User?.notifySpeechEnded?.();
+        this.micSpeech?.notifySpeechEnded();
       });
       this.microphoneCapture.on('error', (err: Error) => {
         console.error('[Main] MicrophoneCapture Error:', err);
@@ -872,10 +808,10 @@ export class AppState {
         this.setMicSttRate(rate);
 
         this.microphoneCapture.on('data', (chunk: Buffer) => {
-          this.googleSTT_User?.write(chunk);
+          this.micSpeech?.write(chunk);
         });
         this.microphoneCapture.on('speech_ended', () => {
-          this.googleSTT_User?.notifySpeechEnded?.();
+          this.micSpeech?.notifySpeechEnded();
         });
         this.microphoneCapture.on('error', (err: Error) => {
           console.error('[Main] MicrophoneCapture (Default) Error:', err);
@@ -895,15 +831,15 @@ export class AppState {
     console.log('[Main] Reconfiguring STT Provider...');
 
     // Stop existing STT instances
-    if (this.googleSTT) {
-      this.googleSTT.stop();
-      this.googleSTT.removeAllListeners();
-      this.googleSTT = null;
+    if (this.otherSideSpeech) {
+      this.otherSideSpeech.stop();
+      this.otherSideSpeech.removeAllListeners();
+      this.otherSideSpeech = null;
     }
-    if (this.googleSTT_User) {
-      this.googleSTT_User.stop();
-      this.googleSTT_User.removeAllListeners();
-      this.googleSTT_User = null;
+    if (this.micSpeech) {
+      this.micSpeech.stop();
+      this.micSpeech.removeAllListeners();
+      this.micSpeech = null;
     }
 
     // Reinitialize the pipeline (will pick up the new provider from CredentialsManager)
@@ -911,8 +847,8 @@ export class AppState {
 
     // Start the new STT instances if a meeting is active
     if (this.isMeetingActive) {
-      this.googleSTT?.start();
-      this.googleSTT_User?.start();
+      this.otherSideSpeech?.start();
+      this.micSpeech?.start();
     }
 
     console.log('[Main] STT Provider reconfigured');
@@ -971,10 +907,7 @@ export class AppState {
 
   public finalizeMicSTT(): void {
     // We only want to finalize the user microphone, because the context is Manual Answer
-    if (this.googleSTT_User?.finalize) {
-      console.log('[Main] Finalizing STT');
-      this.googleSTT_User.finalize();
-    }
+    this.micSpeech?.finalize();
   }
 
   public async startMeeting(metadata?: any): Promise<void> {
@@ -1010,11 +943,11 @@ export class AppState {
 
         // Start System Audio
         this.systemAudioCapture?.start();
-        this.googleSTT?.start();
+        this.otherSideSpeech?.start();
 
         // Start Microphone
         this.microphoneCapture?.start();
-        this.googleSTT_User?.start();
+        this.micSpeech?.start();
 
         console.log('[Main] Audio pipeline started successfully.');
         for (const ms of [1500, 4000, 8000]) setTimeout(() => this.syncAudioRates(), ms);
@@ -1034,9 +967,9 @@ export class AppState {
     this.isListeningPaused = true;
     this.liveCall?.onListeningPaused();
     this.systemAudioCapture?.stop();
-    this.googleSTT?.stop();
+    this.otherSideSpeech?.stop();
     this.microphoneCapture?.stop();
-    this.googleSTT_User?.stop();
+    this.micSpeech?.stop();
     this.broadcast('eagle:listening', { paused: true });
     return true;
   }
@@ -1049,9 +982,9 @@ export class AppState {
     this.echoFilter.reset();
     try {
       this.systemAudioCapture?.start();
-      this.googleSTT?.start();
+      this.otherSideSpeech?.start();
       this.microphoneCapture?.start();
-      this.googleSTT_User?.start();
+      this.micSpeech?.start();
       for (const ms of [1500, 4000]) setTimeout(() => this.syncAudioRates(), ms);
     } catch (err) {
       this.reportAudioIssue('Audio start', err as Error);
@@ -1069,11 +1002,11 @@ export class AppState {
 
     // 3. Stop System Audio
     this.systemAudioCapture?.stop();
-    this.googleSTT?.stop();
+    this.otherSideSpeech?.stop();
 
     // 4. Stop Microphone
     this.microphoneCapture?.stop();
-    this.googleSTT_User?.stop();
+    this.micSpeech?.stop();
 
     // 4. Reset Intelligence Context & Save
     await this.intelligenceManager.stopMeeting();
@@ -1213,12 +1146,12 @@ export class AppState {
     // Set global environment variable so new instances pick it up
     process.env.GOOGLE_APPLICATION_CREDENTIALS = keyPath;
 
-    if (this.googleSTT) {
-      this.googleSTT.setCredentials(keyPath);
+    if (this.otherSideSpeech) {
+      this.otherSideSpeech.setCredentials(keyPath);
     }
 
-    if (this.googleSTT_User) {
-      this.googleSTT_User.setCredentials(keyPath);
+    if (this.micSpeech) {
+      this.micSpeech.setCredentials(keyPath);
     }
   }
 
@@ -1226,8 +1159,8 @@ export class AppState {
     console.log(`[AppState] Setting recognition language to: ${key}`);
     const { CredentialsManager } = require('./services/CredentialsManager');
     CredentialsManager.getInstance().setSttLanguage(key);
-    this.googleSTT?.setRecognitionLanguage(key);
-    this.googleSTT_User?.setRecognitionLanguage(key);
+    this.otherSideSpeech?.setRecognitionLanguage(key);
+    this.micSpeech?.setRecognitionLanguage(key);
     this.processingHelper.getLLMHelper().setSttLanguage(key);
   }
 

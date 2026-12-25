@@ -1,5 +1,6 @@
 // ipcHandlers.ts
 
+import { testSpeechKey, type SpeechProvider } from "./speech"
 import { app, ipcMain, shell, dialog, desktopCapturer, systemPreferences, BrowserWindow, screen } from "electron"
 import { ProfileStore } from "./profile/ProfileStore"
 import { DocumentStore } from "./documents/DocumentStore"
@@ -971,173 +972,14 @@ export function initializeIpcHandlers(appState: AppState): void {
     return msg.replace(/:\s*[a-zA-Z0-9*]+\*+[a-zA-Z0-9*]+\.?$/g, '').trim();
   };
 
-  safeHandle("test-stt-connection", async (_, provider: 'groq' | 'openai' | 'deepgram' | 'elevenlabs' | 'azure' | 'ibmwatson' | 'soniox', apiKey: string, region?: string) => {
-    console.log(`[IPC] Received test - stt - connection request for provider: ${provider} `);
+  safeHandle("test-stt-connection", async (_, provider: SpeechProvider, apiKey: string, region?: string) => {
     try {
-      if (provider === 'deepgram') {
-        // Test Deepgram via WebSocket connection
-        const WebSocket = require('ws');
-        return await new Promise<{ success: boolean; error?: string }>((resolve) => {
-          const url = 'wss://api.deepgram.com/v1/listen?model=nova-3&encoding=linear16&sample_rate=16000&channels=1';
-          const ws = new WebSocket(url, {
-            headers: { Authorization: `Token ${apiKey} ` },
-          });
-
-          const timeout = setTimeout(() => {
-            ws.close();
-            resolve({ success: false, error: 'Connection timed out' });
-          }, 15000);
-
-          ws.on('open', () => {
-            clearTimeout(timeout);
-            try { ws.send(JSON.stringify({ type: 'CloseStream' })); } catch { }
-            ws.close();
-            resolve({ success: true });
-          });
-
-          ws.on('error', (err: any) => {
-            clearTimeout(timeout);
-            resolve({ success: false, error: err.message || 'Connection failed' });
-          });
-        });
-      }
-
-      if (provider === 'soniox') {
-        // Test Soniox via WebSocket connection
-        const WebSocket = require('ws');
-        return await new Promise<{ success: boolean; error?: string }>((resolve) => {
-          const ws = new WebSocket('wss://stt-rt.soniox.com/transcribe-websocket');
-
-          const timeout = setTimeout(() => {
-            ws.close();
-            resolve({ success: false, error: 'Connection timed out' });
-          }, 15000);
-
-          ws.on('open', () => {
-            // Send a minimal config to validate the API key
-            ws.send(JSON.stringify({
-              api_key: apiKey,
-              model: 'stt-rt-v4',
-              audio_format: 'pcm_s16le',
-              sample_rate: 16000,
-              num_channels: 1,
-            }));
-          });
-
-          ws.on('message', (msg: any) => {
-            clearTimeout(timeout);
-            try {
-              const res = JSON.parse(msg.toString());
-              if (res.error_code) {
-                resolve({ success: false, error: `${res.error_code}: ${res.error_message}` });
-              } else {
-                resolve({ success: true });
-              }
-            } catch {
-              resolve({ success: true });
-            }
-            ws.close();
-          });
-
-          ws.on('error', (err: any) => {
-            clearTimeout(timeout);
-            resolve({ success: false, error: err.message || 'Connection failed' });
-          });
-        });
-      }
-
-      const axios = require('axios');
-      const FormData = require('form-data');
-
-      // Generate a tiny silent WAV (0.5s of silence at 16kHz mono 16-bit)
-      const numSamples = 8000;
-      const pcmData = Buffer.alloc(numSamples * 2);
-      const wavHeader = Buffer.alloc(44);
-      wavHeader.write('RIFF', 0);
-      wavHeader.writeUInt32LE(36 + pcmData.length, 4);
-      wavHeader.write('WAVE', 8);
-      wavHeader.write('fmt ', 12);
-      wavHeader.writeUInt32LE(16, 16);
-      wavHeader.writeUInt16LE(1, 20);
-      wavHeader.writeUInt16LE(1, 22);
-      wavHeader.writeUInt32LE(16000, 24);
-      wavHeader.writeUInt32LE(32000, 28);
-      wavHeader.writeUInt16LE(2, 32);
-      wavHeader.writeUInt16LE(16, 34);
-      wavHeader.write('data', 36);
-      wavHeader.writeUInt32LE(pcmData.length, 40);
-      const testWav = Buffer.concat([wavHeader, pcmData]);
-
-      if (provider === 'elevenlabs') {
-        // ElevenLabs: Use /v1/voices to validate the API key (minimal scope required).
-        // Scoped keys may lack speech_to_text or user_read but still be usable once permissions are added.
-        try {
-          await axios.get('https://api.elevenlabs.io/v1/voices', {
-            headers: { 'xi-api-key': apiKey },
-            timeout: 10000,
-          });
-        } catch (elErr: any) {
-          const elStatus = elErr?.response?.data?.detail?.status;
-          // If the error is "invalid_api_key", the key itself is wrong — fail.
-          // Any other error (missing permission, etc.) means the key IS valid, just possibly scoped.
-          if (elStatus === 'invalid_api_key') {
-            throw elErr;
-          }
-          // Key is valid but scoped — pass with a warning
-          console.log('[IPC] ElevenLabs key is valid but may have restricted scopes. Saving key.');
-        }
-      } else if (provider === 'azure') {
-        // Azure: raw binary with subscription key
-        const azureRegion = region || 'eastus';
-        await axios.post(
-          `https://${azureRegion}.stt.speech.microsoft.com/speech/recognition/conversation/cognitiveservices/v1?language=en-US`,
-          testWav,
-          {
-            headers: { 'Ocp-Apim-Subscription-Key': apiKey, 'Content-Type': 'audio/wav' },
-            timeout: 15000,
-          }
-        );
-      } else if (provider === 'ibmwatson') {
-        // IBM Watson: raw binary with Basic auth
-        const ibmRegion = region || 'us-south';
-        await axios.post(
-          `https://api.${ibmRegion}.speech-to-text.watson.cloud.ibm.com/v1/recognize`,
-          testWav,
-          {
-            headers: {
-              Authorization: `Basic ${Buffer.from(`apikey:${apiKey}`).toString('base64')}`,
-              'Content-Type': 'audio/wav',
-            },
-            timeout: 15000,
-          }
-        );
-      } else {
-        // Groq / OpenAI: multipart FormData
-        const endpoint = provider === 'groq'
-          ? 'https://api.groq.com/openai/v1/audio/transcriptions'
-          : 'https://api.openai.com/v1/audio/transcriptions';
-        const model = provider === 'groq' ? 'whisper-large-v3-turbo' : 'whisper-1';
-
-        const form = new FormData();
-        form.append('file', testWav, { filename: 'test.wav', contentType: 'audio/wav' });
-        form.append('model', model);
-
-        await axios.post(endpoint, form, {
-          headers: {
-            Authorization: `Bearer ${apiKey}`,
-            ...form.getHeaders(),
-          },
-          timeout: 15000,
-        });
-      }
-
+      await testSpeechKey({ provider, key: apiKey, region });
       return { success: true };
     } catch (error: any) {
-      const respData = error?.response?.data;
-      const rawMsg = respData?.error?.message || respData?.detail?.message || respData?.message || error.message || 'Connection failed';
-      const msg = sanitizeErrorMessage(rawMsg);
-      console.error("STT connection test failed:", msg);
-      return { success: false, error: msg };
+      const message = sanitizeErrorMessage(error?.message || 'Connection failed');
+      console.error(`[IPC] Speech-to-text test failed (${provider}):`, message);
+      return { success: false, error: message };
     }
   });
 
