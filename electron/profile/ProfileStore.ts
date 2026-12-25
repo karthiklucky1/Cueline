@@ -5,7 +5,8 @@
 import { app } from 'electron';
 import fs from 'fs';
 import path from 'path';
-import { experienceYears, summarizeJD, summarizeResume, findTechnologies, JDSummary, ResumeSummary } from './profileText';
+import { speechTerms } from './speechTerms';
+import { experienceYears, summarizeJD, summarizeResume, JDSummary, ResumeSummary } from './profileText';
 
 const MAX_RESUME_CHARS = 12000;
 const MAX_JD_CHARS = 6000;
@@ -84,7 +85,7 @@ export class ProfileStore {
         }
     }
 
-    async addDocument(kind: 'resume' | 'jd', filePath: string): Promise<{ success: boolean; error?: string }> {
+    async addFile(kind: 'resume' | 'jd', filePath: string): Promise<{ success: boolean; error?: string }> {
         try {
             const text = clean(await extractText(filePath));
             if (text.length < 40) {
@@ -160,8 +161,7 @@ export class ProfileStore {
     /** Tech words from your resume and job description, for speech recognition hints. */
     getKeyterms(): string[] {
         const text = `${this.data.resume?.text ?? ''}\n${this.data.jd?.text ?? ''}`;
-        if (!text.trim()) return [];
-        return findTechnologies(text).filter(t => t.length > 2).slice(0, 30);
+        return speechTerms(text);
     }
 
         /** Text added to the answer prompt, or '' when off or empty. */

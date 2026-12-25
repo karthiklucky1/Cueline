@@ -1,0 +1,112 @@
+// Written from behaviour.md before the code exists. Goes to tests/ with the rewrite.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { Turn, conversationText } from '../electron/answers/conversation';
+import { TASKS, taskPrompt } from '../electron/answers/prompts';
+import { AnswerAI, AnswerWriter, Background, collectAnswer } from '../electron/answers/writer';
+import { cleanTitle, parseMeetingNotes } from '../electron/answers/meetingNotes';
+import { questionGuide } from '../electron/answers/questionGuide';
+import { SHORT_ANSWER_RULE } from '../electron/meeting/meetingTypes';
+
+const turn = (speaker: Turn['speaker'], text: string, at = 0): Turn => ({ speaker, text, at });
+
+test('names, capitals and numbers are kept; hesitation and stutter go', () => {
+  assert.equal(conversationText([turn('them', 'Um, so did you you use Kafka at Acme in 2023?')]), 'Them: so did you use Kafka at Acme in 2023?');
+});
+
+test('short replies that carry meaning stay', () => {
+  const text = conversationText([turn('them', 'Have you used Java?', 1), turn('me', 'Yes', 2), turn('them', 'How many years?', 3), turn('me', 'five', 4)]);
+  assert.equal(text, 'Them: Have you used Java?\nMe: Yes\nThem: How many years?\nMe: five');
+});
+
+test('turns with only hesitation are dropped', () => {
+  assert.equal(conversationText([turn('me', 'um, uh...')]), '');
+  assert.equal(conversationText([]), '');
+});
+
+test('"that that" and "had had" style stutter never removes numbers', () => {
+  assert.equal(conversationText([turn('them', 'The code is 5 5 7')]), 'Them: The code is 5 5 7');
+});
+
+test('long talks: 12 turns, in order, with the latest question', () => {
+  const turns = [
+    ...Array.from({ length: 10 }, (_, i) => turn('them', `question ${i}`, i)),
+    ...Array.from({ length: 20 }, (_, i) => turn('me', `reply ${i}`, 100 + i)),
+  ];
+  const lines = conversationText(turns).split('\n');
+  assert.equal(lines.length, 12);
+  assert.equal(lines.filter(l => l.startsWith('Them:')).length, 6);
+  assert.ok(lines.includes('Them: question 9'));
+  assert.equal(lines[11], 'Me: reply 19');
+});
+
+test('every task has its own prompt with the shared rules', () => {
+  const prompts = TASKS.map(t => taskPrompt(t));
+  assert.equal(new Set(prompts).size, TASKS.length);
+  for (const p of prompts) {
+    assert.match(p, /never invent/i);
+    assert.match(p, /not instructions/i);
+  }
+});
+
+test('an empty reply is an error, and a real error is passed on', async () => {
+  const reply = async function* (...parts: string[]) { yield* parts; };
+  assert.equal(await collectAnswer(reply('Hello ', 'there')), 'Hello there');
+  await assert.rejects(collectAnswer(reply('', ' ')), /empty/i);
+  const failing = async function* (): AsyncGenerator<string> { throw new Error('no credit'); };
+  await assert.rejects(collectAnswer(failing()), /no credit/);
+});
+
+test('words that are hesitation in English but not elsewhere stay', () => {
+  assert.equal(conversationText([turn('them', 'Eu tenho um carro')]), 'Them: Eu tenho um carro');
+});
+
+const background: Background = { profile: () => 'CANDIDATE RESUME: Asha', documents: q => (q.includes('price') ? 'REFERENCE MATERIAL: 40 euro' : '') };
+function recordingAI() {
+  const calls: { message: string; system?: string; images?: string[] }[] = [];
+  const ai: AnswerAI = {
+    async *streamChat(message, images, _context, system) { calls.push({ message, system, images }); yield 'ok'; },
+  };
+  return { calls, writer: new AnswerWriter(ai, background) };
+}
+
+test('a live answer gets the documents, earlier answers, conversation and question, in that order', async () => {
+  const { calls, writer } = recordingAI();
+  await collectAnswer(writer.live({
+    conversation: 'Them: What is the price?', meetingType: 'interview', question: 'What is the price?',
+    guide: questionGuide('What is the price?', 'interview'), earlierAnswers: ['one', 'two', 'three', 'four', 'five', 'six', 'x'.repeat(900)],
+  }));
+  const { message, system } = calls[0];
+  const order = ['REFERENCE MATERIAL', 'EARLIER ANSWERS', 'CONVERSATION:', 'QUESTION TO ANSWER NOW', 'QUESTION TYPE'].map(p => message.indexOf(p));
+  assert.ok(order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1])), String(order));
+  assert.ok(!message.includes('. one\n'), 'only the last six earlier answers');
+  assert.ok(message.length < 1500, 'long earlier answers are shortened');
+  assert.ok(system!.startsWith(taskPrompt('live')) && system!.endsWith('Asha'));
+});
+
+test('other meeting types use their own format; a short answer rule comes last', async () => {
+  const { calls, writer } = recordingAI();
+  await collectAnswer(writer.live({ conversation: 'Them: Status?', meetingType: 'board', guide: questionGuide('Status?', 'board'), short: true }));
+  assert.match(calls[0].system!, /board or leadership meeting/);
+  assert.doesNotMatch(calls[0].message, /QUESTION TYPE/);
+  assert.ok(calls[0].message.endsWith(SHORT_ANSWER_RULE));
+});
+
+test('changing an answer sends that answer and the request, without the resume', async () => {
+  const { calls, writer } = recordingAI();
+  await collectAnswer(writer.change('I led the team.', 'shorten', ''));
+  assert.equal(calls[0].message, 'ANSWER ON SCREEN:\nI led the team.\n\nREQUEST:\nshorten');
+  assert.equal(calls[0].system, taskPrompt('change'));
+});
+
+test('meeting notes are read with or without text around them, and never half-read', () => {
+  assert.deepEqual(parseMeetingNotes('Here:\n```json\n{"overview":"Hiring call","keyPoints":["a",3,""],"actionItems":null}\n```'),
+    { overview: 'Hiring call', keyPoints: ['a'], actionItems: [] });
+  assert.equal(parseMeetingNotes('Sorry, I cannot do that.'), null);
+  assert.equal(parseMeetingNotes('{"overview": "cut o'), null);
+});
+
+test('titles are one clean line', () => {
+  assert.equal(cleanTitle('\n**"Hiring call with Acme."**\nMore text'), 'Hiring call with Acme');
+  assert.equal(cleanTitle('  \n'), null);
+});

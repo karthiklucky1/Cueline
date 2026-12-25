@@ -2,25 +2,24 @@
   "compilerOptions": {
     "target": "ESNext",
     "module": "CommonJS",
-    "allowJs": true,
     "skipLibCheck": true,
     "esModuleInterop": true,
-    "noImplicitAny": true,
     "sourceMap": true,
     "jsx": "react-jsx",
     "baseUrl": ".",
     "outDir": "../dist-electron",
     "rootDir": "..",
     "moduleResolution": "node",
-    "resolveJsonModule": true
+    "types": ["node"],
+    "strict": true,
+    "resolveJsonModule": true,
+    "paths": {
+      "eagle-audio": [
+        "../native-module/index.d.ts"
+      ]
+    }
   },
   "include": [
-    "**/*.ts",
-    "**/*.js",
-    "../premium/electron/**/*.ts"
-  ],
-  "exclude": [
-    "db/seedDemo.ts",
-    "db/test-db.ts"
+    "**/*.ts"
   ]
 }

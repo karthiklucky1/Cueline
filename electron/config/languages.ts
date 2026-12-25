@@ -1,89 +1,42 @@
+// Languages people can speak in the meeting, and languages for the answers.
+// The ids are saved in the settings, so don't rename them.
 
-export type LanguageOption = {
+export interface LanguageOption {
     label: string;
-    code: string; // Internal key (e.g. 'russian')
-    bcp47: string; // For Google, Azure (e.g. 'ru-RU')
-    iso639: string; // For OpenAI, Groq (e.g. 'ru')
-    group: string; // For UI grouping
-};
+    /** With the country, like en-US. */
+    bcp47: string;
+    /** Only the language, like en. */
+    iso639: string;
+    group: string;
+}
 
-export type EnglishVariant = LanguageOption & {
-    primary: string;
-    alternates: string[];
-};
+/** English is often mixed, so Google may also listen for these. */
+export interface EnglishVariant extends LanguageOption { alternates: string[] }
 
-export const ENGLISH_VARIANTS: Record<string, EnglishVariant> = {
-    'english-us': {
-        label: 'United States',
-        code: 'english-us',
-        bcp47: 'en-US',
-        iso639: 'en',
-        group: 'English',
-        primary: 'en-US',
-        alternates: ['en-GB', 'en-IN', 'en-AU', 'en-CA'],
-    },
-    'english-uk': {
-        label: 'United Kingdom',
-        code: 'english-uk',
-        bcp47: 'en-GB',
-        iso639: 'en',
-        group: 'English',
-        primary: 'en-GB',
-        alternates: ['en-US', 'en-IN', 'en-AU', 'en-CA'],
-    },
-    'english-in': {
-        label: 'India',
-        code: 'english-in',
-        bcp47: 'en-IN',
-        iso639: 'en',
-        group: 'English',
-        primary: 'en-IN',
-        alternates: ['en-US', 'en-GB', 'en-AU', 'en-CA'],
-    },
-    'english-au': {
-        label: 'Australia',
-        code: 'english-au',
-        bcp47: 'en-AU',
-        iso639: 'en',
-        group: 'English',
-        primary: 'en-AU',
-        alternates: ['en-US', 'en-GB', 'en-IN', 'en-CA'],
-    },
-    'english-ca': {
-        label: 'Canada',
-        code: 'english-ca',
-        bcp47: 'en-CA',
-        iso639: 'en',
-        group: 'English',
-        primary: 'en-CA',
-        alternates: ['en-US', 'en-GB', 'en-IN', 'en-AU'],
-    },
-};
-
-export const RECOGNITION_LANGUAGES: Record<string, LanguageOption> = {
-    ...ENGLISH_VARIANTS,
-    'russian': { label: 'Russian', code: 'russian', bcp47: 'ru-RU', iso639: 'ru', group: 'Russian' },
-    'spanish': { label: 'Spanish', code: 'spanish', bcp47: 'es-ES', iso639: 'es', group: 'Spanish' },
-    'french': { label: 'French', code: 'french', bcp47: 'fr-FR', iso639: 'fr', group: 'French' },
-    'german': { label: 'German', code: 'german', bcp47: 'de-DE', iso639: 'de', group: 'German' },
-    'italian': { label: 'Italian', code: 'italian', bcp47: 'it-IT', iso639: 'it', group: 'Italian' },
-    'portuguese': { label: 'Portuguese', code: 'portuguese', bcp47: 'pt-PT', iso639: 'pt', group: 'Portuguese' },
-    'japanese': { label: 'Japanese', code: 'japanese', bcp47: 'ja-JP', iso639: 'ja', group: 'Japanese' },
-    'korean': { label: 'Korean', code: 'korean', bcp47: 'ko-KR', iso639: 'ko', group: 'Korean' },
-    'chinese': { label: 'Chinese (Simplified)', code: 'chinese', bcp47: 'zh-CN', iso639: 'zh', group: 'Chinese' },
-    'turkish': { label: 'Turkish', code: 'turkish', bcp47: 'tr-TR', iso639: 'tr', group: 'Turkish' },
-};
-
-export const AI_RESPONSE_LANGUAGES = [
-    { label: 'English', code: 'English' },
-    { label: 'Russian', code: 'Russian' },
-    { label: 'Spanish', code: 'Spanish' },
-    { label: 'French', code: 'French' },
-    { label: 'German', code: 'German' },
-    { label: 'Italian', code: 'Italian' },
-    { label: 'Portuguese', code: 'Portuguese' },
-    { label: 'Japanese', code: 'Japanese' },
-    { label: 'Korean', code: 'Korean' },
-    { label: 'Chinese', code: 'Chinese' },
-    { label: 'Turkish', code: 'Turkish' },
+const ENGLISH: [id: string, country: string, bcp47: string][] = [
+    ['english-us', 'United States', 'en-US'],
+    ['english-uk', 'United Kingdom', 'en-GB'],
+    ['english-in', 'India', 'en-IN'],
+    ['english-au', 'Australia', 'en-AU'],
+    ['english-ca', 'Canada', 'en-CA'],
 ];
+
+const OTHERS: [name: string, bcp47: string][] = [
+    ['Telugu', 'te-IN'], ['Hindi', 'hi-IN'],
+    ['Chinese', 'zh-CN'], ['French', 'fr-FR'], ['German', 'de-DE'], ['Italian', 'it-IT'], ['Japanese', 'ja-JP'],
+    ['Korean', 'ko-KR'], ['Portuguese', 'pt-PT'], ['Russian', 'ru-RU'], ['Spanish', 'es-ES'], ['Turkish', 'tr-TR'],
+];
+
+function english(country: string, bcp47: string): EnglishVariant {
+    const alternates = ENGLISH.map(e => e[2]).filter(other => other !== bcp47);
+    return { label: country, bcp47, iso639: 'en', group: 'English', alternates };
+}
+
+export const RECOGNITION_LANGUAGES: Record<string, LanguageOption> = Object.fromEntries([
+    ...ENGLISH.map(([id, country, bcp47]) => [id, english(country, bcp47)]),
+    ...OTHERS.map(([name, bcp47]) => [name.toLowerCase(), {
+        label: name === 'Chinese' ? 'Chinese (Simplified)' : name, bcp47, iso639: bcp47.slice(0, 2), group: name,
+    }]),
+]);
+
+export const ANSWER_LANGUAGES = ['English', ...OTHERS.map(([name]) => name)].sort();

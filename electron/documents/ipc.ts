@@ -1,11 +1,12 @@
 // Settings screen calls for documents and prep notes.
 
-import { dialog, ipcMain } from 'electron';
-import { describeAiError } from '../llm/aiErrors';
-import type { LLMHelper } from '../LLMHelper';
+import { dialog } from 'electron';
+import { describeAiError } from '../answers/aiErrors';
+import type { AI } from '../ai/AI';
+import { handle } from '../ipc';
 import { MeetingType, toMeetingType } from '../meeting/meetingTypes';
 import { researchPrompt, researchTopic } from '../prep/webResearch';
-import { SettingsManager } from '../services/SettingsManager';
+import { appSettings } from '../storage/settings';
 import { DocumentStore, Result } from './DocumentStore';
 
 const MEETING_NAMES: Record<MeetingType, string> = {
@@ -17,7 +18,7 @@ const MEETING_NAMES: Record<MeetingType, string> = {
 
 const MAX_TOPIC_CHARS = 300;
 
-export function registerDocumentIpc(getLlmHelper: () => LLMHelper): void {
+export function registerDocuments(ai: AI): void {
     const store = () => DocumentStore.getInstance();
     let researching = false;
 
@@ -30,10 +31,10 @@ export function registerDocumentIpc(getLlmHelper: () => LLMHelper): void {
         }
     };
 
-    ipcMain.handle('eagle:documents-list', () => store().list());
+    handle('documentsList', () => store().list());
 
-    ipcMain.handle('eagle:documents-add', async (): Promise<Result> => {
-        const picked: any = await dialog.showOpenDialog({
+    handle('documentsAdd', async (): Promise<Result> => {
+        const picked = await dialog.showOpenDialog({
             properties: ['openFile', 'multiSelections'],
             filters: [{ name: 'Documents', extensions: ['pdf', 'docx', 'txt', 'md'] }],
         });
@@ -45,18 +46,18 @@ export function registerDocumentIpc(getLlmHelper: () => LLMHelper): void {
         return errors.length ? { success: false, error: errors.join(' ') } : { success: true };
     });
 
-    ipcMain.handle('eagle:documents-enable', (_e, id: string, enabled: boolean) => attempt(() => store().setEnabled(id, !!enabled)));
-    ipcMain.handle('eagle:documents-remove', (_e, id: string) => attempt(() => store().remove(id)));
-    ipcMain.handle('eagle:prep-approve', (_e, id: string, text: string) => attempt(() => store().approve(id, String(text ?? ''))));
+    handle('documentsEnable', (id, enabled) => attempt(() => store().setEnabled(id, !!enabled)));
+    handle('documentsRemove', id => attempt(() => store().remove(id)));
+    handle('prepApprove', (id, text) => attempt(() => store().approve(id, String(text ?? ''))));
 
-    ipcMain.handle('eagle:prep-research', async (_e, rawTopic: string): Promise<Result> => {
+    handle('prepResearch', async (rawTopic): Promise<Result> => {
         const topic = String(rawTopic ?? '').trim().slice(0, MAX_TOPIC_CHARS);
         if (topic.length < 3) return { success: false, error: 'Type a topic first.' };
         if (researching) return { success: false, error: 'Still researching the last topic.' };
         researching = true;
         try {
-            const meeting = MEETING_NAMES[toMeetingType(SettingsManager.getInstance().get('meetingType'))];
-            const r = await researchTopic(getLlmHelper().getResearchProviders(), researchPrompt(topic, meeting, new Date()));
+            const meeting = MEETING_NAMES[toMeetingType(appSettings().get('meetingType'))];
+            const r = await researchTopic(ai.researchProviders(), researchPrompt(topic, meeting, new Date()));
             return store().addDraft(`Prep: ${topic}`, r.text, r.sources, r.suggestionsHtml);
         } catch (e) {
             console.error('[Prep] Research failed:', e);

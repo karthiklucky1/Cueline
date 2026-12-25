@@ -18,13 +18,13 @@ check_tools() {
     pause_and_exit 0
   fi
   if ! command -v node >/dev/null 2>&1; then
-    echo "Node.js isn't installed. Install Node 20 or newer from https://nodejs.org, then run this again."
+    echo "Node.js isn't installed. Install Node 22 or newer from https://nodejs.org, then run this again."
     pause_and_exit 0
   fi
   local major
   major=$(node -p 'process.versions.node.split(".")[0]')
-  if [ "$major" -lt 20 ]; then
-    echo "Node $(node -v) found; Eagle needs Node 20 or newer."
+  if [ "$major" -lt 22 ]; then
+    echo "Node $(node -v) found; Eagle needs Node 22 or newer."
     pause_and_exit 0
   fi
   echo "Node $(node -v)"
@@ -116,21 +116,9 @@ build_native_if_needed() {
   fi
   rm -f "$built.download"
 
-  # Not published yet (GitHub may still be building it): use the newest published one for now.
-  local newest
-  newest=$(curl -fsSL "https://api.github.com/repos/$(github_repo)/releases?per_page=30" 2>/dev/null \
-    | grep -o "\"browser_download_url\": *\"[^\"]*/native-[^\"]*/index.darwin-$ARCH.node\"" \
-    | head -1 | sed 's/.*"\(https[^"]*\)"/\1/')
-  if [ -n "$newest" ] && curl -fsSL --retry 2 -o "$built.download" "$newest"; then
-    mv "$built.download" "$built"
-    echo "fallback" > "$stamp"   # try for the exact one again next time
-    echo "Using the newest published audio module for now (the one for this exact code is still being built)."
-    return 0
-  fi
-  rm -f "$built.download"
-
+  # An older module doesn't fit: the app and the module change together.
   echo "No ready-made audio module is available. Compiling it here instead."
   ensure_rust_and_xcode
-  ( cd native-module && npm install --no-audit --no-fund && npx napi build --platform --release )
+  ( cd native-module && npm install --no-audit --no-fund && npx napi build --platform --release --js false --dts target/unused.d.ts )
   echo "$hash" > "$stamp"
 }

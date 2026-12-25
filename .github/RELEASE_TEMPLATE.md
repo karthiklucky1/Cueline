@@ -38,9 +38,9 @@ If you see "App is damaged":
 - **For .dmg downloads:**
   1. Open Terminal and run:
      ```bash
-     xattr -cr ~/Downloads/Eagle-2.0.2-arm64.dmg
+     xattr -cr ~/Downloads/Eagle-VERSION-arm64.dmg
      # Or for Intel Macs:
-     xattr -cr ~/Downloads/Eagle-2.0.2-x64.dmg
+     xattr -cr ~/Downloads/Eagle-VERSION-x64.dmg
      ```
   2. Install the eagle.dmg
   3. Open Terminal and run: `xattr -cr /Applications/Eagle.app`
@@ -51,4 +51,3 @@ When running the installer on Windows, you might see a "Windows protected your P
 
 Since this is an unsigned build, this is expected. You can safely ignore it by clicking **More info** and then **Run anyway**.
 
-\\ refer to change.md for detailed changes

@@ -14,15 +14,15 @@ stories. Built for macOS (Intel and Apple Silicon) and Windows.
 
 - Live transcription of the other side (system audio) and your mic, kept apart
 - **Auto-answer:** when the interviewer pauses after a question, an answer
-  appears on its own. If they keep talking, it waits. If you start answering,
-  it stays quiet.
+  appears on its own. If they keep talking, it waits. A new
+  question is answered also when you are still talking.
 - **Chat and screen cues:** "I put it in the chat" or "look at my screen"
   makes Eagle read the chat or screen and answer from it, coding problems
   included.
 - **Chat watching:** pick your meeting's chat area once, and new messages
   are answered even when nobody mentions them.
 - **No repeats:** a rephrased question that was already answered is skipped.
-- Answers in two short paragraphs with key words in **bold**, from the AI
+- Short answers that sound spoken, with key words in **bold**, from the AI
   provider you choose (Gemini, OpenAI, Claude, Groq or a local Ollama model)
 - Your resume and job description added to every answer: upload a PDF, Word or
   text file, or paste the text with a title. Stored only on your computer
@@ -69,7 +69,7 @@ module that GitHub built for it, so you don't need Rust or Xcode.
 git clone https://github.com/karthiklucky1/Cueline.git
 ```
 
-**By hand:** needs Node.js 20+, and Rust (https://rustup.rs) for the native
+**By hand:** needs Node.js 22+, and Rust (https://rustup.rs) for the native
 audio module.
 
 ```bash
@@ -100,13 +100,15 @@ Windows.
 - **Windows:** hiding the overlay from screen share needs Windows 10 version
   2004 or later.
 - **Linux:** not supported yet. The native module has no system-audio capture
-  for Linux (same as upstream Natively), so it doesn't compile there.
-- **macOS:** grant Microphone and Screen Recording permission on first run.
+  for Linux, so it doesn't compile there.
+- **macOS:** allow Microphone and System Audio Recording when asked. Screen Recording is only for screenshots and chat watching.
   Test screen-share hiding on a real call; recent macOS versions capture
   screens differently and it may not hold.
 
 ## License
 
 GNU Affero General Public License v3.0. See [LICENSE](LICENSE) and
-[NOTICE.md](NOTICE.md). Where the code comes from and the plan to replace it:
+[NOTICE.md](NOTICE.md). How Natively's code was replaced:
 [docs/OWN_CODE_PLAN.md](docs/OWN_CODE_PLAN.md).
+
+How the app works inside: [docs/APP_SHELL.md](docs/APP_SHELL.md).

@@ -1,68 +1,34 @@
-# Privacy Policy
+# Privacy
 
-## Overview
+Eagle has no server of its own and no analytics. Your data stays on your computer, except for what is listed here.
 
-This privacy policy describes how this open-source application ("Eagle") handles your data. Our philosophy is privacy-first: we believe your meeting data belongs to you. We do not operate a central server to store your personal meeting recordings or transcripts.
+## What leaves your computer
 
-## Data Collection
+| What | Where to | When |
+| --- | --- | --- |
+| Meeting sound, and names from your resume and job description so that they are heard right | The speech service you chose | During a meeting |
+| The conversation, your resume, job description, matching parts of your documents, and screenshots | The AI service you chose. If it fails, another cloud service you gave a key for | For answers, notes and questions about past meetings |
+| Your topic and prep notes | An AI service that searches the web | When you start research in prep mode |
+| App version and system type | GitHub | When Eagle looks for updates |
+| Your sign-in | Google | Only if you link Google Calendar |
 
-**We do not collect, store, or transmit your personal data to our own servers.**
+Nothing is made anonymous first: names said in a meeting are sent as they were said. Each service has its own privacy
+policy. With a local Ollama model, and "Fast answers" off, the text for answers stays on your computer; the sound still
+goes to your speech service.
 
-The application functions as a local tool on your device.
-*   **Audio & Video:** The application captures audio and screen content only when you explicitly start a recording or session.
-*   **Transcripts & Notes:** All generated transcripts, summaries, and meeting notes are stored locally on your device.
-*   **Telemetry:** This application does not include third-party analytics or tracking SDKs (such as Google Analytics or Mixpanel).
+## What is stored
 
-## Local Processing
+Meetings, transcripts, documents, settings and keys are stored in the app's folder on your computer. Keys are encrypted
+with your system's key store when it has one. Eagle doesn't save the sound. More: [docs/STORAGE.md](docs/STORAGE.md).
 
-The majority of the application's logic runs locally on your machine.
-*   **Database:** Meeting history and notes are stored in a local SQLite database file on your computer.
-*   **Settings:** Configuration preferences are stored locally using `electron-store`.
-
-## Network Communication
-
-The application communicates over the internet only for specific, user-initiated features:
-
-### 1. Artificial Intelligence Services
-To generate summaries and action items, the application sends text (transcripts) to the AI provider you have configured (e.g., OpenAI, Anthropic, Google Gemini, Groq).
-*   **Data Transmitted:** Anonymized text transcripts and prompts.
-*   **Privacy:** This data is subject to the privacy policy of the respective AI provider you have chosen. We encourage using providers that do not train on API data.
-*   **Keys:** Your API keys are stored locally on your device and are never sent to us.
-
-### 2. Software Updates
-Once you set your own update repository, the application checks GitHub for new versions of the software. Until then it makes no update checks.
-*   **Data Transmitted:** Basic application version information and your operating system type (e.g., macOS, Windows).
+You can delete a meeting in the app. To delete everything, delete the app's folder.
 
 ## Permissions
 
-To function correctly, the application requires the following permissions on your device:
-*   **Microphone:** Required to record meeting audio for transcription.
-*   **Screen Recording / Accessibility:** Required to capture screen content or system audio if enabled.
-*   **Notifications:** Used to alert you when a summary is ready.
+- **Microphone:** to hear you.
+- **System audio recording (Mac):** to hear the other side. macOS before 14.2 has no such permission and asks for screen recording.
+- **Screen recording:** for screenshots, chat watching and questions about your screen.
 
-You may revoke these permissions at any time through your operating system settings, though this will limit the application's functionality.
+Tell the people in your meetings that you transcribe them where the law asks for it.
 
-## Third-Party Services
-
-This project allows integration with third-party Large Language Model (LLM) providers. We do not control how these third parties handle your data once it is sent to them explicitly by the application.
-*   OpenAI
-*   Anthropic
-*   Google (Gemini)
-*   Groq
-
-**This project does not use third-party tracking or marketing cookies.**
-
-## Data Retention
-
-Since data is stored locally:
-*   **You are in control:** You can delete meeting logs, transcripts, and the application database at any time from your local file system.
-*   **No Remote Retention:** We cannot delete your data for you because we do not have access to it.
-
-## Open Source Transparency
-
-This project is open-source. The full source code is available for inspection on our GitHub repository. You can verify the claims in this policy by auditing the code directly.
-
-## Contact
-
-If you have any questions or concerns about this privacy policy, please contact us at:
-**karthiklucky699@gmail.com**
+Questions: karthiklucky699@gmail.com

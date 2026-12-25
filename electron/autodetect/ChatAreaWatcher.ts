@@ -70,48 +70,14 @@ export class ChatAreaWatcher {
 
     /** Full-resolution picture of the chat area right now. */
     async captureNow(): Promise<string | null> {
-        const display = this.display();
-        const full = await this.grab(display?.scaleFactor ?? 2);
-        if (!full) return null;
-        return saveImage(full, 'chat');
-    }
-
-    private display(): Electron.Display | null {
-        if (!this.area) return null;
-        return screen.getAllDisplays().find(d => d.id === this.area!.displayId) ?? null;
-    }
-
-    private async grab(scale: number): Promise<Electron.NativeImage | null> {
-        const display = this.display();
-        if (!display || !this.area) return null;
-        const size = {
-            width: Math.max(1, Math.round(display.size.width * scale)),
-            height: Math.max(1, Math.round(display.size.height * scale)),
-        };
-        const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: size });
-        const source = sources.find(s => s.display_id === String(display.id)) ?? (sources.length === 1 ? sources[0] : undefined);
-        if (!source || source.thumbnail.isEmpty()) return null;
-
-        const thumb = source.thumbnail;
-        const k = thumb.getSize().width / display.size.width;
-        const rect = {
-            x: Math.max(0, Math.round(this.area.x * k)),
-            y: Math.max(0, Math.round(this.area.y * k)),
-            width: Math.max(1, Math.round(this.area.width * k)),
-            height: Math.max(1, Math.round(this.area.height * k)),
-        };
-        const t = thumb.getSize();
-        rect.width = Math.min(rect.width, t.width - rect.x);
-        rect.height = Math.min(rect.height, t.height - rect.y);
-        if (rect.width <= 0 || rect.height <= 0) return null;
-        return thumb.crop(rect);
+        return this.area && captureArea(this.area, 'chat');
     }
 
     private async tick(): Promise<void> {
         if (this.busy || this.paused || !this.area) return;
         this.busy = true;
         try {
-            const small = await this.grab(0.25);
+            const small = await grab(this.area, 0.25);
             if (!small) return;
             const sample = small.resize({ width: SAMPLE_WIDTH, quality: 'good' });
             const state = this.detector.feed(bgraToGray(sample.toBitmap()), Date.now());
@@ -125,6 +91,32 @@ export class ChatAreaWatcher {
             this.busy = false;
         }
     }
+}
+
+const displayOf = (area: ChatArea) => screen.getAllDisplays().find(d => d.id === area.displayId);
+
+/** A picture of one area. `scale` is in pixels per screen point. */
+async function grab(area: ChatArea, scale: number): Promise<Electron.NativeImage | null> {
+    const display = displayOf(area);
+    if (!display) return null;
+    const sources = await desktopCapturer.getSources({
+        types: ['screen'],
+        thumbnailSize: { width: Math.round(display.size.width * scale), height: Math.round(display.size.height * scale) },
+    });
+    const picture = (sources.find(s => s.display_id === String(display.id)) ?? (sources.length === 1 ? sources[0] : undefined))?.thumbnail;
+    if (!picture || picture.isEmpty()) return null;
+
+    const { width, height } = picture.getSize();
+    const real = width / display.size.width; // the picture can come smaller than asked
+    const x = Math.max(0, Math.round(area.x * real)), y = Math.max(0, Math.round(area.y * real));
+    const box = { x, y, width: Math.min(Math.round(area.width * real), width - x), height: Math.min(Math.round(area.height * real), height - y) };
+    return box.width > 0 && box.height > 0 ? picture.crop(box) : null;
+}
+
+/** Saves a sharp picture of an area and gives back the file. */
+export async function captureArea(area: ChatArea, name = 'part'): Promise<string | null> {
+    const picture = await grab(area, displayOf(area)?.scaleFactor ?? 2);
+    return picture && saveImage(picture, name);
 }
 
 /** One picture of a whole display (the shared screen), for "look at my screen" cues. */

@@ -10,17 +10,42 @@
       "node"
     ],
     "rootDir": "..",
-    "outDir": "../.test-build"
+    "outDir": "../.test-build",
+    "baseUrl": ".",
+    "paths": {
+      "eagle-audio": [
+        "../native-module/index.d.ts"
+      ]
+    }
   },
   "include": [
     "./**/*.test.ts",
     "../electron/autodetect/**/*.ts",
     "../electron/meeting/*.ts",
     "../electron/documents/search.ts",
+    "../electron/memory/MeetingMemory.ts",
+    "../electron/memory/meetingSearch.ts",
     "../electron/prep/*.ts",
     "../electron/profile/profileText.ts",
-    "../electron/llm/aiErrors.ts",
+    "../electron/speech/*.ts",
+    "../electron/storage/*.ts",
+    "../electron/shortcuts/shortcutList.ts",
+    "../electron/calendar/events.ts",
+    "../electron/session/*.ts",
+    "../electron/ai/AI.ts",
+    "../electron/app/releaseNotes.ts",
+    "../electron/answers/aiErrors.ts",
+    "../electron/answers/conversation.ts",
+    "../electron/answers/meetingNotes.ts",
+    "../electron/answers/prompts.ts",
+    "../electron/answers/questionGuide.ts",
+    "../electron/answers/writer.ts",
     "../electron/stealth/captureAnalysis.ts",
-    "../electron/stealth/shareSignals.ts"
+    "../src/window.d.ts",
+    "../src/keys/keys.ts",
+    "../src/models/models.ts",
+    "../src/home/meetingText.ts",
+    "../electron/stealth/shareSignals.ts",
+    "../electron/audio/MeetingSound.ts"
   ]
 }

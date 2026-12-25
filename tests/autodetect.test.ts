@@ -98,14 +98,27 @@ test('pause then keeps talking: waits and uses the full question', () => {
   assert.match(h.fired[0].question, /migrate it without downtime/);
 });
 
-test('you start answering: no auto answer', () => {
+test('a question while you are still talking is answered, with all of its words', () => {
   const h = harness();
-  h.say('interviewer', 'What is your favourite language?');
-  h.advance(400);
-  h.say('user', 'I would say Python', false); // still being recognised: not enough on its own
-  h.say('user', 'I would say Python.');          // confirmed words: you're answering
-  h.advance(2000);
-  assert.equal(h.fired.length, 0);
+  h.say('interviewer', 'Write a function that checks whether a string is a palindrome.');
+  h.advance(300);
+  h.say('user', 'Each request takes a token using one atomic script.'); // the end of your last answer
+  h.say('interviewer', 'What is its', false);
+  h.say('user', 'And that is how it scales.');
+  h.say('interviewer', 'What is its time complexity?');
+  h.advance(1100);
+  assert.equal(h.fired.length, 1);
+  assert.match(h.fired[0].question, /palindrome.*time complexity/);
+});
+
+test('your reply to small talk starts a new turn', () => {
+  const h = harness();
+  h.say('interviewer', 'The weather is lovely here.');
+  h.advance(1100);
+  h.say('user', 'Yes, here it is too.');
+  h.say('interviewer', 'How did you get into testing?');
+  h.advance(1100);
+  assert.doesNotMatch(h.fired[0].question, /weather/);
 });
 
 test('your thinking pause does not trigger anything', () => {
@@ -219,7 +232,14 @@ test('echo filter: catches the other side while it is still being recognised', (
   assert.ok(f.isEcho('how do you handle stressful'));
 });
 
-import { PRACTICE_QUESTIONS } from '../electron/autodetect/practiceQuestions';
+import { PRACTICE_QUESTIONS, stillAnswering } from '../electron/autodetect/practiceQuestions';
+
+test('practice: the next question waits while you talk, but not forever', () => {
+    assert.equal(stillAnswering(10_000, 5000, 11_000), true);
+    assert.equal(stillAnswering(10_000, 5000, 13_500), false);
+    assert.equal(stillAnswering(0, 5000, 5000), false);
+    assert.equal(stillAnswering(70_000, 5000, 70_500), false);
+});
 
 test('practice script: each question is detected with the type it expects', () => {
   for (const q of PRACTICE_QUESTIONS) {

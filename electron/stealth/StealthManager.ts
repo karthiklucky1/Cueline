@@ -11,13 +11,15 @@
 // the way meeting apps do, and reports which windows were left out. No guessing: it measures
 // this computer and this OS version.
 
-import { app, BrowserWindow, BrowserWindowConstructorOptions, desktopCapturer, ipcMain, nativeImage, NativeImage, screen } from 'electron';
+import { app, BrowserWindow, BrowserWindowConstructorOptions, desktopCapturer, nativeImage, NativeImage, screen } from 'electron';
 import { ChildProcess, execFile, spawn } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { analyzeCapture, CaptureVerdict, Region } from './captureAnalysis';
 import { detectShare, learnSignatures, parseWindowList, ShareSignature, WindowInfo } from './shareSignals';
+
+import { handle, tell } from '../ipc';
 
 export type StealthVariant = 'standard' | 'saver' | 'panel';
 
@@ -51,9 +53,7 @@ export interface StealthHost {
     isUndetectable(): boolean;
     /** Eagle windows to hide while a share is running (overlay, popups). */
     getShareWindows(): Array<BrowserWindow | null>;
-    getOverlayWindow(): BrowserWindow | null;
     setOverlayLevel(level: 'floating' | 'screen-saver'): void;
-    broadcast(channel: string, payload: unknown): void;
 }
 
 interface TestVariant {
@@ -201,7 +201,7 @@ export class StealthManager {
                 this.sharing = d.sharing;
                 this.shareReason = d.reason || '';
                 console.log(`[Stealth] Screen share ${d.sharing ? 'started' : 'stopped'}${d.reason ? ` (${d.reason})` : ''}`);
-                this.host.broadcast('eagle:share-state', { sharing: d.sharing, reason: d.reason || '' });
+                tell('shareState', { sharing: d.sharing, reason: d.reason || '' });
                 if (d.sharing) this.hideForShare();
                 else this.restoreAfterShare();
             }
@@ -499,7 +499,7 @@ export class StealthManager {
     // ------------------------------------------------------------------ IPC
 
     private registerIpc(): void {
-        ipcMain.handle('eagle:stealth-get', () => ({
+        handle('stealthInfo', () => ({
             platform: process.platform,
             osVersion: process.getSystemVersion(),
             autoHideOnShare: this.store.autoHideOnShare,
@@ -511,22 +511,18 @@ export class StealthManager {
             watcherError: this.watcherError,
             lastTest: this.lastTestText,
         }));
-        ipcMain.handle('eagle:stealth-set', (_e, key: string, value: unknown) => {
-            if (key === 'autoHideOnShare') {
-                this.store.autoHideOnShare = !!value;
-                saveStealthStore(this.store);
-                this.updateWatcher();
-                if (!value) this.restoreAfterShare();
-            }
-            return true;
+        handle('hideWhenSharing', on => {
+            this.store.autoHideOnShare = !!on;
+            saveStealthStore(this.store);
+            this.updateWatcher();
+            if (!on) this.restoreAfterShare();
         });
-        ipcMain.handle('eagle:stealth-test', () => this.runTest());
-        ipcMain.handle('eagle:share-learn-begin', () => this.learnBegin());
-        ipcMain.handle('eagle:share-learn-finish', () => this.learnFinish());
-        ipcMain.handle('eagle:share-forget', () => {
+        handle('stealthTest', () => this.runTest());
+        handle('shareLearnBegin', () => this.learnBegin());
+        handle('shareLearnFinish', () => this.learnFinish());
+        handle('shareForget', () => {
             this.store.signatures = [];
             saveStealthStore(this.store);
-            return true;
         });
     }
 }

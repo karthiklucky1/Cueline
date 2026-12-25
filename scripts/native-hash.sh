@@ -6,7 +6,7 @@
 # Uses the committed source (git HEAD) when available, so leftovers from a local
 # build (e.g. a Cargo.lock rewritten by cargo) don't change the fingerprint.
 cd "$(dirname "$0")/.." || exit 1
-PATHS="native-module/src native-module/Cargo.toml native-module/Cargo.lock"
+PATHS="native-module/build.rs native-module/src native-module/Cargo.toml native-module/Cargo.lock"
 if git rev-parse --verify -q HEAD >/dev/null 2>&1; then
   git ls-tree -r --name-only HEAD -- $PATHS | LC_ALL=C sort | while IFS= read -r f; do
     printf '%s  %s\n' "$(git show "HEAD:$f" | shasum -a 256 | cut -d' ' -f1)" "$f"

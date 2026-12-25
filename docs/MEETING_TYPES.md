@@ -7,14 +7,14 @@ remembered for the next call and applies from the next answer.
 
 | Type | What an answer looks like |
 | --- | --- |
-| Interview | Two short paragraphs in your own voice |
+| Interview | About half a minute of talk in your own voice, built around one real detail from your background |
 | Coding | Approach, full code, complexity, edge cases |
 | Presenting | One bold sentence, two or three short points, a line back to your talk |
 | Board | Bottom line, why, risk, next step |
 
 Code: `electron/meeting/meetingTypes.ts`. To add a type, such as the planned
 group discussion, add its name to `MEETING_TYPES`, its format to `FORMATS` and a
-button in `src/components/LiveCallSection.tsx`.
+button in `src/windows/LiveCallSection.tsx`.
 
 ## Short answer
 

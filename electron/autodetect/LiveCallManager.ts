@@ -3,19 +3,23 @@
 //   - skipping repeated questions
 //   - overlay transparency, click-through and pop-up behaviour
 //   - the chat-area picker
-// Settings are saved in settings.json through SettingsManager.
+// Settings are saved in settings.json (electron/storage/settings.ts).
 
 import { MeetingType, toMeetingType } from '../meeting/meetingTypes';
-import { BrowserWindow, ipcMain, screen, app, nativeImage } from 'electron';
+import { app, type BrowserWindow } from 'electron';
 import path from 'path';
 import { spawn, ChildProcess } from 'child_process';
 import fs from 'fs';
-import { PRACTICE_QUESTIONS } from './practiceQuestions';
+import { PRACTICE_QUESTIONS, stillAnswering } from './practiceQuestions';
 import { PracticeRecorder } from './practiceReport';
-import { SettingsManager } from '../services/SettingsManager';
+import { appSettings } from '../storage/settings';
 import { AutoAnswerController, AutoTrigger, AutoSkip, TranscriptInput } from './AutoAnswerController';
 import { ChatArea, ChatAreaWatcher, captureDisplay } from './ChatAreaWatcher';
 import { classifyQuestion, QuestionType } from './questionDetector';
+import { questionGuide, questionText } from '../answers/questionGuide';
+import { handle, tell } from '../ipc';
+import { pickArea } from '../windows/pickArea';
+import { preview } from '../windows/screenshots';
 
 export interface LiveSettings {
     meetingType: MeetingType;
@@ -36,9 +40,8 @@ export interface LiveCallHost {
     getOverlayWindow(): BrowserWindow | null;
     showOverlayInactive(): void;
     /** Undetectable is on: Eagle's windows should stay out of screen shares. */
-    isUndetectable?(): boolean;
+    isUndetectable(): boolean;
     setOverlayOpacity(opacity: number): void;
-    broadcast(channel: string, payload: unknown): void;
     /** Stop the answer that is streaming now (a newer question takes over). */
     cancelAnswer?(): void;
     /** Rates for the practice report: what the speaker device runs at, and what the speech service was told. */
@@ -54,21 +57,17 @@ const HINTS: Record<AutoTrigger['kind'], string | undefined> = {
     screen: 'SCREEN CONTEXT: The attached image is the screen the interviewer is talking about. Answer their question about what is shown. If it is code or a problem statement, solve it.',
 };
 
-const isDev = process.env.NODE_ENV === 'development' && !app.isPackaged;
-const startUrl = isDev ? 'http://localhost:5180' : `file://${path.join(__dirname, '../../../dist/index.html')}`;
-
 export class LiveCallManager {
     private readonly controller: AutoAnswerController;
     private readonly watcher: ChatAreaWatcher;
     private clickThrough = false;
-    private pickerWindow: BrowserWindow | null = null;
     private lastChatAnswerAt = 0;
     // Practice mode: the computer reads interview questions aloud
     private practiceRun = 0;
     private practiceChild: ChildProcess | null = null;
     private practiceWake: (() => void) | null = null;
     private practiceRec: PracticeRecorder | null = null;
-    private lastPracticeReport = '';
+    private myLastWordAt = 0;
 
     constructor(private readonly host: LiveCallHost) {
         this.controller = new AutoAnswerController(t => void this.runTrigger(t), s => this.onSkip(s));
@@ -83,7 +82,7 @@ export class LiveCallManager {
     // ---------------------------------------------------------------- settings
 
     getSettings(): LiveSettings {
-        const sm = SettingsManager.getInstance();
+        const sm = appSettings();
         const opacity = sm.get('overlayOpacity');
         return {
             meetingType: toMeetingType(sm.get('meetingType')),
@@ -97,7 +96,7 @@ export class LiveCallManager {
     }
 
     setSetting<K extends keyof LiveSettings>(key: K, value: LiveSettings[K]): void {
-        const sm = SettingsManager.getInstance();
+        const sm = appSettings();
         switch (key) {
             case 'meetingType':
                 sm.set('meetingType', toMeetingType(value));
@@ -128,7 +127,7 @@ export class LiveCallManager {
                 this.syncWatcher();
                 break;
         }
-        this.host.broadcast('eagle:live-settings', this.getSettings());
+        tell('liveSettings', this.getSettings());
     }
 
     // ---------------------------------------------------------------- meeting
@@ -167,11 +166,13 @@ export class LiveCallManager {
                 if (run !== this.practiceRun || !this.host.isMeetingActive()) return;
                 const q = PRACTICE_QUESTIONS[i];
                 rec.startQuestion(i + 1, q.text, q.expect);
-                this.host.broadcast('eagle:practice', { running: true, index: i + 1, total, question: q.text, expect: q.expect });
+                tell('practice', { running: true, index: i + 1, total, question: q.text, expect: q.expect });
                 await this.speak(q.text);
                 if (run !== this.practiceRun) return;
                 rec.speechEnded();
                 await this.pause(q.waitSeconds * 1000);
+                const since = Date.now();
+                while (run === this.practiceRun && stillAnswering(this.myLastWordAt, since, Date.now())) await this.pause(500);
             }
             if (run === this.practiceRun) {
                 this.practiceRun++;
@@ -195,20 +196,19 @@ export class LiveCallManager {
         this.practiceRec = null;
         if (!rec) return;
         if (!rec.questions.length) {
-            this.host.broadcast('eagle:practice', { running: false });
+            tell('practice', { running: false });
             return;
         }
         const rates = this.host.getAudioRates?.() ?? { systemRate: 0, sttRate: 0 };
         const report = rec.report({ ...rates, finishedAll });
         const summary = rec.summary(rates.sttRate);
-        this.lastPracticeReport = report;
         console.log('[Practice] Report\n' + report);
         try {
             fs.writeFileSync(path.join(app.getPath('logs'), 'practice-report.txt'), report + '\n');
         } catch (e) {
             console.warn('[Practice] Could not save the report:', e);
         }
-        this.host.broadcast('eagle:practice', { running: false, finished: true, summary, report });
+        tell('practice', { running: false, finished: true, summary, report });
     }
 
     // Practice bookkeeping, fed from the audio pipeline in main.ts
@@ -246,6 +246,7 @@ export class LiveCallManager {
     }
 
     onTranscript(segment: TranscriptInput): void {
+        if (segment.speaker === 'user') this.myLastWordAt = Date.now();
         this.controller.onTranscript(segment);
     }
 
@@ -287,7 +288,7 @@ export class LiveCallManager {
         const qtype = trigger.kind === 'question' ? classifyQuestion(trigger.question) : undefined;
         this.practiceRec?.answered(qtype);
         this.notify({ kind: trigger.kind, question: trigger.question, imagePath: imagePaths?.[0], qtype });
-        const hint = trigger.kind === 'question' ? this.questionHint(trigger.question, qtype!) : HINTS[trigger.kind];
+        const hint = trigger.kind === 'question' ? questionGuide(trigger.question, this.getSettings().meetingType, qtype) : HINTS[trigger.kind];
         const answer = await this.host.runWhatToAnswer(trigger.question, imagePaths, hint);
         this.practiceRec?.answerResult(!!answer);
     }
@@ -312,15 +313,9 @@ export class LiveCallManager {
         return { ok: !!answer };
     }
 
-    /** The interview answer shapes only make sense in an interview. */
-    private questionHint(question: string, qtype: QuestionType): string {
-        const text = questionText(question);
-        return this.getSettings().meetingType === 'interview' ? `${text}\nQUESTION TYPE: ${qtype}. ${TYPE_GUIDE[qtype]}` : text;
-    }
-
     private onSkip(skip: AutoSkip): void {
         this.practiceRec?.skipped();
-        this.host.broadcast('eagle:auto-skip', skip);
+        tell('autoSkip', skip);
     }
 
     private notify(info: { kind: AutoTrigger['kind']; question: string; imagePath?: string; qtype?: QuestionType }): void {
@@ -329,14 +324,8 @@ export class LiveCallManager {
     }
 
     private broadcastTrigger(info: { kind: AutoTrigger['kind']; question: string; imagePath?: string; qtype?: string }): void {
-        let preview: string | undefined;
-        if (info.imagePath) {
-            try {
-                const img = nativeImage.createFromPath(info.imagePath);
-                if (!img.isEmpty()) preview = img.resize({ width: Math.min(420, img.getSize().width) }).toDataURL();
-            } catch { /* preview is optional */ }
-        }
-        this.host.broadcast('eagle:auto-answer', { kind: info.kind, question: info.question, qtype: info.qtype, preview });
+        const { kind, question, qtype, imagePath } = info;
+        tell('autoAnswer', { kind, question, qtype, preview: imagePath && preview(imagePath) });
     }
 
     // ---------------------------------------------------------------- overlay
@@ -374,106 +363,31 @@ export class LiveCallManager {
         }
     }
 
-    // ---------------------------------------------------------------- chat-area picker
+    // ---------------------------------------------------------------- chat area
 
-    openAreaPicker(): void {
-        if (this.pickerWindow && !this.pickerWindow.isDestroyed()) {
-            this.pickerWindow.focus();
-            return;
-        }
-        const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
-        const b = display.bounds;
-        const win = new BrowserWindow({
-            x: b.x, y: b.y, width: b.width, height: b.height,
-            frame: false,
-            transparent: true,
-            backgroundColor: '#00000000',
-            alwaysOnTop: true,
-            skipTaskbar: true,
-            resizable: false,
-            movable: false,
-            minimizable: false,
-            maximizable: false,
-            fullscreenable: false,
-            hasShadow: false,
-            enableLargerThanScreen: true,
-            show: false,
-            webPreferences: {
-                preload: path.join(__dirname, '..', 'preload.js'),
-                contextIsolation: true,
-                nodeIntegration: false,
-            },
-        });
-        win.setAlwaysOnTop(true, 'screen-saver');
-        win.setContentProtection(this.host.isUndetectable?.() ?? false);
-        if (process.platform === 'darwin') win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
-        win.loadURL(`${startUrl}?window=area-picker`).catch(e => console.error('[LiveCall] Picker failed to load:', e));
-        win.once('ready-to-show', () => { win.show(); win.focus(); });
-        win.on('closed', () => { if (this.pickerWindow === win) this.pickerWindow = null; });
-        this.pickerWindow = win;
-    }
-
-    private finishPick(rect: { x: number; y: number; width: number; height: number } | null): void {
-        const win = this.pickerWindow;
-        if (!win || win.isDestroyed()) return;
-        if (rect && rect.width >= 40 && rect.height >= 40) {
-            // Rect is relative to the picker's content; turn it into display-relative points.
-            const content = win.getContentBounds();
-            const absX = content.x + rect.x;
-            const absY = content.y + rect.y;
-            const display = screen.getDisplayNearestPoint({ x: Math.round(absX + rect.width / 2), y: Math.round(absY + rect.height / 2) });
-            this.setSetting('chatArea', {
-                displayId: display.id,
-                x: Math.round(absX - display.bounds.x),
-                y: Math.round(absY - display.bounds.y),
-                width: Math.round(rect.width),
-                height: Math.round(rect.height),
-            });
-        }
-        win.close();
+    async pickChatArea(): Promise<void> {
+        const area = await pickArea('chat', this.host.isUndetectable());
+        if (area) this.setSetting('chatArea', area);
     }
 
     // ---------------------------------------------------------------- IPC
 
     private registerIpc(): void {
-        ipcMain.handle('eagle:get-live-settings', () => this.getSettings());
-        ipcMain.handle('eagle:set-live-setting', (_e, key: keyof LiveSettings, value: any) => {
+        handle('getLiveSettings', () => this.getSettings());
+        handle('setLiveSetting', (name, value) => {
             const allowed: (keyof LiveSettings)[] = ['meetingType', 'autoAnswer', 'autoPopup', 'overlayOpacity', 'clickThrough', 'chatWatch', 'chatArea'];
-            if (!allowed.includes(key)) return this.getSettings();
-            if (key === 'chatArea' && value !== null) return this.getSettings(); // only the picker sets an area
-            this.setSetting(key, value);
+            // Only the picker sets an area; the screen can only remove it
+            if (allowed.includes(name) && (name !== 'chatArea' || value === null)) this.setSetting(name, value as never);
             return this.getSettings();
         });
-        ipcMain.handle('eagle:short-answer', () => this.quickAnswer());
-        ipcMain.handle('eagle:pick-chat-area', () => { this.openAreaPicker(); return true; });
-        ipcMain.handle('eagle:practice-start', () => this.startPractice());
-        ipcMain.handle('eagle:practice-stop', () => { this.stopPractice(); return true; });
-        ipcMain.handle('eagle:practice-report', () => this.lastPracticeReport);
-        ipcMain.on('eagle:area-picked', (_e, rect) => this.finishPick(isRect(rect) ? rect : null));
-        ipcMain.on('eagle:area-cancelled', () => this.finishPick(null));
+        handle('shortAnswer', () => this.quickAnswer());
+        handle('pickChatArea', () => this.pickChatArea());
+        handle('practiceStart', () => this.startPractice());
+        handle('practiceStop', () => this.stopPractice());
     }
-}
-
-const TYPE_GUIDE: Record<QuestionType, string> = {
-    'About you': 'Follow the "About you" shape.',
-    'Behavioral': 'Follow the "Behavioral" shape with one real story from the resume.',
-    'Situational': 'Follow the "Situational" shape.',
-    'Coding': 'Follow the "Coding" shape: approach, code block, complexity.',
-    'System design': 'Follow the "System design" shape.',
-    'Experience': 'Follow the "Experience with a tool or skill" shape, using the resume.',
-    'Technical': 'Follow the "Technical concept" shape.',
-    'General': 'Answer naturally and briefly in the same two-paragraph format.',
-};
-
-function questionText(question: string): string {
-    return `QUESTION TO ANSWER NOW (heard live; speech-to-text may have garbled a few words, so infer the most likely intended question and answer that): "${question}"`;
 }
 
 function clampOpacity(v: number): number {
     if (!Number.isFinite(v)) return 1;
     return Math.round(Math.min(1, Math.max(MIN_OPACITY, v)) * 100) / 100;
-}
-
-function isRect(r: any): r is { x: number; y: number; width: number; height: number } {
-    return r && ['x', 'y', 'width', 'height'].every(k => typeof r[k] === 'number' && Number.isFinite(r[k]));
 }
