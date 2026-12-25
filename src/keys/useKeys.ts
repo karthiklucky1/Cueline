@@ -9,8 +9,8 @@ export function useKeys() {
 
     useEffect(() => {
         const api = window.electronAPI;
-        api.getKeybinds().then(setRows).catch(e => console.error('[keys] could not load the shortcuts', e));
-        return api.onKeybindsUpdate(setRows);
+        api.getShortcuts().then(setRows).catch(e => console.error('[keys] could not load the shortcuts', e));
+        return api.onShortcutsChanged(setRows);
     }, []);
 
     const byId = useMemo(() => new Map(rows.map(r => [r.id, r.accelerator])), [rows]);
@@ -20,12 +20,12 @@ export function useKeys() {
 
     /** False when another app or another action already has these keys. */
     const change = useCallback(async (id: string, accelerator: string) => {
-        const ok = await window.electronAPI.setKeybind(id, accelerator);
-        setRows(await window.electronAPI.getKeybinds());
+        const ok = await window.electronAPI.setShortcut(id, accelerator);
+        setRows(await window.electronAPI.getShortcuts());
         return ok;
     }, []);
 
-    const reset = useCallback(async () => setRows(await window.electronAPI.resetKeybinds()), []);
+    const reset = useCallback(async () => setRows(await window.electronAPI.resetShortcuts()), []);
 
     return { rows, keysFor, pressed, change, reset };
 }

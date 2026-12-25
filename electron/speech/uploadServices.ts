@@ -49,7 +49,7 @@ export function azure(key: string, region = 'eastus'): UploadService {
 function watsonModel(bcp47: string, label: string): string {
     if (['en-US', 'fr-FR', 'de-DE'].includes(bcp47)) return bcp47;
     if (bcp47 === 'pt-PT') return 'pt-BR_Telephony';
-    if (/^(ru|tr)-/.test(bcp47)) throw new Error(`IBM Watson can't transcribe ${label}. Pick another speech service in Settings.`);
+    if (/^(ru|tr|te)-/.test(bcp47)) throw new Error(`IBM Watson can't transcribe ${label}. Pick another speech service in Settings.`);
     return `${bcp47 === 'en-CA' ? 'en-US' : bcp47}_Telephony`;
 }
 

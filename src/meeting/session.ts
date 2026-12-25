@@ -103,11 +103,6 @@ export function shown(s: Session): number {
 
 export const wholeText = (card: Card) => card.parts.filter(p => p.kind !== 'problem').map(p => p.text).join('\n\n');
 
-/** The last answers as text, so that "make it simpler" typed in the box makes sense to the AI. */
-export function forContext(s: Session): string {
-    return s.cards.slice(-10).flatMap(c => [c.question && `Question: ${c.question}`, wholeText(c) && `Eagle: ${wholeText(c)}`]).filter(Boolean).join('\n');
-}
-
 const SAME_TURN_MS = 6000;
 const KEEP_LINES = 60;
 

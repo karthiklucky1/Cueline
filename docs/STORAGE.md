@@ -40,7 +40,6 @@ and follow-up emails can now use the people invited to the meeting.
 
 - `electron/ai/ollama.ts` starts Ollama only when a local model is your default or when you open the AI
   settings. Before, it started every time Eagle opened.
-- `electron/ai/Pace.ts` keeps requests under each AI service's limit per minute.
 - The unused install counter and the `sqlite-vec` and `tree-kill` packages are gone.
 
 ## Tests

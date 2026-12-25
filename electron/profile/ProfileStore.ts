@@ -84,7 +84,7 @@ export class ProfileStore {
         }
     }
 
-    async addDocument(kind: 'resume' | 'jd', filePath: string): Promise<{ success: boolean; error?: string }> {
+    async addFile(kind: 'resume' | 'jd', filePath: string): Promise<{ success: boolean; error?: string }> {
         try {
             const text = clean(await extractText(filePath));
             if (text.length < 40) {

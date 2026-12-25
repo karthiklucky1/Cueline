@@ -12,7 +12,7 @@ export default function ModelPicker() {
         const api = window.electronAPI;
         const refresh = () => {
             loadModels().then(setModels);
-            api.getCurrentLlmConfig().then(c => setCurrent(c.model)).catch(() => { });
+            api.getModel().then(setCurrent).catch(() => { });
         };
         refresh();
         // The window is hidden rather than closed, so look again each time it opens

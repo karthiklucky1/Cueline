@@ -63,10 +63,10 @@ export class AnswerWriter {
     }
 
     /** Answer a question the user typed. */
-    reply(question: string, conversation: string): AsyncGenerator<string, void, unknown> {
+    reply(question: string, conversation: string, imagePaths?: string[]): AsyncGenerator<string, void, unknown> {
         return this.ai.streamChat(
             joinParts(this.background.documents(question), conversation && `CONVERSATION:\n${conversation}`, `QUESTION:\n${question}`),
-            undefined, undefined, joinParts(taskPrompt('question'), this.background.profile()));
+            imagePaths, undefined, joinParts(taskPrompt('question'), this.background.profile()));
     }
 
     /** Change the answer on screen, for example make it shorter. */

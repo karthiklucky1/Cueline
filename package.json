@@ -29,8 +29,7 @@
       "package.json",
       "node_modules",
       "!**/native-module/target",
-      "!**/native-module/src",
-      "!**/native-module/.cargo"
+      "!**/native-module/src"
     ],
     "asarUnpack": [
       "**/*.node",
@@ -139,11 +138,7 @@
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
     "@types/react-syntax-highlighter": "^15.5.13",
-    "@types/screenshot-desktop": "^1.12.3",
-    "@types/uuid": "^9.0.8",
     "@types/ws": "^8.18.1",
-    "@typescript-eslint/eslint-plugin": "^8.14.0",
-    "@typescript-eslint/parser": "^8.14.0",
     "@vitejs/plugin-react": "^4.3.3",
     "autoprefixer": "^10.4.20",
     "concurrently": "^9.1.0",
@@ -151,7 +146,6 @@
     "dotenv": "^17.3.1",
     "electron": "^33.2.0",
     "electron-builder": "^25.1.8",
-    "electron-rebuild": "^3.2.9",
     "postcss": "^8.4.49",
     "rimraf": "^6.0.1",
     "tailwindcss": "^3.4.15",
@@ -164,10 +158,8 @@
     "@bany/curl-to-json": "^1.2.10",
     "@google-cloud/speech": "^7.2.1",
     "@google/genai": "^1.44.0",
-    "axios": "^1.7.7",
     "better-sqlite3": "12.6.2",
     "electron-updater": "^6.7.3",
-    "groq-sdk": "^0.37.0",
     "jspdf": "^4.0.0",
     "katex": "^0.16.27",
     "lucide-react": "^0.460.0",
@@ -181,9 +173,7 @@
     "rehype-katex": "^7.0.1",
     "remark-gfm": "^4.0.1",
     "remark-math": "^6.0.0",
-    "screenshot-desktop": "^1.15.0",
     "sharp": "^0.33.5",
-    "uuid": "^11.0.3",
     "ws": "^8.19.0"
   },
   "optionalDependencies": {

@@ -36,7 +36,7 @@ test('recorded keys can be saved and pressed again', () => {
 });
 
 test('models are listed only for the keys that are saved', () => {
-    const list = availableModels({ hasGroqKey: true, hasClaudeKey: false, claudePreferredModel: 'claude-x', groqPreferredModel: 'my_new-model' }, [{ id: 'c1', name: 'Work' }], ['llama3:8b']);
+    const list = availableModels({ ai: { groq: true, claude: false, gemini: false, openai: false }, extraModels: { claude: 'claude-x', groq: 'my_new-model' } }, [{ id: 'c1', name: 'Work' }], ['llama3:8b']);
     assert.deepEqual(list.map(m => m.id), ['openai/gpt-oss-120b', 'qwen/qwen3.8-27b', 'my_new-model', 'c1', 'ollama-llama3:8b']);
     assert.equal(list[2].name, 'My New Model');
     assert.equal(readableName('claude-sonnet-5-6'), 'Claude Sonnet 5.6');

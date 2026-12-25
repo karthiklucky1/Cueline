@@ -41,7 +41,7 @@ const PARTS = {
     code: Code,
     pre: ({ children }: { children?: ReactNode }) => <>{children}</>,
     a: ({ href, children }: { href?: string; children?: ReactNode }) => (
-        <a href={href} onClick={e => { e.preventDefault(); if (href) window.electronAPI.openExternal(href); }}>{children}</a>
+        <a href={href} onClick={e => { e.preventDefault(); if (href) window.electronAPI.openLink(href); }}>{children}</a>
     ),
 };
 

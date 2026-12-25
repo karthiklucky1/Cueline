@@ -1,42 +1,21 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SendHorizontal, X } from 'lucide-react';
 import { CopyButton, Markdown } from '../ui/Markdown';
-import { asText } from './meetingText';
 import type { Meeting } from '../../electron/storage/MeetingStore';
 
 interface Turn { question: string; answer: string; state: 'waiting' | 'writing' | 'done' | 'failed' }
 
-/**
- * Sends one question and reports the answer as it is written. The main process looks in the
- * saved meetings first; if it has nothing to go on it says so (`fallback`), and the question
- * goes to the AI directly, with the notes of the open meeting.
- */
-function ask(question: string, meeting: Meeting | undefined, onText: (piece: string) => void): { done: Promise<void>; stop: () => void } {
-    const api = window.electronAPI;
-    let offs: (() => void)[] = [];
-    const stop = () => { offs.forEach(off => off()); offs = []; };
-
-    const done = new Promise<void>((resolve, reject) => {
-        const fail = (message?: string) => reject(new Error(message || 'No answer came back.'));
-        const id = crypto.randomUUID();
-        const mine = (d: { id?: string }) => d.id === id;
-
-        offs = [
-            api.onRAGStreamChunk(d => { if (mine(d)) onText(d.chunk); }),
-            api.onRAGStreamComplete(d => { if (mine(d)) resolve(); }),
-            api.onRAGStreamError(d => { if (mine(d)) fail(d.error); }),
-        ];
-        const straightToAi = async () => {
-            stop();
-            offs = [api.onGeminiStreamToken(onText), api.onGeminiStreamDone(resolve), api.onGeminiStreamError(fail)];
-            const context = meeting && `Answer only from this meeting, in a few sentences.\n\n${meeting.title}\n${asText(meeting, 'notes')}\n\n${asText(meeting, 'transcript').slice(-6000)}`;
-            await api.streamGeminiChat(question, undefined, context, { skipSystemPrompt: !!meeting });
-        };
-        (meeting ? api.ragQueryMeeting(meeting.id, question, id) : api.ragQueryGlobal(question, id))
-            .then(r => { if (r?.fallback) return straightToAi(); if (r?.error) fail(r.error); })
-            .catch(e => fail(e?.message));
-    }).finally(stop);
-    return { done, stop };
+/** Sends one question and reports the answer as it is written. */
+async function ask(question: string, meeting: Meeting | undefined, onText: (piece: string) => void): Promise<string> {
+    const id = crypto.randomUUID(); // a late piece never lands under a newer question
+    const off = window.electronAPI.onPastAnswer(news => { if (news.id === id) onText(news.piece); });
+    try {
+        const { answer, error } = await window.electronAPI.askPast(id, question, meeting?.id);
+        if (!answer) throw new Error(error || 'No answer came back.');
+        return answer;
+    } finally {
+        off();
+    }
 }
 
 /** Questions about one meeting, or about all of them when `meeting` is left out. */
@@ -44,7 +23,7 @@ export function AskPast({ first, meeting, onClose }: { first: string; meeting?: 
     const [turns, setTurns] = useState<Turn[]>([]);
     const [text, setText] = useState('');
     const end = useRef<HTMLDivElement>(null);
-    const running = useRef<(() => void) | null>(null);
+    const running = useRef(false);
 
     const send = useCallback(async (question: string) => {
         if (!question.trim() || running.current) return;
@@ -54,20 +33,20 @@ export function AskPast({ first, meeting, onClose }: { first: string; meeting?: 
 
         // Words can arrive faster than the screen redraws, so show them once per frame
         let whole = '', frame = 0;
-        const { done, stop } = ask(question, meeting, piece => {
+        running.current = true;
+        const answering = ask(question, meeting, piece => {
             whole += piece;
             frame ||= requestAnimationFrame(() => { frame = 0; update(t => ({ ...t, answer: whole, state: 'writing' })); });
         });
-        running.current = stop;
         try {
-            await done;
+            const answer = await answering;
             cancelAnimationFrame(frame);
-            update(t => ({ ...t, answer: whole, state: 'done' }));
+            update(t => ({ ...t, answer, state: 'done' }));
         } catch (e: any) {
             cancelAnimationFrame(frame);
             update(t => ({ ...t, answer: whole || e.message, state: 'failed' }));
         } finally {
-            running.current = null;
+            running.current = false;
         }
     }, [meeting]);
 

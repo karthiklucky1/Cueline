@@ -9,7 +9,7 @@ window.addEventListener('error', e => console.error(`[window.error] ${e.message}
 window.addEventListener('unhandledrejection', e => console.error(`[unhandledrejection] ${e.reason?.stack ?? e.reason?.message ?? e.reason}`));
 
 const paint = ({ resolved }: { resolved: 'light' | 'dark' }) => { document.documentElement.dataset.theme = resolved; };
-window.electronAPI.getThemeMode().then(paint).catch(() => { });
+window.electronAPI.getTheme().then(paint).catch(() => { });
 window.electronAPI.onThemeChanged(paint);
 
 createRoot(document.getElementById('root')!).render(<StrictMode><CrashScreen><App /></CrashScreen></StrictMode>);

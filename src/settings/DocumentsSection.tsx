@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { BookOpen, FileText, RefreshCw, Search, Trash2, X } from 'lucide-react';
-import type { EagleDocument } from '../types/electron';
+import type { DocumentInfo } from '../../electron/documents/DocumentStore';
 
 // Settings > Profile: documents used in answers, and prep notes researched on the web.
 // Prep notes are drafts until you approve them; drafts are never used in answers.
@@ -15,7 +15,7 @@ const ErrorLine: React.FC<{ text: string }> = ({ text }) => text ? (
     </div>
 ) : null;
 
-const Draft: React.FC<{ doc: EagleDocument; onApprove: (text: string) => void; onDiscard: () => void }> = ({ doc, onApprove, onDiscard }) => {
+const Draft: React.FC<{ doc: DocumentInfo; onApprove: (text: string) => void; onDiscard: () => void }> = ({ doc, onApprove, onDiscard }) => {
     const [text, setText] = useState(doc.text ?? '');
     const sources = doc.sources ?? [];
     return (
@@ -37,7 +37,7 @@ const Draft: React.FC<{ doc: EagleDocument; onApprove: (text: string) => void; o
                     <ul className="space-y-0.5 max-h-28 overflow-y-auto">
                         {sources.map(s => (
                             <li key={s.url}>
-                                <button onClick={() => window.electronAPI.openExternal(s.url)} title={s.url} className="text-[11px] text-amber-500 hover:underline text-left truncate max-w-full">{s.title}</button>
+                                <button onClick={() => window.electronAPI.openLink(s.url)} title={s.url} className="text-[11px] text-amber-500 hover:underline text-left truncate max-w-full">{s.title}</button>
                             </li>
                         ))}
                     </ul>
@@ -57,7 +57,7 @@ const Draft: React.FC<{ doc: EagleDocument; onApprove: (text: string) => void; o
 };
 
 const DocumentsSection: React.FC = () => {
-    const [docs, setDocs] = useState<EagleDocument[]>([]);
+    const [docs, setDocs] = useState<DocumentInfo[]>([]);
     const [adding, setAdding] = useState(false);
     const [docError, setDocError] = useState('');
     const [topic, setTopic] = useState('');

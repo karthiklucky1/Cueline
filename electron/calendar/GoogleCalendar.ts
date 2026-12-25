@@ -8,6 +8,7 @@ import fs from 'fs';
 import http from 'http';
 import path from 'path';
 import { isRecord, replaceFile } from '../storage/files';
+import { handle } from '../ipc';
 import { reminders, toEvents, type CalendarEvent } from './events';
 
 const CLIENT_ID = process.env.GOOGLE_CLIENT_ID ?? '';
@@ -33,8 +34,18 @@ class GoogleCalendar extends EventEmitter {
     private tokens: Tokens | null = this.load();
     private timers: NodeJS.Timeout[] = [];
 
-    status(): { connected: boolean } {
-        return { connected: this.tokens !== null };
+    answerCalls(): void {
+        handle('calendarConnected', () => this.tokens !== null);
+        handle('calendarDisconnect', () => this.signOut());
+        handle('upcomingEvents', () => this.upcoming());
+        handle('calendarConnect', async () => {
+            try {
+                await this.signIn();
+                return { success: true };
+            } catch (error) {
+                return { success: false, error: error instanceof Error ? error.message : String(error) };
+            }
+        });
     }
 
     async signIn(): Promise<void> {

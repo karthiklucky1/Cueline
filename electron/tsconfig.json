@@ -2,16 +2,16 @@
   "compilerOptions": {
     "target": "ESNext",
     "module": "CommonJS",
-    "allowJs": true,
     "skipLibCheck": true,
     "esModuleInterop": true,
-    "noImplicitAny": true,
     "sourceMap": true,
     "jsx": "react-jsx",
     "baseUrl": ".",
     "outDir": "../dist-electron",
     "rootDir": "..",
     "moduleResolution": "node",
+    "types": ["node"],
+    "strict": true,
     "resolveJsonModule": true,
     "paths": {
       "eagle-audio": [
@@ -20,8 +20,6 @@
     }
   },
   "include": [
-    "**/*.ts",
-    "**/*.js",
-    "../premium/electron/**/*.ts"
+    "**/*.ts"
   ]
 }

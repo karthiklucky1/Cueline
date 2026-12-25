@@ -2,7 +2,7 @@ import { EAGLE_REPO_URL, UPSTREAM_REPO_URL } from '../config/project';
 import { version } from '../../package.json';
 import { Button, Group, Row } from './parts';
 
-const open = (url: string) => () => window.electronAPI.openExternal(url);
+const open = (url: string) => () => window.electronAPI.openLink(url);
 
 export function About() {
     return <>

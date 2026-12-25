@@ -8,7 +8,7 @@ export function useFitWindow<T extends HTMLElement>() {
         if (!el) return;
         const watcher = new ResizeObserver(() => {
             const width = Math.ceil(el.offsetWidth), height = Math.ceil(el.offsetHeight);
-            if (width && height) window.electronAPI.updateContentDimensions({ width, height });
+            if (width && height) window.electronAPI.fitWindow({ width, height });
         });
         watcher.observe(el);
         return () => watcher.disconnect();

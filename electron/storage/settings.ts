@@ -15,6 +15,8 @@ export interface AppSettings {
     overlayOpacity?: number;
     chatWatch?: boolean;
     chatArea?: ChatArea | null;
+    /** Text answers come from Groq, whichever model is picked. */
+    fastAnswers?: boolean;
 }
 
 export class SettingsFile {

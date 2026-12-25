@@ -19,11 +19,11 @@ export function MeetingPage({ meeting: opened }: { meeting: Meeting }) {
     const rename = (title: string) => {
         if (!title) return;
         setMeeting({ ...meeting, title });
-        window.electronAPI.updateMeetingTitle(meeting.id, title);
+        window.electronAPI.renameMeeting(meeting.id, title);
     };
     const saveNotes = (change: Partial<Notes>) => {
         setMeeting({ ...meeting, detailedSummary: { ...notes, ...change } });
-        window.electronAPI.updateMeetingSummary(meeting.id, change);
+        window.electronAPI.editNotes(meeting.id, change);
     };
 
     const list = (name: ListName, fallback: string) => {

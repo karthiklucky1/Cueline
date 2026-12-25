@@ -8,7 +8,7 @@ export function useVoiceQuestion(onQuestion: (text: string) => void) {
     const [text, setText] = useState<string | null>(null);
     const said = useRef<{ sure: string; maybe: string } | null>(null);
 
-    useEffect(() => window.electronAPI.onNativeAudioTranscript(t => {
+    useEffect(() => window.electronAPI.onTranscript(t => {
         if (!said.current || t.speaker !== 'user') return;
         const { sure } = said.current;
         said.current = t.final ? { sure: `${sure} ${t.text}`.trim(), maybe: '' } : { sure, maybe: t.text };
@@ -21,7 +21,7 @@ export function useVoiceQuestion(onQuestion: (text: string) => void) {
             setText('');
             return;
         }
-        await window.electronAPI.finalizeMicSTT().catch(() => { });
+        await window.electronAPI.finishMyWords().catch(() => { });
         await new Promise(r => setTimeout(r, LAST_WORDS_MS));
         const words = said.current && `${said.current.sure} ${said.current.maybe}`.trim();
         said.current = null;

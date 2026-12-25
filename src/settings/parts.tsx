@@ -98,7 +98,7 @@ export function KeyRow({ name, saved, link, test, save, canTestSaved, onChanged 
                 <span className="text-text-primary">{name}</span>
                 {saved && <span className="text-xs text-emerald-500">Key saved</span>}
                 {state === 'works' && <span role="status" className="text-xs text-emerald-500">It works</span>}
-                <button type="button" onClick={() => window.electronAPI.openExternal(link)} className="ml-auto text-xs text-text-secondary underline hover:text-text-primary">Get a key</button>
+                <button type="button" onClick={() => window.electronAPI.openLink(link)} className="ml-auto text-xs text-text-secondary underline hover:text-text-primary">Get a key</button>
             </div>
             <div className="flex gap-2">
                 <input

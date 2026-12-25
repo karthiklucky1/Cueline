@@ -26,7 +26,7 @@ export interface Notes {
 export interface Meeting {
     id: string;
     title: string;
-    /** When it was saved, ISO format. */
+    /** When it started, ISO format. Older versions stored when it ended. */
     date: string;
     /** Minutes and seconds, like 4:05. */
     duration: string;
@@ -169,6 +169,13 @@ export class MeetingStore {
         const summary = parse(row.summary_json, {});
         summary.detailedSummary = { ...summary.detailedSummary, ...changes };
         return this.changed('UPDATE meetings SET summary_json = ? WHERE id = ?', JSON.stringify(summary), id);
+    }
+
+    /** The notes are written. Notes the person typed in the meantime stay. */
+    finish(id: string, notes: Partial<Notes>): void {
+        const typed = parse(this.db.prepare('SELECT summary_json FROM meetings WHERE id = ?').get(id)?.summary_json ?? null, {}).detailedSummary;
+        this.editNotes(id, { keyPoints: [], actionItems: [], ...notes, ...typed });
+        this.changed('UPDATE meetings SET is_processed = 1 WHERE id = ?', id);
     }
 
     /** Also removes its transcript and answers. */

@@ -10,9 +10,10 @@ import { UpdateNotice } from './windows/UpdateNotice';
 function MainWindow() {
     const [settings, setSettings] = useState<SettingsPage | null>(null);
 
-    // The main process starts with fast answers off, so give it the saved choice
+    // Older versions kept this choice in the page
     useEffect(() => {
-        if (localStorage.getItem('cueline_groq_fast_text') === 'true') window.electronAPI.setGroqFastTextMode(true);
+        if (localStorage.getItem('cueline_groq_fast_text') === 'true') window.electronAPI.setFastAnswers(true);
+        localStorage.removeItem('cueline_groq_fast_text');
     }, []);
 
     return (

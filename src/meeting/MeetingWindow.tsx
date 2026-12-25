@@ -3,13 +3,13 @@ import { ChevronDown, Keyboard, SendHorizontal, SlidersHorizontal, X, Zap } from
 import { startMeeting } from '../home/startMeeting';
 import { KeyCaps } from '../keys/KeyCaps';
 import { useKeys } from '../keys/useKeys';
-import { readableName } from '../models/models';
+import { loadModels, readableName } from '../models/models';
 import { useFitWindow } from '../ui/useFitWindow';
 import { useSavedSwitch } from '../ui/useSaved';
 import { AnswerView, Waiting } from './AnswerView';
 import ConversationPane from './Conversation';
 import { Note, Practice } from './Practice';
-import { EMPTY, forContext, heard, next, type ConversationLine, type Event } from './session';
+import { EMPTY, heard, next, type ConversationLine, type Event } from './session';
 import { TopBar } from './TopBar';
 import { useAnswers } from './useAnswers';
 import { useVoiceQuestion } from './useVoiceQuestion';
@@ -49,26 +49,24 @@ export function MeetingWindow() {
 
     useEffect(() => {
         const api = window.electronAPI;
-        // Every meeting starts with the model from Settings; the picker here changes it for one meeting
-        const usualModel = () => api.getDefaultModel().then(r => { if (r.model) { setModel(r.model); return api.setModel(r.model); } }).catch(() => { });
-        usualModel();
+        // Your own services have an id that says nothing, so look the name up
+        const showModel = (id: string) => loadModels().then(all => setModel(all.find(m => m.id === id)?.name ?? readableName(id)));
+        api.getModel().then(showModel).catch(() => { });
         api.getLiveSettings().then(s => setClickThrough(s.clickThrough)).catch(() => { });
         const offs = [
-            api.onModelChanged(setModel),
+            api.onModelChanged(showModel),
             api.onLiveSettings(s => setClickThrough(s.clickThrough)),
             api.onListening(l => setState(s => (s === 'ended' ? s : l.paused ? 'paused' : 'listening'))),
-            api.onAudioStatus(a => setProblem(`${a.source}: ${a.message}`)),
-            api.onNativeAudioTranscript(t => {
+            api.onAudioProblem(a => setProblem(`${a.source}: ${a.message}`)),
+            api.onTranscript(t => {
                 setLines(all => heard(all, t, Date.now()));
                 if (t.speaker === 'interviewer') { setHeardThem(true); setProblem(''); }
             }),
-            api.onScreenshotTaken(addPicture),
-            api.onScreenshotAttached(addPicture),
+            api.onScreenshot(addPicture),
             api.onSessionReset(() => {
                 tell({ type: 'clear' });
                 setLines([]); setPictures([]); setTyped(''); setProblem('');
                 setBusy(false); setHeardThem(false); setState('listening'); setOpen(true);
-                usualModel();
             }),
         ];
         return () => offs.forEach(off => off());
@@ -85,20 +83,19 @@ export function MeetingWindow() {
     const answerNow = () => run(async () => {
         const preview = pictures[0]?.preview;
         if (preview) tell({ type: 'asked', label: 'Screen', question: 'From your screenshot', picture: preview });
-        await window.electronAPI.generateWhatToSay(undefined, takePictures());
+        await window.electronAPI.answerNow(takePictures());
     });
     const shortAnswer = () => run(async () => {
         const r = await window.electronAPI.shortAnswer();
         if (r.error) throw new Error(r.error);
     });
-    const change = (how: string) => run(() => window.electronAPI.generateFollowUp(how));
-    const recap = () => run(() => window.electronAPI.generateRecap());
-    const questions = () => run(() => window.electronAPI.generateFollowUpQuestions());
+    const change = (how: string) => run(() => window.electronAPI.changeAnswer(how));
+    const recap = () => run(() => window.electronAPI.recap());
+    const questions = () => run(() => window.electronAPI.suggestQuestions());
 
     const ask = (question: string, instructions?: string) => run(async () => {
-        const context = instructions ?? forContext(session);
         tell({ type: 'asked', label: 'You asked', question, picture: pictures[0]?.preview });
-        await window.electronAPI.streamGeminiChat(question, takePictures(), context, instructions ? { skipSystemPrompt: true } : undefined);
+        await window.electronAPI.askEagle({ text: question, pictures: takePictures(), instructions });
     });
     const sendTyped = () => {
         const question = typed.trim() || (pictures.length ? 'What is on this screenshot, and what should I say or do?' : '');
@@ -111,11 +108,11 @@ export function MeetingWindow() {
         else tell({ type: 'problem', text: 'I did not hear anything. Is your microphone on?' });
     });
 
-    const screenshot = (take: () => Promise<Picture & { cancelled?: boolean }>) => take()
-        .then(p => { if (p?.path && !p.cancelled) addPicture(p); })
+    const screenshot = (take: () => Promise<Picture | null>) => take()
+        .then(p => { if (p) addPicture(p); })
         .catch(e => setProblem(`Screenshot: ${e?.message ?? e}`));
     const startOver = async () => {
-        await window.electronAPI.resetIntelligence();
+        await window.electronAPI.startOver();
         tell({ type: 'clear' });
         setPictures([]); setTyped(''); setBusy(false);
     };
@@ -132,7 +129,7 @@ export function MeetingWindow() {
         'general:reset-cancel': startOver,
         'general:toggle-visibility': () => window.electronAPI.toggleWindow(),
         'general:take-screenshot': () => screenshot(window.electronAPI.takeScreenshot),
-        'general:selective-screenshot': () => screenshot(window.electronAPI.takeSelectiveScreenshot),
+        'general:selective-screenshot': () => screenshot(window.electronAPI.takePartScreenshot),
     };
     const scroll = (way: 1 | -1) => answers.current?.querySelector('.overflow-y-auto:last-child')?.scrollBy({ top: way * 100, behavior: 'smooth' });
 
@@ -165,7 +162,7 @@ export function MeetingWindow() {
     const filled = transcript || session.cards.length > 0 || busy;
     return (
         <div ref={box} data-theme="dark" className="mx-auto flex w-fit flex-col items-center gap-2 text-neutral-200">
-            <TopBar state={state} open={open} onOpen={setOpen} onPause={pause} onEnd={end} onAgain={again} onClose={() => window.electronAPI.setWindowMode('launcher')} />
+            <TopBar state={state} open={open} onOpen={setOpen} onPause={pause} onEnd={end} onAgain={again} onClose={() => window.electronAPI.showHomeWindow()} />
             {problem && <Note bad>{problem} <button onClick={() => setProblem('')} className="underline">Close</button></Note>}
             {!problem && !heardThem && !transcript && state === 'listening' && <Note>Nothing heard from the other side yet. Play some sound to test.</Note>}
             <Practice onStart={unfold} />
@@ -209,8 +206,8 @@ export function MeetingWindow() {
                         <button onClick={answerNow} className={`${small} bg-accent-primary/15 text-accent-primary`}><Zap size={12} />Answer now</button>
                         <button onClick={shortAnswer} title="One or two sentences to say right now" className={small}>Short</button>
                         <button onClick={() => setTyping(!typing)} aria-pressed={typing} className={small}><Keyboard size={13} />Type</button>
-                        <button onClick={e => window.electronAPI.toggleModelSelector(under(e))} title="Model for this meeting" className={`${small} ml-auto max-w-[150px]`}><span className="truncate">{readableName(model) || 'Model'}</span><ChevronDown size={12} /></button>
-                        <button aria-label="Meeting settings" onClick={e => window.electronAPI.toggleSettingsWindow(under(e))} className={small}><SlidersHorizontal size={14} /></button>
+                        <button onClick={e => window.electronAPI.toggleModelPicker(under(e))} title="Model for this meeting" className={`${small} ml-auto max-w-[150px]`}><span className="truncate">{model || 'Model'}</span><ChevronDown size={12} /></button>
+                        <button aria-label="Meeting settings" onClick={e => window.electronAPI.toggleQuickSettings(under(e))} className={small}><SlidersHorizontal size={14} /></button>
                     </footer>
                 </div>
             )}

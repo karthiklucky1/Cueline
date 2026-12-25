@@ -31,26 +31,24 @@ export default function QuickSettings() {
         const api = window.electronAPI;
         const refresh = () => {
             api.getUndetectable().then(setHidden).catch(() => { });
-            api.getGroqFastTextMode().then(r => setFast(r.enabled)).catch(() => { });
-            api.getStoredCredentials().then(k => setGroqKey(!!k?.hasGroqKey)).catch(() => { });
-            api.profileGetStatus().then(p => setResume(p.hasProfile ? { on: p.profileMode } : null)).catch(() => { });
+            api.getFastAnswers().then(setFast).catch(() => { });
+            api.savedKeys().then(k => setGroqKey(k.ai.groq)).catch(() => { });
+            api.profileStatus().then(p => setResume(p.hasProfile ? { on: p.profileMode } : null)).catch(() => { });
         };
         refresh();
         window.addEventListener('focus', refresh);
         const offHidden = api.onUndetectableChanged(setHidden);
-        const offFast = api.onGroqFastTextChanged(setFast);
+        const offFast = api.onFastAnswersChanged(setFast);
         return () => { window.removeEventListener('focus', refresh); offHidden(); offFast(); };
     }, []);
 
-    const changeFast = async (on: boolean) => {
+    const changeFast = (on: boolean) => {
         setFast(on);
-        localStorage.setItem('cueline_groq_fast_text', String(on));
-        const r = await window.electronAPI.setGroqFastTextMode(on);
-        if (!r.success) setFast(!on);
+        window.electronAPI.setFastAnswers(on).catch(() => setFast(!on));
     };
     const changeResume = async (on: boolean) => {
         setResume({ on });
-        const r = await window.electronAPI.profileSetMode(on);
+        const r = await window.electronAPI.profileUse(on);
         if (!r.success) setResume({ on: !on });
     };
 

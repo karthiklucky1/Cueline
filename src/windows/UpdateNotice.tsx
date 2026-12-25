@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-interface Notes { sections?: { title: string; items: string[] }[] }
+interface Section { title: string; items: string[] }
 type Stage = 'found' | 'downloading' | 'ready' | 'failed';
 
 // Unsigned Mac apps are quarantined when downloaded; this lets macOS open the new one
@@ -9,22 +9,20 @@ const MAC_FIX = 'xattr -cr /Applications/Eagle.app';
 /** A card in the corner when a newer Eagle is out. Nothing downloads until the person says so. */
 export function UpdateNotice() {
     const [version, setVersion] = useState('');
-    const [notes, setNotes] = useState<Notes>({});
+    const [notes, setNotes] = useState<Section[]>([]);
     const [stage, setStage] = useState<Stage>('found');
     const [percent, setPercent] = useState(0);
     const [open, setOpen] = useState(false);
 
-    useEffect(() => {
-        const api = window.electronAPI;
-        const offs = [
-            api.onUpdateAvailable(info => { setVersion(info.version); setNotes(info.parsedNotes ?? {}); setStage('found'); setOpen(true); }),
-            api.onDownloadProgress(p => { setStage('downloading'); setPercent(Math.round(p.percent)); }),
-            api.onUpdateDownloaded(info => { setVersion(info.version); setStage('ready'); setOpen(true); }),
+    useEffect(() => window.electronAPI.onUpdate(news => {
+        switch (news.state) {
+            case 'found': setVersion(news.version); setNotes(news.notes); setStage('found'); setOpen(true); break;
+            case 'downloading': setStage('downloading'); setPercent(Math.round(news.percent)); break;
+            case 'ready': setVersion(news.version); setStage('ready'); setOpen(true); break;
             // A failed check is not worth a message, a failed download is
-            api.onUpdateError(() => setStage(s => (s === 'downloading' ? 'failed' : s))),
-        ];
-        return () => offs.forEach(off => off());
-    }, []);
+            case 'failed': setStage(s => (s === 'downloading' ? 'failed' : s));
+        }
+    }), []);
 
     if (!open) return null;
     const download = () => {
@@ -39,7 +37,7 @@ export function UpdateNotice() {
             <h2 className="font-semibold text-text-primary">Eagle {version.replace(/^v/, '')} is {stage === 'ready' ? 'ready to install' : 'out'}</h2>
             {stage === 'found' && (
                 <div className="my-2 max-h-44 overflow-y-auto">
-                    {notes.sections?.filter(s => s.items.length).map(s => (
+                    {notes.map(s => (
                         <div key={s.title} className="mb-2"><h3 className="text-text-primary">{s.title}</h3><ul className="list-disc pl-4">{s.items.map(i => <li key={i}>{i}</li>)}</ul></div>
                     ))}
                 </div>
@@ -53,7 +51,7 @@ export function UpdateNotice() {
                 <button onClick={() => setOpen(false)}>{stage === 'downloading' ? 'Hide' : 'Later'}</button>
                 {stage === 'downloading' && <span className="tabular-nums">{percent}%</span>}
                 {(stage === 'found' || stage === 'failed') && <button onClick={download} className={main}>Download</button>}
-                {stage === 'ready' && <button onClick={() => window.electronAPI.restartAndInstall()} className={main}>Install</button>}
+                {stage === 'ready' && <button onClick={() => window.electronAPI.installUpdate()} className={main}>Install</button>}
             </div>
         </aside>
     );

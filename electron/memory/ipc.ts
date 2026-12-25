@@ -1,8 +1,9 @@
 // Connects the chat about past meetings to the saved meetings and the AI.
 
-import type { IpcMainInvokeEvent } from 'electron';
 import { AnswerAI, requireText } from '../answers/writer';
 import { describeAiError } from '../answers/aiErrors';
+import { taskPrompt } from '../answers/prompts';
+import { handle, tell } from '../ipc';
 import { meetings, type Meeting } from '../storage/meetings';
 import { MeetingMemory, MeetingSource } from './MeetingMemory';
 import { PastMeeting } from './meetingSearch';
@@ -37,40 +38,23 @@ const savedMeetings: MeetingSource = {
     },
 };
 
-type Handle = (channel: string, listener: (event: IpcMainInvokeEvent, ...args: any[]) => Promise<unknown>) => void;
-/** `id` is chosen by the window, so a late answer never lands under a newer question. */
-type Scope = ({ meetingId: string } | { global: true }) & { id?: string };
-
-export function registerMeetingMemory(handle: Handle, ai: AnswerAI): void {
+export function registerMeetingMemory(ai: AnswerAI): void {
     const memory = new MeetingMemory(savedMeetings, ai);
 
-    /** Streams to the window that asked. `fallback` tells it to use the normal chat instead. */
-    const stream = async (event: IpcMainInvokeEvent, scope: Scope, ask: () => ReturnType<MeetingMemory['askAll']>) => {
-        const send = (what: string, extra: object = {}) => {
-            if (!event.sender.isDestroyed()) event.sender.send(`rag:stream-${what}`, { ...scope, ...extra });
-        };
+    handle('askPast', async (id, question, meetingId) => {
         try {
-            const answer = await ask();
-            if (!answer) return { fallback: true };
-            let text = '';
-            for await (const chunk of answer) {
-                if (event.sender.isDestroyed()) break;
-                text += chunk;
-                send('chunk', { chunk });
+            const found = await (meetingId ? memory.askMeeting(meetingId, question) : memory.askAll(question));
+            // Nothing saved to look in: answer it like any other question
+            const pieces = found ?? ai.streamChat(`QUESTION:\n${question}`, undefined, undefined, taskPrompt('question'));
+            let answer = '';
+            for await (const piece of pieces) {
+                answer += piece;
+                tell('pastAnswer', { id, piece });
             }
-            requireText(text);
-            send('complete');
-            return { success: true };
-        } catch (e) {
-            console.error('[Memory] Question failed:', e);
-            const error = describeAiError(e);
-            send('error', { error });
-            return { success: false, error };
+            return { answer: requireText(answer) };
+        } catch (error) {
+            console.error('[Memory] Question failed:', error);
+            return { error: describeAiError(error) };
         }
-    };
-
-    handle('rag:query-meeting', (event, { meetingId, query, id }: { meetingId: string; query: string; id?: string }) =>
-        stream(event, { meetingId, id }, () => memory.askMeeting(meetingId, query)));
-    handle('rag:query-global', (event, { query, id }: { query: string; id?: string }) =>
-        stream(event, { global: true, id }, () => memory.askAll(query)));
+    });
 }

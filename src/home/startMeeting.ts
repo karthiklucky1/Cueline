@@ -4,13 +4,11 @@ export interface EventToJoin { id: string; title: string }
 export async function startMeeting(event?: EventToJoin) {
     const saved = (name: string) => localStorage.getItem(name);
     const result = await window.electronAPI.startMeeting({
-        audio: {
-            inputDeviceId: saved('preferredInputDeviceId'),
-            // "sck" picks the newer way of recording the Mac's own sound
-            outputDeviceId: saved('useExperimentalSckBackend') === 'true' ? 'sck' : saved('preferredOutputDeviceId'),
-        },
-        ...(event && { title: event.title, calendarEventId: event.id, source: 'calendar' }),
+        microphone: saved('preferredInputDeviceId'),
+        // "sck" picks the newer way of recording the Mac's own sound
+        speaker: saved('useExperimentalSckBackend') === 'true' ? 'sck' : saved('preferredOutputDeviceId'),
+        ...(event && { title: event.title, calendarEventId: event.id }),
     });
     if (!result.success) throw new Error(result.error || 'Eagle could not start listening.');
-    await window.electronAPI.setWindowMode('overlay');
+    await window.electronAPI.showMeetingWindow();
 }

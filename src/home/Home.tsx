@@ -13,7 +13,7 @@ import { byDay, clock, nextEvent } from './meetingText';
 import { startMeeting, type EventToJoin } from './startMeeting';
 
 type Row = Pick<Meeting, 'id' | 'title' | 'date' | 'duration' | 'summary'>;
-type CalendarEvent = Awaited<ReturnType<Window['electronAPI']['getUpcomingEvents']>>[number];
+type CalendarEvent = Awaited<ReturnType<Window['electronAPI']['upcomingEvents']>>[number];
 
 // The main process gives a meeting this title until its notes are written
 const BEING_WRITTEN = 'Processing...';
@@ -31,16 +31,16 @@ export function Home({ onSettings }: { onSettings: (page?: SettingsPage) => void
     const { keysFor, pressed } = useKeys();
 
     const loadRows = useCallback(() => {
-        window.electronAPI.getRecentMeetings().then(setRows).catch(e => setProblem(`Could not load your meetings. ${e?.message ?? ''}`));
+        window.electronAPI.recentMeetings().then(setRows).catch(e => setProblem(`Could not load your meetings. ${e?.message ?? ''}`));
     }, []);
     const loadEvents = useCallback(() => {
-        window.electronAPI.getUpcomingEvents().then(setEvents).catch(() => setEvents([]));
-        window.electronAPI.getCalendarStatus().then(s => setLinked(s.connected)).catch(() => { });
+        window.electronAPI.upcomingEvents().then(setEvents).catch(() => setEvents([]));
+        window.electronAPI.calendarConnected().then(setLinked).catch(() => { });
     }, []);
 
     useEffect(() => {
         const api = window.electronAPI;
-        api.seedDemo().catch(() => { }).finally(loadRows);
+        loadRows();
         api.getUndetectable().then(setHidden).catch(() => { });
         loadEvents();
         const everyMinute = setInterval(loadEvents, 60_000);
@@ -65,18 +65,18 @@ export function Home({ onSettings }: { onSettings: (page?: SettingsPage) => void
     };
     const start = (event?: EventToJoin) => run('start', () => startMeeting(event));
     const show = (id: string) => run('open', async () => {
-        const meeting = await window.electronAPI.getMeetingDetails(id);
+        const meeting = await window.electronAPI.findMeeting(id);
         if (!meeting) throw new Error('That meeting is not there any more.');
         setOpen(meeting);
     });
-    const save = (id: string) => run('open', async () => exportPdf(await window.electronAPI.getMeetingDetails(id)));
+    const save = (id: string) => run('open', async () => { const meeting = await window.electronAPI.findMeeting(id); if (meeting) await exportPdf(meeting); });
     const remove = (row: Row) => run('open', async () => {
         if (!(await window.electronAPI.deleteMeeting(row.id))) throw new Error('Could not delete the meeting.');
         setRows(all => all.filter(r => r.id !== row.id));
     });
     const calendar = () => run('calendar', async () => {
-        const r = linked ? await window.electronAPI.calendarRefresh() : await window.electronAPI.calendarConnect();
-        if (!r.success) throw new Error(r.error || 'Could not reach your calendar.');
+        const r = linked ? { success: true } : await window.electronAPI.calendarConnect();
+        if (!r.success) throw new Error('error' in r && r.error || 'Could not reach your calendar.');
         loadEvents();
     });
 

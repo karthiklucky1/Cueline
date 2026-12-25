@@ -1,9 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 
-// Full-screen picker: drag a box around your meeting's chat so Eagle can
-// notice new messages there. Esc cancels.
+// Full-screen picker for a part of the screen: the meeting's chat, so that Eagle notices new
+// messages there, or a screenshot. Esc cancels.
 
 type Point = { x: number; y: number };
+
+const forChat = new URLSearchParams(window.location.search).get('for') !== 'screenshot';
+const SMALLEST = forChat ? 40 : 10;
 
 const AreaPicker: React.FC = () => {
     const [start, setStart] = useState<Point | null>(null);
@@ -16,7 +19,7 @@ const AreaPicker: React.FC = () => {
         const onKey = (e: KeyboardEvent) => {
             if (e.key === 'Escape' && !done.current) {
                 done.current = true;
-                window.electronAPI.chatAreaCancelled();
+                window.electronAPI.chatAreaPicked(null);
             }
         };
         window.addEventListener('keydown', onKey);
@@ -32,7 +35,7 @@ const AreaPicker: React.FC = () => {
 
     const finish = () => {
         if (done.current) return;
-        if (rect && rect.width >= 40 && rect.height >= 40) {
+        if (rect && rect.width >= SMALLEST && rect.height >= SMALLEST) {
             done.current = true;
             window.electronAPI.chatAreaPicked(rect);
         } else {
@@ -64,7 +67,7 @@ const AreaPicker: React.FC = () => {
                 className="absolute left-1/2 top-10 -translate-x-1/2 px-4 py-2.5 rounded-xl text-[13px] font-medium pointer-events-none"
                 style={{ background: 'rgba(20,17,14,0.92)', color: '#F5F1EA', border: '1px solid rgba(245,165,36,0.5)' }}
             >
-                Drag a box around your meeting's chat messages. Press Esc to cancel.
+                Drag a box around {forChat ? "your meeting's chat messages" : 'what you want to ask about'}. Press Esc to cancel.
             </div>
         </div>
     );

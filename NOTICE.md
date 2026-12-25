@@ -30,3 +30,4 @@ credit. Eagle is not affiliated with or endorsed by the Natively authors.
   replacing Natively's closed paid profile module; the Pro upgrade button is removed.
 - Live-call features: auto-answer, chat watching, repeat skipping, overlay
   transparency and click-through (electron/autodetect).
+- Replaced nearly all remaining code with new code (docs/OWN_CODE_PLAN.md).

@@ -1,7 +1,8 @@
 // Keeps the shortcuts, registers the ones that work everywhere, and builds the menu.
 
-import { BrowserWindow, Menu, app, globalShortcut, ipcMain, type MenuItemConstructorOptions } from 'electron';
+import { Menu, app, globalShortcut, type MenuItemConstructorOptions } from 'electron';
 import path from 'path';
+import { handle, tell } from '../ipc';
 import { readJson, replaceFile } from '../storage/files';
 import { defaultShortcuts, withSaved, type Shortcut } from './shortcutList';
 
@@ -22,12 +23,12 @@ class Shortcuts {
     /** Connects the shortcuts to the app. Call once, after the app is ready. */
     connect(actions: ShortcutActions): void {
         this.actions = actions;
-        ipcMain.handle('keybinds:get-all', () => this.list);
-        ipcMain.handle('keybinds:set', (_event, id: string, keys: string) => {
+        handle('getShortcuts', () => this.list);
+        handle('setShortcut', (id, keys) => {
             this.change(this.list.map(s => (s.id === id ? { ...s, accelerator: String(keys ?? '') } : s)));
             return true;
         });
-        ipcMain.handle('keybinds:reset', () => {
+        handle('resetShortcuts', () => {
             this.change(defaultShortcuts());
             return this.list;
         });
@@ -65,9 +66,7 @@ class Shortcuts {
         }
         this.register();
         this.actions?.changed();
-        for (const window of BrowserWindow.getAllWindows()) {
-            if (!window.isDestroyed()) window.webContents.send('keybinds:update', list);
-        }
+        tell('shortcutsChanged', list);
     }
 
     private menu(): MenuItemConstructorOptions[] {

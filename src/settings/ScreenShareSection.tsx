@@ -4,7 +4,7 @@ import { MonitorX, Copy, Check, Loader2 } from 'lucide-react';
 // Eagle: staying out of screen shares. A test you can run in 5 seconds, and on the Mac the
 // "hide while I share" switch with a learn step.
 
-type StealthInfo = Awaited<ReturnType<typeof window.electronAPI.stealthGet>>;
+import type { StealthInfo } from '../../electron/api';
 
 const card = 'bg-bg-input rounded-xl p-5 border border-border-subtle';
 const btn = 'px-3 py-1.5 rounded-lg text-xs font-medium transition-colors';
@@ -17,7 +17,7 @@ export default function ScreenShareSection() {
     const [learnStep, setLearnStep] = useState<'idle' | 'baseline' | 'share' | 'reading'>('idle');
     const [learnMsg, setLearnMsg] = useState('');
 
-    const refresh = () => window.electronAPI?.stealthGet?.().then(setInfo).catch(() => { });
+    const refresh = () => window.electronAPI?.stealthInfo?.().then(setInfo).catch(() => { });
 
     useEffect(() => {
         refresh();
@@ -119,7 +119,7 @@ export default function ScreenShareSection() {
                             </div>
                         </div>
                         <div
-                            onClick={async () => { await window.electronAPI.stealthSet('autoHideOnShare', !info.autoHideOnShare); refresh(); }}
+                            onClick={async () => { await window.electronAPI.hideWhenSharing(!info.autoHideOnShare); refresh(); }}
                             className={`w-11 h-6 shrink-0 rounded-full relative cursor-pointer transition-colors ${info.autoHideOnShare ? 'bg-accent-primary' : 'bg-bg-active border border-border-muted'}`}
                         >
                             <div className={`absolute top-1 left-1 w-4 h-4 rounded-full bg-white transition-transform ${info.autoHideOnShare ? 'translate-x-5' : 'translate-x-0'}`} />

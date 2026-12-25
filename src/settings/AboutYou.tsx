@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import DocumentsSection from './DocumentsSection';
 import PasteTextPanel from './PasteTextPanel';
-import { Button, Confirm, Group, Problem, Row, SwitchRow, useLoaded, type Result } from './parts';
+import { Button, Confirm, Group, Problem, Row, SwitchRow, useLoaded } from './parts';
 
 /** Resume, job description and other documents that answers are based on. */
 export function AboutYou() {
     const api = window.electronAPI;
-    const [status, , reloadStatus] = useLoaded(api.profileGetStatus, { hasProfile: false, profileMode: false });
-    const [profile, , reloadProfile] = useLoaded<any>(api.profileGetProfile, null);
+    const [status, , reloadStatus] = useLoaded(api.profileStatus, { hasProfile: false, profileMode: false });
+    const [profile, , reloadProfile] = useLoaded<any>(api.profileDetails, null);
     const reload = () => { reloadStatus(); reloadProfile(); };
 
     const years = profile?.experienceYears;
@@ -20,38 +20,33 @@ export function AboutYou() {
 
     return <>
         <Group title="About you" note="Eagle uses these in its answers. They stay on this computer, and the parts an answer needs go to the AI service you picked.">
-            {status.hasProfile && <SwitchRow name="Use my resume and job description in answers" on={status.profileMode} onChange={async on => { await api.profileSetMode(on); reloadStatus(); }} />}
-            <Source kind="resume" name="Resume" file={profile?.resumeSource} found={resume} add={api.profileUploadResume} remove={api.profileDelete} onChanged={reload} />
-            <Source kind="jd" name="Job description" file={profile?.jdSource} found={job} add={api.profileUploadJD} remove={api.profileDeleteJD} onChanged={reload} />
+            {status.hasProfile && <SwitchRow name="Use my resume and job description in answers" on={status.profileMode} onChange={async on => { await api.profileUse(on); reloadStatus(); }} />}
+            <Source kind="resume" name="Resume" file={profile?.resumeSource} found={resume} onChanged={reload} />
+            <Source kind="jd" name="Job description" file={profile?.jdSource} found={job} onChanged={reload} />
         </Group>
         <DocumentsSection />
     </>;
 }
 
-interface SourceProps {
-    kind: 'resume' | 'jd'; name: string; file?: string; found?: string;
-    add: (path: string) => Promise<Result>; remove: () => Promise<Result>; onChanged: () => void;
-}
+interface SourceProps { kind: 'resume' | 'jd'; name: string; file?: string; found?: string; onChanged: () => void }
 
-function Source({ kind, name, file, found, add, remove, onChanged }: SourceProps) {
+function Source({ kind, name, file, found, onChanged }: SourceProps) {
     const [busy, setBusy] = useState(false);
     const [problem, setProblem] = useState('');
 
     const pick = async () => {
         setProblem('');
-        const chosen = await window.electronAPI.profileSelectFile();
-        if (!chosen.filePath) return setProblem(chosen.error ?? '');
         setBusy(true);
-        const r = await add(chosen.filePath).catch(e => ({ success: false, error: String(e?.message ?? e) }));
+        const r = await window.electronAPI.profileAddFile(kind).catch(e => ({ success: false, cancelled: false, error: String(e?.message ?? e) }));
         setBusy(false);
         if (r.success) onChanged();
-        else setProblem(r.error || 'Could not read that file.');
+        else if (!r.cancelled) setProblem(r.error || 'Could not read that file.');
     };
 
     return (
         <div className="pb-3">
             <Row name={name} note={file ? <><b className="font-medium">{file}</b>{found && <div className="mt-0.5">{found}</div>}</> : 'A PDF, Word or text file'}>
-                {file && <Confirm ask="Remove" sure={`Remove ${name.toLowerCase()}?`} onYes={async () => { await remove(); onChanged(); }} />}
+                {file && <Confirm ask="Remove" sure={`Remove ${name.toLowerCase()}?`} onYes={async () => { await window.electronAPI.profileRemove(kind); onChanged(); }} />}
                 <Button onClick={pick} disabled={busy}>{busy ? 'Reading…' : file ? 'Replace' : 'Add file'}</Button>
             </Row>
             <Problem>{problem}</Problem>
