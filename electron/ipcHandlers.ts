@@ -15,7 +15,7 @@ import { GEMINI_FLASH_MODEL } from "./IntelligenceManager"
 import { addGuideMeeting, meetings } from "./storage/meetings"
 import * as path from "path";
 import * as fs from "fs";
-import { AudioDevices } from "./audio/AudioDevices";
+import { listDevices } from "./audio/recorder"
 
 import { RECOGNITION_LANGUAGES, AI_RESPONSE_LANGUAGES } from "./config/languages"
 
@@ -1121,11 +1121,11 @@ export function initializeIpcHandlers(appState: AppState): void {
   });
 
   safeHandle("get-input-devices", async () => {
-    return AudioDevices.getInputDevices();
+    return listDevices('microphone');
   });
 
   safeHandle("get-output-devices", async () => {
-    return AudioDevices.getOutputDevices();
+    return listDevices('computer');
   });
 
   safeHandle("start-audio-test", async (event, deviceId?: string) => {

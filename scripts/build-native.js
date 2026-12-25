@@ -1,31 +1,18 @@
+// Builds the Rust audio module. On a Mac it builds for both Apple and Intel chips.
 const { execSync } = require('child_process');
-const os = require('os');
 const path = require('path');
 
-const nativeModulePath = path.join(__dirname, '..', 'native-module');
+const cwd = path.join(__dirname, '..', 'native-module');
+const run = command => { console.log(`> ${command}`); execSync(command, { cwd, stdio: 'inherit' }); };
 
-function runCommand(command) {
-  console.log(`> ${command}`);
-  execSync(command, { stdio: 'inherit', cwd: nativeModulePath });
-}
+// index.js and index.d.ts are written by hand, so the build must not replace them
+const build = 'npx napi build --platform --release --js false --dts target/unused.d.ts';
 
-if (os.platform() === 'darwin') {
-  console.log('Building for macOS (darwin) for dual architectures...');
-  
-  try {
-    runCommand('rustup target add x86_64-apple-darwin');
-    runCommand('rustup target add aarch64-apple-darwin');
-  } catch (err) {
-    console.warn('Warning: Could not configure rust targets via rustup. Continuing anyway.');
-  }
-
-  console.log('\n--- Building for x64 ---');
-  runCommand('npx napi build --platform --target x86_64-apple-darwin --release');
-
-  console.log('\n--- Building for arm64 ---');
-  runCommand('npx napi build --platform --target aarch64-apple-darwin --release');
-  
+if (process.platform === 'darwin') {
+    for (const target of ['aarch64-apple-darwin', 'x86_64-apple-darwin']) {
+        try { run(`rustup target add ${target}`); } catch { console.warn('rustup is not available; using what is installed.'); }
+        run(`${build} --target ${target}`);
+    }
 } else {
-  console.log(`Building for current platform: ${os.platform()}`);
-  runCommand('npx napi build --platform --release');
+    run(build);
 }

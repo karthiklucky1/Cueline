@@ -91,10 +91,9 @@ import { ProcessingHelper } from "./ProcessingHelper"
 
 import { IntelligenceManager } from "./IntelligenceManager"
 import { LiveCallManager } from "./autodetect/LiveCallManager"
-import { EchoFilter } from "./autodetect/echoFilter"
 import { StealthManager } from './stealth/StealthManager'
-import { SystemAudioCapture } from "./audio/SystemAudioCapture"
-import { MicrophoneCapture } from "./audio/MicrophoneCapture"
+import { MeetingSound, type Side } from "./audio/MeetingSound"
+import { level, record } from "./audio/recorder"
 import { createSpeech, type Heard, type SpeechListener } from "./speech"
 import { ThemeManager } from "./ThemeManager"
 
@@ -114,16 +113,9 @@ export class AppState {
 
   private intelligenceManager: IntelligenceManager
   private liveCall: LiveCallManager | null = null
-  private echoFilter = new EchoFilter()
   private stealth: StealthManager | null = null
-  // When the other side last made a sound, and since when their words are still coming in
-  private lastSystemSoundAt = 0
-  private otherSidePendingSince = 0
   // Top bar Pause: audio off, session (transcript, answers) kept
   private isListeningPaused = false
-  // Sample rates the speech services were told (must match the audio, or it plays at the wrong speed)
-  private sysSttRate = 0
-  private micSttRate = 0
   private themeManager: ThemeManager
   private knowledgeOrchestrator: any = null
   private tray: Tray | null = null
@@ -221,7 +213,7 @@ export class AppState {
       setOverlayOpacity: (opacity) => this.getWindowHelper().setOverlayOpacity(opacity),
       broadcast: (channel, payload) => this.broadcast(channel, payload),
       cancelAnswer: () => this.intelligenceManager.cancelWhatToSay(),
-      getAudioRates: () => ({ systemRate: this.systemAudioCapture?.getSampleRate() ?? 0, sttRate: this.sysSttRate }),
+      getAudioRates: () => ({ systemRate: this.sound.otherSideRate, sttRate: this.sound.otherSideRate }),
     })
 
     // Eagle: staying out of screen shares (test, Mac share watcher)
@@ -460,14 +452,19 @@ export class AppState {
     autoUpdater.downloadUpdate()
   }
 
-  // New Property for System Audio & Microphone
-  private systemAudioCapture: SystemAudioCapture | null = null;
-  private microphoneCapture: MicrophoneCapture | null = null;
-  private audioTestCapture: MicrophoneCapture | null = null; // For audio settings test
-  private otherSideSpeech: SpeechListener | null = null; // Interviewer
-  private micSpeech: SpeechListener | null = null; // User
+  private stopAudioTestSound: (() => void) | null = null
+  private readonly sound = new MeetingSound({
+    record,
+    createSpeech: side => this.createSpeechListener(side),
+    onText: (side, words) => this.routeTranscript(side, words),
+    onProblem: (where, error) => {
+      console.error(`[Sound] ${where}:`, error)
+      this.reportAudioIssue(where, error)
+    },
+    practice: () => this.liveCall,
+  })
 
-  private createSpeechListener(speaker: 'interviewer' | 'user'): SpeechListener {
+  private createSpeechListener(speaker: Side): SpeechListener {
     const { ProfileStore } = require('./profile/ProfileStore');
     const saved = savedKeys();
     const provider = saved.get('sttProvider') || 'google';
@@ -489,103 +486,7 @@ export class AppState {
     });
     stt.setRecognitionLanguage(saved.get('sttLanguage'));
 
-    // Wire Transcript Events
-    stt.on('transcript', (segment: Heard) => {
-      if (!this.isMeetingActive) {
-        return;
-      }
-
-      // Eagle: without headphones your mic also hears the other side through the speakers.
-      // Drop mic text that is just an echo of what the other side said.
-      if (speaker === 'interviewer') {
-        this.echoFilter.noteOtherSide(segment.text, segment.isFinal);
-        this.otherSidePendingSince = segment.isFinal ? 0 : (this.otherSidePendingSince || Date.now());
-        this.liveCall?.practiceOtherSide(segment.text, segment.isFinal);
-        this.routeTranscript(speaker, segment);
-      } else if (!segment.isFinal) {
-        // Live mic text while the other side is talking is most likely their voice from your speakers
-        if (!this.echoFilter.isEcho(segment.text) && !this.otherSideBusy()) this.routeTranscript(speaker, segment);
-      } else {
-        this.checkMicFinal(segment, 0);
-      }
-    });
-
-    stt.on('error', (err: Error) => {
-      console.error(`[Main] STT (${speaker}) Error:`, err);
-      this.reportAudioIssue(speaker === 'interviewer' ? 'Speech-to-text (other side)' : 'Speech-to-text (your mic)', err);
-    });
-
     return stt;
-  }
-
-  /** The other side is making sound, or their words are still being transcribed. */
-  private otherSideBusy(): boolean {
-    const now = Date.now();
-    return now - this.lastSystemSoundAt < 1000 || (this.otherSidePendingSince > 0 && now - this.otherSidePendingSince < 6000);
-  }
-
-  /**
-   * A finished mic line. Without headphones the mic also hears the other side, and their own
-   * channel can be a second or two behind. Wait while they are still talking (up to 5 s),
-   * then drop the line if it's just their words.
-   */
-  private checkMicFinal(segment: { text: string, isFinal: boolean, confidence: number }, waited: number): void {
-    const step = waited === 0 ? 700 : 300;
-    setTimeout(() => {
-      if (!this.isMeetingActive) return;
-      const total = waited + step;
-      if (this.echoFilter.isEcho(segment.text)) {
-        console.log(`[Main] Dropped mic echo of the other side (after ${total} ms):`, segment.text.slice(0, 80));
-        this.liveCall?.practiceEchoDropped();
-        return;
-      }
-      if (this.otherSideBusy() && total < 5000) {
-        this.checkMicFinal(segment, total);
-        return;
-      }
-      this.liveCall?.practiceMicLine(segment.text);
-      this.routeTranscript('user', segment);
-    }, step);
-  }
-
-  /** Every chunk of the other side's audio passes here on its way to speech-to-text. */
-  private noteSystemAudio(chunk: Buffer): void {
-    // Quiet stretches arrive as all-zero chunks; check every 16th sample
-    let hasSound = false;
-    for (let i = 0; i + 1 < chunk.length; i += 32) {
-      if (chunk[i] !== 0 || chunk[i + 1] !== 0) { hasSound = true; break; }
-    }
-    if (hasSound) this.lastSystemSoundAt = Date.now();
-    if (this.liveCall?.isPracticeRunning()) this.liveCall.practiceSystemAudio(chunk.length / 2, hasSound);
-  }
-
-  private setSystemSttRate(rate: number): void {
-    this.sysSttRate = rate;
-    this.otherSideSpeech?.setSampleRate(rate);
-  }
-
-  private setMicSttRate(rate: number): void {
-    this.micSttRate = rate;
-    this.micSpeech?.setSampleRate(rate);
-  }
-
-  /**
-   * The audio module reports the device's real rate only once capture is running, which can be
-   * after speech-to-text connected with a guess (48 kHz). A wrong rate makes the audio play
-   * too fast or too slow for the speech service, so re-check a few times after starting.
-   */
-  private syncAudioRates(): void {
-    if (!this.isMeetingActive) return;
-    const sys = this.systemAudioCapture?.getSampleRate();
-    if (sys && sys !== this.sysSttRate) {
-      console.log(`[Main] Other side's audio runs at ${sys} Hz (speech-to-text had ${this.sysSttRate}); updating.`);
-      this.setSystemSttRate(sys);
-    }
-    const mic = this.microphoneCapture?.getSampleRate();
-    if (mic && mic !== this.micSttRate) {
-      console.log(`[Main] Mic audio runs at ${mic} Hz (speech-to-text had ${this.micSttRate}); updating.`);
-      this.setMicSttRate(mic);
-    }
   }
 
   /** Send one transcript segment everywhere it's used: AI context, auto-answer, search index, windows. */
@@ -613,231 +514,27 @@ export class AppState {
       helper.getOverlayWindow()?.webContents.send('native-audio-transcript', payload);
   }
 
-  private setupSystemAudioPipeline(): void {
-    // REMOVED EARLY RETURN: if (this.systemAudioCapture && this.microphoneCapture) return; // Already initialized
-
-    try {
-      // 1. Initialize Captures if missing
-      // If they already exist (e.g. from reconfigureAudio), they are already wired to write to this.otherSideSpeech/User
-      if (!this.systemAudioCapture) {
-        this.systemAudioCapture = new SystemAudioCapture();
-        // Wire Capture -> STT
-        this.systemAudioCapture.on('data', (chunk: Buffer) => {
-          this.noteSystemAudio(chunk);
-          this.otherSideSpeech?.write(chunk);
-        });
-        this.systemAudioCapture.on('speech_ended', () => {
-          this.otherSideSpeech?.notifySpeechEnded();
-        });
-        this.systemAudioCapture.on('error', (err: Error) => {
-          console.error('[Main] SystemAudioCapture Error:', err);
-          this.reportAudioIssue('System audio capture', err);
-        });
-      }
-
-      if (!this.microphoneCapture) {
-        this.microphoneCapture = new MicrophoneCapture();
-        this.microphoneCapture.on('data', (chunk: Buffer) => {
-          this.micSpeech?.write(chunk);
-        });
-        this.microphoneCapture.on('speech_ended', () => {
-          this.micSpeech?.notifySpeechEnded();
-        });
-        this.microphoneCapture.on('error', (err: Error) => {
-          console.error('[Main] MicrophoneCapture Error:', err);
-          this.reportAudioIssue('Microphone capture', err);
-        });
-      }
-
-      // 2. Initialize STT Services if missing
-      if (!this.otherSideSpeech) {
-        this.otherSideSpeech = this.createSpeechListener('interviewer');
-      }
-
-      if (!this.micSpeech) {
-        this.micSpeech = this.createSpeechListener('user');
-      }
-
-      // --- CRITICAL FIX: SYNC SAMPLE RATES ---
-      // Always sync rates, even if just initialized, to ensure consistency
-
-      // 1. Sync System Audio Rate
-      const sysRate = this.systemAudioCapture?.getSampleRate() || 48000;
-      console.log(`[Main] Configuring Interviewer STT to ${sysRate}Hz`);
-      this.setSystemSttRate(sysRate);
-
-      // 2. Sync Mic Rate
-      const micRate = this.microphoneCapture?.getSampleRate() || 48000;
-      console.log(`[Main] Configuring User STT to ${micRate}Hz`);
-      this.setMicSttRate(micRate);
-
-      console.log('[Main] Full Audio Pipeline (System + Mic) Initialized (Ready)');
-
-    } catch (err) {
-      console.error('[Main] Failed to setup System Audio Pipeline:', err);
-    }
-  }
-
-  private async reconfigureAudio(inputDeviceId?: string, outputDeviceId?: string): Promise<void> {
-    console.log(`[Main] Reconfiguring Audio: Input=${inputDeviceId}, Output=${outputDeviceId}`);
-
-    // 1. System Audio (Output Capture)
-    if (this.systemAudioCapture) {
-      this.systemAudioCapture.stop();
-      this.systemAudioCapture = null;
-    }
-
-    try {
-      console.log('[Main] Initializing SystemAudioCapture...');
-      this.systemAudioCapture = new SystemAudioCapture(outputDeviceId || undefined);
-      const rate = this.systemAudioCapture.getSampleRate();
-      console.log(`[Main] SystemAudioCapture rate: ${rate}Hz`);
-      this.setSystemSttRate(rate);
-
-      this.systemAudioCapture.on('data', (chunk: Buffer) => {
-        // console.log('[Main] SysAudio chunk', chunk.length);
-        this.noteSystemAudio(chunk);
-        this.otherSideSpeech?.write(chunk);
-      });
-      this.systemAudioCapture.on('speech_ended', () => {
-        this.otherSideSpeech?.notifySpeechEnded();
-      });
-      this.systemAudioCapture.on('error', (err: Error) => {
-        console.error('[Main] SystemAudioCapture Error:', err);
-          this.reportAudioIssue('System audio capture', err);
-      });
-      console.log('[Main] SystemAudioCapture initialized.');
-    } catch (err) {
-      console.warn('[Main] Failed to initialize SystemAudioCapture with preferred ID. Falling back to default.', err);
-      try {
-        this.systemAudioCapture = new SystemAudioCapture(); // Default
-        const rate = this.systemAudioCapture.getSampleRate();
-        console.log(`[Main] SystemAudioCapture (Default) rate: ${rate}Hz`);
-        this.setSystemSttRate(rate);
-
-        this.systemAudioCapture.on('data', (chunk: Buffer) => {
-          this.noteSystemAudio(chunk);
-          this.otherSideSpeech?.write(chunk);
-        });
-        this.systemAudioCapture.on('speech_ended', () => {
-          this.otherSideSpeech?.notifySpeechEnded();
-        });
-        this.systemAudioCapture.on('error', (err: Error) => {
-          console.error('[Main] SystemAudioCapture (Default) Error:', err);
-          this.reportAudioIssue('System audio capture', err);
-        });
-      } catch (err2) {
-        console.error('[Main] Failed to initialize SystemAudioCapture (Default):', err2);
-      }
-    }
-
-    // 2. Microphone (Input Capture)
-    if (this.microphoneCapture) {
-      this.microphoneCapture.stop();
-      this.microphoneCapture = null;
-    }
-
-    try {
-      console.log('[Main] Initializing MicrophoneCapture...');
-      this.microphoneCapture = new MicrophoneCapture(inputDeviceId || undefined);
-      const rate = this.microphoneCapture.getSampleRate();
-      console.log(`[Main] MicrophoneCapture rate: ${rate}Hz`);
-      this.setMicSttRate(rate);
-
-      this.microphoneCapture.on('data', (chunk: Buffer) => {
-        // console.log('[Main] Mic chunk', chunk.length);
-        this.micSpeech?.write(chunk);
-      });
-      this.microphoneCapture.on('speech_ended', () => {
-        this.micSpeech?.notifySpeechEnded();
-      });
-      this.microphoneCapture.on('error', (err: Error) => {
-        console.error('[Main] MicrophoneCapture Error:', err);
-          this.reportAudioIssue('Microphone capture', err);
-      });
-      console.log('[Main] MicrophoneCapture initialized.');
-    } catch (err) {
-      console.warn('[Main] Failed to initialize MicrophoneCapture with preferred ID. Falling back to default.', err);
-      try {
-        this.microphoneCapture = new MicrophoneCapture(); // Default
-        const rate = this.microphoneCapture.getSampleRate();
-        console.log(`[Main] MicrophoneCapture (Default) rate: ${rate}Hz`);
-        this.setMicSttRate(rate);
-
-        this.microphoneCapture.on('data', (chunk: Buffer) => {
-          this.micSpeech?.write(chunk);
-        });
-        this.microphoneCapture.on('speech_ended', () => {
-          this.micSpeech?.notifySpeechEnded();
-        });
-        this.microphoneCapture.on('error', (err: Error) => {
-          console.error('[Main] MicrophoneCapture (Default) Error:', err);
-          this.reportAudioIssue('Microphone capture', err);
-        });
-      } catch (err2) {
-        console.error('[Main] Failed to initialize MicrophoneCapture (Default):', err2);
-      }
-    }
-  }
-
-  /**
-   * Reconfigure STT provider mid-session (called from IPC when user changes provider)
-   * Destroys existing STT instances and recreates them with the new provider
-   */
+  /** The speech service or one of its keys changed in Settings. */
   public async reconfigureSttProvider(): Promise<void> {
-    console.log('[Main] Reconfiguring STT Provider...');
-
-    // Stop existing STT instances
-    if (this.otherSideSpeech) {
-      this.otherSideSpeech.stop();
-      this.otherSideSpeech.removeAllListeners();
-      this.otherSideSpeech = null;
-    }
-    if (this.micSpeech) {
-      this.micSpeech.stop();
-      this.micSpeech.removeAllListeners();
-      this.micSpeech = null;
-    }
-
-    // Reinitialize the pipeline (will pick up the new provider from CredentialsManager)
-    this.setupSystemAudioPipeline();
-
-    // Start the new STT instances if a meeting is active
-    if (this.isMeetingActive) {
-      this.otherSideSpeech?.start();
-      this.micSpeech?.start();
-    }
-
-    console.log('[Main] STT Provider reconfigured');
+    this.sound.reconnect()
   }
-
 
   /** Reports how loud the microphone is, from 0 to 1. Uses the same recording code as a meeting. */
   public startAudioTest(deviceId: string | undefined, report: (level: number) => void): void {
     this.stopAudioTest();
-    const capture = new MicrophoneCapture(deviceId);
-    capture.on('data', (sound: Buffer) => {
-      let peak = 0;
-      for (let at = 0; at + 1 < sound.length; at += 2) peak = Math.max(peak, Math.abs(sound.readInt16LE(at)));
-      // The square root makes quiet speech visible on the bar
-      report(Math.sqrt(peak / 32768));
-    });
-    capture.on('error', (e: Error) => console.error('[AudioTest]', e));
-    this.audioTestCapture = capture;
-    capture.start();
+    this.stopAudioTestSound = record('microphone', deviceId, m => {
+      if (m.sound) report(Math.sqrt(level(m.sound))) // the square root makes quiet speech visible on the bar
+      else if (m.problem) console.error('[AudioTest]', m.problem)
+    })
   }
 
   public stopAudioTest(): void {
-    if (this.audioTestCapture) {
-      console.log('[Main] Stopping Audio Test');
-      this.audioTestCapture.stop();
-      this.audioTestCapture = null;
-    }
+    this.stopAudioTestSound?.()
+    this.stopAudioTestSound = null
   }
 
   public finalizeMicSTT(): void {
-    // We only want to finalize the user microphone, because the context is Manual Answer
-    this.micSpeech?.finalize();
+    this.sound.finishMine()
   }
 
   public async startMeeting(metadata?: any): Promise<void> {
@@ -846,7 +543,6 @@ export class AppState {
     this.isMeetingActive = true;
     this.isListeningPaused = false;
     this.broadcast('eagle:listening', { paused: false });
-    this.echoFilter.reset();
     this.liveCall?.onMeetingStart();
     this.stealth?.onMeetingStart();
     if (metadata) {
@@ -857,37 +553,11 @@ export class AppState {
     this.getWindowHelper().getOverlayWindow()?.webContents.send('session-reset');
     this.getWindowHelper().getLauncherWindow()?.webContents.send('session-reset');
 
-    // ★ ASYNC AUDIO INIT: Return INSTANTLY so the IPC response goes back
-    // to the renderer immediately, allowing the UI to switch to overlay
-    // without waiting for SCK/audio initialization (which takes 5-7 seconds).
-    // setTimeout(100) ensures setWindowMode IPC is processed first.
-    setTimeout(async () => {
-      try {
-        // Check for audio configuration preference
-        if (metadata?.audio) {
-          await this.reconfigureAudio(metadata.audio.inputDeviceId, metadata.audio.outputDeviceId);
-        }
-
-        // LAZY INIT: Ensure pipeline is ready (if not reconfigured above)
-        this.setupSystemAudioPipeline();
-
-        // Start System Audio
-        this.systemAudioCapture?.start();
-        this.otherSideSpeech?.start();
-
-        // Start Microphone
-        this.microphoneCapture?.start();
-        this.micSpeech?.start();
-
-        console.log('[Main] Audio pipeline started successfully.');
-        for (const ms of [1500, 4000, 8000]) setTimeout(() => this.syncAudioRates(), ms);
-      } catch (err) {
-        console.error('[Main] Error initializing audio pipeline:', err);
-        // Notify UI so user knows microphone/audio failed to start
-        this.broadcast('meeting-audio-error', (err as Error).message || 'Audio pipeline failed to start');
-        this.reportAudioIssue('Audio start', err as Error);
-      }
-    }, 0); // Defer to next event loop tick — ensures IPC response reaches renderer before audio init
+    // After the reply to the window, so that it can switch to the meeting view first
+    const audio = metadata?.audio ?? {}
+    setImmediate(() => {
+      if (this.isMeetingActive) this.sound.start({ user: audio.inputDeviceId || undefined, interviewer: audio.outputDeviceId || undefined })
+    })
   }
 
   /** Top bar Pause: stop listening but keep this session (transcript and answers). */
@@ -896,10 +566,7 @@ export class AppState {
     console.log('[Main] Listening paused');
     this.isListeningPaused = true;
     this.liveCall?.onListeningPaused();
-    this.systemAudioCapture?.stop();
-    this.otherSideSpeech?.stop();
-    this.microphoneCapture?.stop();
-    this.micSpeech?.stop();
+    this.sound.stop();
     this.broadcast('eagle:listening', { paused: true });
     return true;
   }
@@ -909,16 +576,7 @@ export class AppState {
     if (!this.isMeetingActive || !this.isListeningPaused) return false;
     console.log('[Main] Listening resumed');
     this.isListeningPaused = false;
-    this.echoFilter.reset();
-    try {
-      this.systemAudioCapture?.start();
-      this.otherSideSpeech?.start();
-      this.microphoneCapture?.start();
-      this.micSpeech?.start();
-      for (const ms of [1500, 4000]) setTimeout(() => this.syncAudioRates(), ms);
-    } catch (err) {
-      this.reportAudioIssue('Audio start', err as Error);
-    }
+    this.sound.start();
     this.broadcast('eagle:listening', { paused: false });
     return false;
   }
@@ -930,13 +588,7 @@ export class AppState {
     this.liveCall?.onMeetingEnd();
     this.stealth?.onMeetingEnd();
 
-    // 3. Stop System Audio
-    this.systemAudioCapture?.stop();
-    this.otherSideSpeech?.stop();
-
-    // 4. Stop Microphone
-    this.microphoneCapture?.stop();
-    this.micSpeech?.stop();
+    this.sound.stop();
 
     // 4. Reset Intelligence Context & Save
     await this.intelligenceManager.stopMeeting();
@@ -1075,20 +727,13 @@ export class AppState {
     // Set global environment variable so new instances pick it up
     process.env.GOOGLE_APPLICATION_CREDENTIALS = keyPath;
 
-    if (this.otherSideSpeech) {
-      this.otherSideSpeech.setCredentials(keyPath);
-    }
-
-    if (this.micSpeech) {
-      this.micSpeech.setCredentials(keyPath);
-    }
+    this.sound.reconnect();
   }
 
   public setRecognitionLanguage(key: string): void {
     console.log(`[AppState] Setting recognition language to: ${key}`);
     savedKeys().set('sttLanguage', key);
-    this.otherSideSpeech?.setRecognitionLanguage(key);
-    this.micSpeech?.setRecognitionLanguage(key);
+    this.sound.reconnect();
     this.processingHelper.getLLMHelper().setSttLanguage(key);
   }
 

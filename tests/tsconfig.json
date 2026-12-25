@@ -10,7 +10,13 @@
       "node"
     ],
     "rootDir": "..",
-    "outDir": "../.test-build"
+    "outDir": "../.test-build",
+    "baseUrl": ".",
+    "paths": {
+      "eagle-audio": [
+        "../native-module/index.d.ts"
+      ]
+    }
   },
   "include": [
     "./**/*.test.ts",
@@ -37,6 +43,7 @@
     "../src/keys/keys.ts",
     "../src/models/models.ts",
     "../src/home/meetingText.ts",
-    "../electron/stealth/shareSignals.ts"
+    "../electron/stealth/shareSignals.ts",
+    "../electron/audio/MeetingSound.ts"
   ]
 }

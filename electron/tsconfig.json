@@ -12,7 +12,12 @@
     "outDir": "../dist-electron",
     "rootDir": "..",
     "moduleResolution": "node",
-    "resolveJsonModule": true
+    "resolveJsonModule": true,
+    "paths": {
+      "eagle-audio": [
+        "../native-module/index.d.ts"
+      ]
+    }
   },
   "include": [
     "**/*.ts",
