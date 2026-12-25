@@ -4,6 +4,7 @@ import type { Meeting } from '../../electron/storage/MeetingStore';
 import { KeyCaps } from '../keys/KeyCaps';
 import { useKeys } from '../keys/useKeys';
 import { Switch } from '../ui/Switch';
+import type { SettingsPage } from '../settings/Settings';
 import { AskPast } from './AskPast';
 import { exportPdf } from './exportPdf';
 import { MeetingPage } from './MeetingPage';
@@ -18,7 +19,7 @@ type CalendarEvent = Awaited<ReturnType<Window['electronAPI']['getUpcomingEvents
 const BEING_WRITTEN = 'Processing...';
 
 /** The main window: start a meeting, see what is next, open the saved ones. */
-export function Home({ onSettings }: { onSettings: (tab?: string) => void }) {
+export function Home({ onSettings }: { onSettings: (page?: SettingsPage) => void }) {
     const [rows, setRows] = useState<Row[]>([]);
     const [events, setEvents] = useState<CalendarEvent[]>([]);
     const [linked, setLinked] = useState(true);
@@ -116,7 +117,7 @@ export function Home({ onSettings }: { onSettings: (tab?: string) => void }) {
                         </div>
 
                         <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 px-1 text-xs text-text-tertiary">
-                            <button onClick={() => onSettings('profile')} className="hover:text-text-primary">Add your resume, job description or prep notes</button>
+                            <button onClick={() => onSettings('you')} className="hover:text-text-primary">Add your resume, job description or prep notes</button>
                             <span className="flex items-center gap-2"><KeyCaps keys={keysFor('general:toggle-visibility')} /> shows or hides Eagle</span>
                         </div>
 

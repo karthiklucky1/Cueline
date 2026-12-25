@@ -1153,7 +1153,9 @@ export function initializeIpcHandlers(appState: AppState): void {
   });
 
   safeHandle("start-audio-test", async (event, deviceId?: string) => {
-    appState.startAudioTest(deviceId);
+    appState.startAudioTest(deviceId, level => {
+      if (!event.sender.isDestroyed()) event.sender.send('audio-test-level', level);
+    });
     return { success: true };
   });
 

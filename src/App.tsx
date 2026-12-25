@@ -1,15 +1,15 @@
 import { useEffect, useState } from 'react';
 import AreaPicker from './components/AreaPicker';
 import EagleInterface from './components/EagleInterface';
-import SettingsOverlay from './components/SettingsOverlay';
 import { Home } from './home/Home';
 import { endMeeting } from './home/startMeeting';
+import { Settings, type SettingsPage } from './settings/Settings';
 import ModelPicker from './windows/ModelPicker';
 import QuickSettings from './windows/QuickSettings';
 import { UpdateNotice } from './windows/UpdateNotice';
 
 function MainWindow() {
-    const [settings, setSettings] = useState<string | null>(null);
+    const [settings, setSettings] = useState<SettingsPage | null>(null);
 
     // The main process starts with fast answers off, so give it the saved choice
     useEffect(() => {
@@ -18,8 +18,8 @@ function MainWindow() {
 
     return (
         <>
-            <Home onSettings={(tab = 'general') => setSettings(tab)} />
-            <SettingsOverlay isOpen={settings !== null} initialTab={settings ?? 'general'} onClose={() => setSettings(null)} />
+            <Home onSettings={(page = 'general') => setSettings(page)} />
+            {settings && <Settings first={settings} onClose={() => setSettings(null)} />}
             <UpdateNotice />
         </>
     );

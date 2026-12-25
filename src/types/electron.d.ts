@@ -174,6 +174,7 @@ export interface ElectronAPI {
   setDefaultModel: (modelId: string) => Promise<{ success: boolean; error?: string }>;
   toggleModelSelector: (coords: { x: number; y: number }) => Promise<void>;
   forceRestartOllama: () => Promise<void>;
+  ensureOllamaRunning: () => Promise<{ success: boolean; message?: string }>;
 
   // Settings Window
   toggleSettingsWindow: (coords?: { x: number; y: number }) => Promise<void>;

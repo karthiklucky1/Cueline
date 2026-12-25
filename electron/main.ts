@@ -812,46 +812,19 @@ export class AppState {
   }
 
 
-  public startAudioTest(deviceId?: string): void {
-    console.log(`[Main] Starting Audio Test on device: ${deviceId || 'default'}`);
-    this.stopAudioTest(); // Stop any existing test
-
-    try {
-      this.audioTestCapture = new MicrophoneCapture(deviceId || undefined);
-      this.audioTestCapture.start();
-
-      // Send to settings window if open, else main window
-      const win = this.settingsWindowHelper.getSettingsWindow() || this.getMainWindow();
-
-      this.audioTestCapture.on('data', (chunk: Buffer) => {
-        // Calculate basic RMS for level meter
-        if (!win || win.isDestroyed()) return;
-
-        let sum = 0;
-        const step = 10;
-        const len = chunk.length;
-
-        for (let i = 0; i < len; i += 2 * step) {
-          const val = chunk.readInt16LE(i);
-          sum += val * val;
-        }
-
-        const count = len / (2 * step);
-        if (count > 0) {
-          const rms = Math.sqrt(sum / count);
-          // Normalize 0-1 (heuristic scaling, max comfortable mic input is around 10000-20000)
-          const level = Math.min(rms / 10000, 1.0);
-          win.webContents.send('audio-level', level);
-        }
-      });
-
-      this.audioTestCapture.on('error', (err: Error) => {
-        console.error('[Main] AudioTest Error:', err);
-      });
-
-    } catch (err) {
-      console.error('[Main] Failed to start audio test:', err);
-    }
+  /** Reports how loud the microphone is, from 0 to 1. Uses the same recording code as a meeting. */
+  public startAudioTest(deviceId: string | undefined, report: (level: number) => void): void {
+    this.stopAudioTest();
+    const capture = new MicrophoneCapture(deviceId);
+    capture.on('data', (sound: Buffer) => {
+      let peak = 0;
+      for (let at = 0; at + 1 < sound.length; at += 2) peak = Math.max(peak, Math.abs(sound.readInt16LE(at)));
+      // The square root makes quiet speech visible on the bar
+      report(Math.sqrt(peak / 32768));
+    });
+    capture.on('error', (e: Error) => console.error('[AudioTest]', e));
+    this.audioTestCapture = capture;
+    capture.start();
   }
 
   public stopAudioTest(): void {
