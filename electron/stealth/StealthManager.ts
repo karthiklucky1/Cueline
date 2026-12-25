@@ -440,9 +440,13 @@ export class StealthManager {
             advice = 'Could not finish the test. See the note above.';
         } else if (seen(main, 'overlay') === false) {
             hiddenInMeetingApps = true;
-            advice = this.host.isUndetectable()
-                ? 'Cueline is hidden from full-screen sharing on this computer.'
-                : 'Hiding works on this computer, but Undetectable is OFF in Settings. Turn it on.';
+            advice = !this.host.isUndetectable()
+                ? 'Hiding works on this computer, but Undetectable is OFF in Settings. Turn it on.'
+                : process.platform === 'darwin'
+                    // Seen on macOS 15.7: Apple's own capture respects the protection, but new Teams
+                    // still showed Cueline in a whole-screen share. So don't promise more than we measured.
+                    ? "Hidden from Apple's screen capture. New Teams can still show Cueline when you share your ENTIRE screen on a Mac, so share a single window, or keep \"Hide while I share my screen\" on."
+                    : 'Cueline is hidden from full-screen sharing on this computer.';
         } else if (process.platform === 'darwin' && (seen(main, 'saver') === false || seen(main, 'panel') === false)) {
             hiddenInMeetingApps = true;
             const pick: StealthVariant = seen(main, 'saver') === false ? 'saver' : 'panel';
