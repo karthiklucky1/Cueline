@@ -6,12 +6,12 @@ Status: steps 1 (answers and prompts), 2 (search in past meetings), 3 (speech to
 
 Eagle started as a copy of Natively v2.0.6 by Evin John. The first commit of
 this repository says so, and a line-by-line comparison confirms it. At the start about
-89% of the code lines matched; now about 75% match Natively v2.0.6 (upstream commit `ea59bcf`), ignoring
+89% of the code lines matched; now about 72% match Natively v2.0.6 (upstream commit `ea59bcf`), ignoring
 blank lines and the app's name. Lock files, icons and other assets were not counted.
 
 | Part | Code lines | Same as Natively |
 | --- | ---: | ---: |
-| Screens (`src/`) | 15,260 | about 90% |
+| Screens (`src/`) | 12,000 | about 88% |
 | App shell, windows, IPC, AI services (`electron/*.ts`) | 9,020 | 89% |
 | Search in past meetings (`electron/memory`, was `electron/rag`) | 200 | **0%, ours** |
 | Database, settings and keys (`electron/storage`) | 480 | **0%, ours** |
@@ -66,7 +66,7 @@ Keep the license and notices until the last Natively part is gone.
 | 2 (done) | Documents and search | Answers from a document need a new search part. |
 | 3 (done) | Speech to text | Small separate files with a clear job. |
 | 4 (done) | Database, settings and keys | Needs a careful move of existing data. |
-| 5 | Screens, one at a time | The largest part, with no hard dependencies. |
+| 5 (started) | Screens, one at a time. Unused screens, ads, analytics and paid-version leftovers are removed. | The largest part, with no hard dependencies. |
 | 6 | Audio capture (Rust) | Needs testing on real Macs and Windows PCs. |
 | 7 | AI services, app shell, windows and IPC | Everything connects here, so it goes last. |
 

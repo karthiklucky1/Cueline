@@ -43,7 +43,6 @@ import remarkGfm from 'remark-gfm';
 import remarkMath from 'remark-math';
 import rehypeKatex from 'rehype-katex';
 import 'katex/dist/katex.min.css';
-import { analytics, detectProviderType } from '../lib/analytics/analytics.service';
 import { useShortcuts } from '../hooks/useShortcuts';
 
 interface Message {
@@ -317,7 +316,6 @@ const EagleInterface: React.FC<EagleInterfaceProps> = () => {
             // Track new conversation/session if applicable?
             // Actually 'app_opened' is global, 'assistant_started' is overlay.
             // Maybe 'conversation_started' event?
-            analytics.trackConversationStarted();
         });
         return () => unsubscribe();
     }, []);
@@ -733,13 +731,11 @@ const EagleInterface: React.FC<EagleInterfaceProps> = () => {
 
     const handleCopy = (text: string) => {
         navigator.clipboard.writeText(text);
-        analytics.trackCopyAnswer();
         // Optional: Trigger a small toast or state change for visual feedback
     };
 
     const handleShortAnswer = async () => {
         setIsExpanded(true);
-        analytics.trackCommandExecuted('short_answer');
         const result = await window.electronAPI.shortAnswer();
         if (result.error) {
             setMessages(prev => [...prev, { id: `short-${Date.now()}`, role: 'system', text: result.error! }]);
@@ -749,7 +745,6 @@ const EagleInterface: React.FC<EagleInterfaceProps> = () => {
     const handleWhatToSay = async () => {
         setIsExpanded(true);
         setIsProcessing(true);
-        analytics.trackCommandExecuted('what_to_say');
 
         // Capture and clear attached image context
         const currentAttachments = attachedContext;
@@ -782,7 +777,6 @@ const EagleInterface: React.FC<EagleInterfaceProps> = () => {
     const handleFollowUp = async (intent: string = 'rephrase') => {
         setIsExpanded(true);
         setIsProcessing(true);
-        analytics.trackCommandExecuted('follow_up_' + intent);
 
         try {
             await window.electronAPI.generateFollowUp(intent);
@@ -800,7 +794,6 @@ const EagleInterface: React.FC<EagleInterfaceProps> = () => {
     const handleRecap = async () => {
         setIsExpanded(true);
         setIsProcessing(true);
-        analytics.trackCommandExecuted('recap');
 
         try {
             await window.electronAPI.generateRecap();
@@ -818,7 +811,6 @@ const EagleInterface: React.FC<EagleInterfaceProps> = () => {
     const handleFollowUpQuestions = async () => {
         setIsExpanded(true);
         setIsProcessing(true);
-        analytics.trackCommandExecuted('suggest_questions');
 
         try {
             await window.electronAPI.generateFollowUpQuestions();
@@ -870,11 +862,7 @@ const EagleInterface: React.FC<EagleInterfaceProps> = () => {
             }
 
             // Track Usage
-            analytics.trackModelUsed({
-                model_name: currentModel,
-                provider_type: detectProviderType(currentModel),
-                latency_ms: latency
-            });
+            
 
             setMessages(prev => {
                 const lastMsg = prev[prev.length - 1];
