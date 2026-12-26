@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { InterviewTime } from '../home/InterviewTime';
+import { startPractice } from '../home/startMeeting';
 import DocumentsSection from './DocumentsSection';
 import PasteTextPanel from './PasteTextPanel';
 import { Button, Confirm, Group, Problem, Row, SwitchRow, useLoaded } from './parts';
@@ -8,6 +10,7 @@ export function AboutYou() {
     const api = window.electronAPI;
     const [status, , reloadStatus] = useLoaded(api.profileStatus, { hasProfile: false, profileMode: false });
     const [profile, , reloadProfile] = useLoaded<any>(api.profileDetails, null);
+    const [problem, setProblem] = useState('');
     const reload = () => { reloadStatus(); reloadProfile(); };
 
     const years = profile?.experienceYears;
@@ -24,6 +27,8 @@ export function AboutYou() {
             <Source kind="resume" name="Resume" file={profile?.resumeSource} found={resume} onChanged={reload} />
             <Source kind="jd" name="Job description" file={profile?.jdSource} found={job} onChanged={reload} />
         </Group>
+        <InterviewTime onTrain={() => { setProblem(''); startPractice().catch(e => setProblem(e?.message || 'Could not start the practice.')); }} />
+        <Problem>{problem}</Problem>
         <DocumentsSection />
     </>;
 }

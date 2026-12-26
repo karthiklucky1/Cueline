@@ -159,6 +159,10 @@ export interface Calls {
     prepResearch(topic: string): Done;
     prepApprove(id: string, text: string): Done;
 
+    // The interview time the person typed in, as an ISO time
+    getInterviewTime(): string | null;
+    setInterviewTime(at: string | null): Done;
+
     // Calendar
     calendarConnected(): boolean;
     calendarConnect(): Done;
@@ -227,6 +231,7 @@ export interface News {
     liveSettings: LiveSettings;
     shareState: { sharing: boolean; reason: string };
     meetingsUpdated: void;
+    interviewTimeChanged: string | null;
     modelChanged: string;
     fastAnswersChanged: boolean;
     undetectableChanged: boolean;

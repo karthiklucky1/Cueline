@@ -1,4 +1,7 @@
-export interface EventToJoin { id: string; title: string }
+export interface EventToJoin { id?: string; title: string }
+
+/** Eagle needs a moment to start listening before the first practice question. */
+const LISTENING_MS = 2500;
 
 /** Starts listening and swaps the main window for the meeting window. */
 export async function startMeeting(event?: EventToJoin) {
@@ -11,4 +14,12 @@ export async function startMeeting(event?: EventToJoin) {
     });
     if (!result.success) throw new Error(result.error || 'Eagle could not start listening.');
     await window.electronAPI.showMeetingWindow();
+}
+
+/** A meeting in which Eagle itself asks the questions. */
+export async function startPractice() {
+    await startMeeting({ title: 'Practice interview' });
+    await new Promise(done => setTimeout(done, LISTENING_MS));
+    const result = await window.electronAPI.practiceStart();
+    if (!result.ok) throw new Error(result.error || 'Could not start the practice.');
 }

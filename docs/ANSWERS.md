@@ -22,6 +22,23 @@ Code: `electron/answers`. This part is our own; no Natively code is left in it.
    they said that much.
 5. The question to answer now.
 
+## Getting ready before the interview
+
+Home and Settings > You and your documents ask when the interview is. The answer is optional and stays in
+`settings.json` (`interviewAt`). Once it is known, the same card says "You can train before your interview" and
+"Train now" starts a practice interview.
+
+Claude keeps the instructions, resume and job description for five minutes after each request, so the second answer
+already starts sooner than the first. To help the first one too, `electron/session/EarlyStart.ts` sends them ahead with a
+request that writes nothing (`max_tokens: 0`), every four minutes:
+
+- from 10 minutes before the interview time until 15 minutes after it, if Eagle is open;
+- during every meeting, so a long silence doesn't undo it.
+
+Each of these costs a little, on the user's own Claude key. The documents are not sent ahead, because their parts are
+picked per question. Other services: OpenAI and Gemini keep repeated instructions by themselves. OpenAI can also be
+warmed up, but only through its Responses API, which Eagle doesn't use. How much time this saves has not been measured yet.
+
 ## Good to know
 
 - Only hesitation sounds and stutter are removed from the conversation. Short

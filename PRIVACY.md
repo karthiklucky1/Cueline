@@ -8,6 +8,7 @@ Eagle has no server of its own and no analytics. Your data stays on your compute
 | --- | --- | --- |
 | Meeting sound, and names from your resume and job description so that they are heard right | The speech service you chose | During a meeting |
 | The conversation, your resume, job description, matching parts of your documents, and screenshots | The AI service you chose. If it fails, another cloud service you gave a key for | For answers, notes and questions about past meetings |
+| Your resume and job description | Claude, if you picked it | Also ahead of the first question: when a meeting starts, and from 10 minutes before the interview time you gave |
 | Your topic and prep notes | An AI service that searches the web | When you start research in prep mode |
 | App version and system type | GitHub | When Eagle looks for updates |
 | Your sign-in | Google | Only if you link Google Calendar |

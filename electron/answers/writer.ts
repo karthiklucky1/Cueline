@@ -43,6 +43,11 @@ export async function collectAnswer(stream: AsyncIterable<string>): Promise<stri
     return requireText(text);
 }
 
+/** The same for every question in a meeting, so the AI service can read it ahead of time. */
+export function liveInstructions(type: MeetingType, background: Background): string {
+    return joinParts(meetingPrompt(type) ?? taskPrompt('live'), background.profile());
+}
+
 export class AnswerWriter {
     constructor(private readonly ai: AnswerAI, private readonly background: Background) {}
 
@@ -58,8 +63,7 @@ export class AnswerWriter {
             request.guide,
             request.short ? SHORT_ANSWER_RULE : request.meetingType === 'interview' ? LIVE_REMINDER : '',
         );
-        const system = joinParts(meetingPrompt(request.meetingType) ?? taskPrompt('live'), this.background.profile());
-        return this.ai.streamChat(message, request.imagePaths, undefined, system);
+        return this.ai.streamChat(message, request.imagePaths, undefined, liveInstructions(request.meetingType, this.background));
     }
 
     /** Answer a question the user typed. */

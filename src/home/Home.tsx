@@ -7,12 +7,15 @@ import { Switch } from '../ui/Switch';
 import type { SettingsPage } from '../settings/Settings';
 import { AskPast } from './AskPast';
 import { exportPdf } from './exportPdf';
+import { InterviewTime, useInterviewTime } from './InterviewTime';
 import { MeetingPage } from './MeetingPage';
 import { MeetingSearch } from './MeetingSearch';
-import { byDay, clock, nextEvent } from './meetingText';
-import { startMeeting, type EventToJoin } from './startMeeting';
+import { byDay, clock, interviewText, nextEvent } from './meetingText';
+import { startMeeting, startPractice, type EventToJoin } from './startMeeting';
 
 type Row = Pick<Meeting, 'id' | 'title' | 'date' | 'duration' | 'summary'>;
+/** Remembers that the person didn't want to give an interview time here. Settings still asks. */
+const NOT_NOW = 'interviewTimeNotNow';
 type CalendarEvent = Awaited<ReturnType<Window['electronAPI']['upcomingEvents']>>[number];
 
 // The main process gives a meeting this title until its notes are written
@@ -28,6 +31,8 @@ export function Home({ onSettings }: { onSettings: (page?: SettingsPage) => void
     const [asking, setAsking] = useState('');
     const [busy, setBusy] = useState('');
     const [problem, setProblem] = useState('');
+    const [askTime, setAskTime] = useState(false);
+    const interview = interviewText(useInterviewTime());
     const { keysFor, pressed } = useKeys();
 
     const loadRows = useCallback(() => {
@@ -42,6 +47,7 @@ export function Home({ onSettings }: { onSettings: (page?: SettingsPage) => void
         const api = window.electronAPI;
         loadRows();
         api.getUndetectable().then(setHidden).catch(() => { });
+        api.profileStatus().then(s => setAskTime(s.hasProfile && !localStorage.getItem(NOT_NOW))).catch(() => { });
         loadEvents();
         const everyMinute = setInterval(loadEvents, 60_000);
         const offRows = api.onMeetingsUpdated(loadRows);
@@ -115,6 +121,8 @@ export function Home({ onSettings }: { onSettings: (page?: SettingsPage) => void
                                 {linked ? <RefreshCw aria-label="Check the calendar again" size={14} className={busy === 'calendar' ? 'animate-spin' : ''} /> : 'Link calendar'}
                             </button>
                         </div>
+
+                        {(interview || askTime) && <div className="mt-3"><InterviewTime busy={busy === 'start'} onTrain={() => run('start', startPractice)} onLater={() => { localStorage.setItem(NOT_NOW, '1'); setAskTime(false); }} /></div>}
 
                         <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 px-1 text-xs text-text-tertiary">
                             <button onClick={() => onSettings('you')} className="hover:text-text-primary">Add your resume, job description or prep notes</button>

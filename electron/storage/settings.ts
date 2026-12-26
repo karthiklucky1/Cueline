@@ -9,6 +9,8 @@ export interface AppSettings {
     isUndetectable?: boolean;
     /** interview, coding, presentation or board; see electron/meeting/meetingTypes.ts */
     meetingType?: MeetingType;
+    /** When the interview starts, as an ISO time. */
+    interviewAt?: string | null;
     autoAnswer?: boolean;
     autoPopup?: boolean;
     overlayOpacity?: number;

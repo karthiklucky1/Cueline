@@ -16,6 +16,8 @@ const CACHE_FROM_CHARS = 3000;
 
 export interface CloudClient {
     ask: Ask;
+    /** Lets the service read the instructions before the first question. Only Claude can. */
+    warm?(model: string, system: string): Promise<void>;
     /** The library's own client, for web research. */
     raw: any;
 }
@@ -24,7 +26,7 @@ export function connect(service: CloudService, key: string): CloudClient {
     switch (service) {
         case 'openai': { const raw = new OpenAI({ apiKey: key, ...PATIENCE }); return { raw, ask: r => askChatGpt(raw, r) }; }
         case 'groq': { const raw = new OpenAI({ apiKey: key, baseURL: GROQ_ADDRESS, ...PATIENCE }); return { raw, ask: r => askGroq(raw, r) }; }
-        case 'claude': { const raw = new Anthropic({ apiKey: key, ...PATIENCE }); return { raw, ask: r => askClaude(raw, r) }; }
+        case 'claude': { const raw = new Anthropic({ apiKey: key, ...PATIENCE }); return { raw, ask: r => askClaude(raw, r), warm: (model, system) => warmClaude(raw, model, system) }; }
         case 'gemini': { const raw = new GoogleGenAI({ apiKey: key }); return { raw, ask: r => askGemini(raw, r) }; }
     }
 }
@@ -68,14 +70,23 @@ export function askGroq(client: any, request: AiRequest): Words {
     return askOpenAi(client, { ...request, model, pictures }, extra);
 }
 
+/** The part of a request that Claude keeps for five minutes. Warming up only helps when it is the same in both. */
+const claudeSetup = (model: string, system: string) => ({
+    model,
+    ...(system ? { system: system.length < CACHE_FROM_CHARS ? system : [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }] } : {}),
+    // These always think first; "low" gets to the answer soonest
+    ...(/^claude-[a-z]+-5/.test(model) ? { output_config: { effort: 'low' } } : {}),
+});
+
+/** With no tokens to write, Claude reads the instructions, keeps them and stops. */
+export async function warmClaude(client: any, model: string, system: string): Promise<void> {
+    if (system.length < CACHE_FROM_CHARS) return;
+    await client.messages.create({ ...claudeSetup(model, system), max_tokens: 0, messages: [{ role: 'user', content: 'Get ready.' }] });
+}
+
 export async function* askClaude(client: any, { model, system, message, pictures }: AiRequest): Words {
-    const instructions = system.length < CACHE_FROM_CHARS ? system
-        : [{ type: 'text', text: system, cache_control: { type: 'ephemeral' } }];
     const events = await client.messages.create({
-        model, stream: true, max_tokens: CLAUDE_MOST_TOKENS,
-        ...(system ? { system: instructions } : {}),
-        // These always think first; "low" gets to the answer soonest
-        ...(/^claude-[a-z]+-5/.test(model) ? { output_config: { effort: 'low' } } : {}),
+        ...claudeSetup(model, system), stream: true, max_tokens: CLAUDE_MOST_TOKENS,
         messages: [{
             role: 'user',
             content: [

@@ -6,6 +6,7 @@ import type { MeetingStart } from '../api';
 import { MeetingSound, type Side } from '../audio/MeetingSound';
 import { record } from '../audio/recorder';
 import { savedBackground } from '../answers/background';
+import { liveInstructions } from '../answers/writer';
 import { LiveCallManager } from '../autodetect/LiveCallManager';
 import { handle, tell } from '../ipc';
 import { toMeetingType } from '../meeting/meetingTypes';
@@ -18,6 +19,7 @@ import { meetings } from '../storage/meetings';
 import { appSettings } from '../storage/settings';
 import type { Windows } from '../windows/Windows';
 import { Answers } from './Answers';
+import { EarlyStart } from './EarlyStart';
 import { fixReadAloud } from './readAloud';
 import { MeetingSaver } from './saveMeeting';
 import { Talk } from './Talk';
@@ -36,6 +38,11 @@ export class Meeting {
     private readonly saver: MeetingSaver;
     private readonly live: LiveCallManager;
     private readonly stealth: StealthManager;
+    private readonly early = new EarlyStart({
+        inMeeting: () => this.active,
+        interviewAt: () => appSettings().get('interviewAt'),
+        warm: () => this.ai.warm(liveInstructions(toMeetingType(appSettings().get('meetingType')), savedBackground)),
+    });
     private readonly sound = new MeetingSound({
         record,
         createSpeech: side => this.makeSpeech(side),
@@ -73,6 +80,7 @@ export class Meeting {
             getAudioRates: () => ({ systemRate: this.sound.otherSideRate, sttRate: this.sound.otherSideRate }),
         });
         this.answerCalls();
+        this.early.watch();
         this.saver.finishOld().catch(error => console.error('[Meeting] Old meetings were not finished:', error));
     }
 
@@ -91,6 +99,16 @@ export class Meeting {
         handle('recap', () => this.answers.recap());
         handle('suggestQuestions', () => this.answers.questions());
         handle('askEagle', question => this.answers.ask(question));
+        handle('getInterviewTime', () => appSettings().get('interviewAt') ?? null);
+        handle('setInterviewTime', at => {
+            const time = at === null ? null : Date.parse(at);
+            if (time !== null && !(time > Date.now())) return { success: false, error: 'Pick a time that is still to come.' };
+            const saved = time === null ? null : new Date(time).toISOString();
+            appSettings().set('interviewAt', saved);
+            tell('interviewTimeChanged', saved);
+            void this.early.check();
+            return { success: true };
+        });
         handle('startOver', () => {
             this.answers.cancel();
             this.talk.startOver(Date.now());
@@ -107,6 +125,7 @@ export class Meeting {
         tell('sessionReset');
         tell('listening', { paused: false });
         this.live.onMeetingStart();
+        void this.early.check();
         this.stealth.onMeetingStart();
         // The windows switch first; opening the microphone can take a moment
         setImmediate(() => { if (this.active) this.sound.start({ user: microphone || undefined, interviewer: speaker || undefined }); });
