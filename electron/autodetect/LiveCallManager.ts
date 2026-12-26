@@ -15,6 +15,7 @@ import { PracticeRecorder } from './practiceReport';
 import { appSettings } from '../storage/settings';
 import { AutoAnswerController, AutoTrigger, AutoSkip, TranscriptInput } from './AutoAnswerController';
 import { ChatArea, ChatAreaWatcher, captureDisplay } from './ChatAreaWatcher';
+import { CHAT_CUE, CHAT_NEWS, SCREEN_CUE } from './chatPrompts';
 import { classifyQuestion, QuestionType } from './questionDetector';
 import { questionGuide, questionText } from '../answers/questionGuide';
 import { handle, tell } from '../ipc';
@@ -35,6 +36,8 @@ export interface LiveSettings {
 export interface LiveCallHost {
     isMeetingActive(): boolean;
     runWhatToAnswer(question: string | undefined, imagePaths: string[] | undefined, hint: string | undefined, short?: boolean): Promise<string | null>;
+    /** Null when the pictures ask nothing of the user. `begin` runs just before the answer appears. */
+    answerIfAsked(question: string, imagePaths: string[], hint: string, begin: () => void): Promise<string | null>;
     /** The last thing the other side said. */
     getLastQuestion(): string | null;
     getOverlayWindow(): BrowserWindow | null;
@@ -43,7 +46,7 @@ export interface LiveCallHost {
     isUndetectable(): boolean;
     setOverlayOpacity(opacity: number): void;
     /** Stop the answer that is streaming now (a newer question takes over). */
-    cancelAnswer?(): void;
+    replaceAnswer?(): void;
     /** Rates for the practice report: what the speaker device runs at, and what the speech service was told. */
     getAudioRates?(): { systemRate: number; sttRate: number };
 }
@@ -53,15 +56,23 @@ const OPACITY_STEP = 0.1;
 
 const HINTS: Record<AutoTrigger['kind'], string | undefined> = {
     question: undefined,
-    chat: 'SCREEN CONTEXT: The attached image is the meeting chat. Answer the newest question, task or code problem posted in it. If it is code, solve it.',
-    screen: 'SCREEN CONTEXT: The attached image is the screen the interviewer is talking about. Answer their question about what is shown. If it is code or a problem statement, solve it.',
+    chat: CHAT_CUE,
+    screen: SCREEN_CUE,
 };
+/** "I put it in the chat" right after an answer to that message needs no second answer. */
+const JUST_ANSWERED_MS = 15_000;
+/** Someone who scrolls through a long message is done by then. */
+const SAME_MESSAGE_MS = 60_000;
+const MOST_CHAT_PICTURES = 3;
 
 export class LiveCallManager {
     private readonly controller: AutoAnswerController;
     private readonly watcher: ChatAreaWatcher;
     private clickThrough = false;
     private lastChatAnswerAt = 0;
+    /** The answer to the newest chat message, while it is being made. */
+    private readingChat: Promise<string | null> | null = null;
+    private chatPictures: { file: string; at: number }[] = [];
     // Practice mode: the computer reads interview questions aloud
     private practiceRun = 0;
     private practiceChild: ChildProcess | null = null;
@@ -133,6 +144,7 @@ export class LiveCallManager {
     // ---------------------------------------------------------------- meeting
 
     onMeetingStart(): void {
+        this.chatPictures = [];
         this.controller.reset();
         this.syncWatcher();
     }
@@ -266,16 +278,18 @@ export class LiveCallManager {
 
     private async runTrigger(trigger: AutoTrigger): Promise<void> {
         if (!this.host.isMeetingActive()) return;
+        if (trigger.kind === 'chat') {
+            // The chat watcher may have seen this message already
+            if (await this.readingChat || Date.now() - this.lastChatAnswerAt < JUST_ANSWERED_MS) return;
+        }
         // A new question replaces the answer that may still be streaming
-        this.host.cancelAnswer?.();
+        this.host.replaceAnswer?.();
         let imagePaths: string[] | undefined;
         try {
             if (trigger.kind === 'screen') {
                 const file = await captureDisplay();
                 if (file) imagePaths = [file];
             } else if (trigger.kind === 'chat') {
-                // The chat watcher may have answered this message a moment ago.
-                if (Date.now() - this.lastChatAnswerAt < 15000) return;
                 // With a chat area picked, read just that area; otherwise the whole screen.
                 const file = this.getSettings().chatArea ? await this.watcher.captureNow() : await captureDisplay();
                 if (file) imagePaths = [file];
@@ -295,9 +309,17 @@ export class LiveCallManager {
 
     private async onChatChanged(imagePath: string): Promise<void> {
         if (!this.host.isMeetingActive() || !this.getSettings().autoAnswer) return;
-        this.lastChatAnswerAt = Date.now();
-        this.notify({ kind: 'chat', question: 'New message in the chat', imagePath });
-        await this.host.runWhatToAnswer('New message in the chat', [imagePath], HINTS.chat);
+        const now = Date.now();
+        // Scrolling through a long message gives several pictures of it
+        this.chatPictures = [...this.chatPictures.filter(p => now - p.at < SAME_MESSAGE_MS), { file: imagePath, at: now }].slice(-MOST_CHAT_PICTURES);
+        const question = 'New message in the chat';
+        const reading = this.host.answerIfAsked(question, this.chatPictures.map(p => p.file), CHAT_NEWS, () => {
+            this.lastChatAnswerAt = Date.now();
+            this.notify({ kind: 'chat', question, imagePath });
+        });
+        this.readingChat = reading;
+        await reading;
+        if (this.readingChat === reading) this.readingChat = null;
     }
 
     /** The button or shortcut for a short answer to whatever was asked last. */
@@ -306,7 +328,7 @@ export class LiveCallManager {
         const question = this.host.getLastQuestion()?.trim();
         if (!question) return { ok: false, error: 'Nothing has been heard from the other side yet.' };
         this.controller.markAnsweredNow();
-        this.host.cancelAnswer?.();
+        this.host.replaceAnswer?.();
         this.host.showOverlayInactive();
         this.broadcastTrigger({ kind: 'question', question, qtype: 'Short answer' });
         const answer = await this.host.runWhatToAnswer(question, undefined, questionText(question), true);

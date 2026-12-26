@@ -32,6 +32,7 @@ export function MeetingWindow() {
     const [busy, setBusy] = useState(false);
     const [problem, setProblem] = useState('');
     const [clickThrough, setClickThrough] = useState(false);
+    const [watchesChat, setWatchesChat] = useState<boolean>();
     const [heardThem, setHeardThem] = useState(false);
     const [model, setModel] = useState('');
     const [transcript] = useSavedSwitch('cueline_interviewer_transcript', true);
@@ -52,10 +53,11 @@ export function MeetingWindow() {
         // Your own services have an id that says nothing, so look the name up
         const showModel = (id: string) => loadModels().then(all => setModel(all.find(m => m.id === id)?.name ?? readableName(id)));
         api.getModel().then(showModel).catch(() => { });
-        api.getLiveSettings().then(s => setClickThrough(s.clickThrough)).catch(() => { });
+        const showSettings = (s: { clickThrough: boolean; chatArea: unknown }) => { setClickThrough(s.clickThrough); setWatchesChat(!!s.chatArea); };
+        api.getLiveSettings().then(showSettings).catch(() => { });
         const offs = [
             api.onModelChanged(showModel),
-            api.onLiveSettings(s => setClickThrough(s.clickThrough)),
+            api.onLiveSettings(showSettings),
             api.onListening(l => setState(s => (s === 'ended' ? s : l.paused ? 'paused' : 'listening'))),
             api.onAudioProblem(a => setProblem(`${a.source}: ${a.message}`)),
             api.onTranscript(t => {
@@ -176,7 +178,8 @@ export function MeetingWindow() {
                         <div ref={answers} className="flex min-w-0 flex-1 flex-col">
                             {session.cards.length ? <AnswerView session={session} tell={tell as (e: Event) => void} /> : (
                                 <div className="no-drag px-4 py-3 text-[12.5px] text-neutral-500">
-                                    {busy ? <Waiting /> : <>Answers come here when someone asks a question. <button onClick={() => window.electronAPI.practiceStart().then(r => { if (!r.ok) setProblem(r.error || 'Could not start the practice.'); })} className="text-accent-primary underline">Try a practice interview</button></>}
+                                    {busy ? <Waiting /> : <>Answers come here when someone asks a question. <button onClick={() => window.electronAPI.practiceStart().then(r => { if (!r.ok) setProblem(r.error || 'Could not start the practice.'); })} className="text-accent-primary underline">Try a practice interview</button>
+                                        {watchesChat === false && <span className="mt-1 block">Questions in the meeting chat too? <button onClick={() => window.electronAPI.pickChatArea()} className="text-accent-primary underline">Show Eagle where the chat is</button></span>}</>}
                                 </div>
                             )}
                         </div>

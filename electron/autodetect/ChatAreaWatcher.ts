@@ -1,5 +1,5 @@
 // Watches the screen area you picked (the meeting chat) for new messages.
-// Every ~1.5 s it grabs a tiny thumbnail of that area and compares it locally.
+// Every second it grabs a tiny thumbnail of that area and compares it locally.
 // Nothing leaves the computer until a change has settled; then it takes one
 // full-resolution picture of just that area and hands it over.
 
@@ -17,8 +17,9 @@ export interface ChatArea {
     height: number;
 }
 
-const SAMPLE_EVERY_MS = 1500;
-const SAMPLE_WIDTH = 48;
+const SAMPLE_EVERY_MS = 1000;
+/** Screen points per pixel, the same for every area size; ChangeDetector counts on it. */
+const SAMPLE_POINTS = 8;
 
 export class ChatAreaWatcher {
     private area: ChatArea | null = null;
@@ -79,7 +80,7 @@ export class ChatAreaWatcher {
         try {
             const small = await grab(this.area, 0.25);
             if (!small) return;
-            const sample = small.resize({ width: SAMPLE_WIDTH, quality: 'good' });
+            const sample = small.resize({ width: Math.max(1, Math.round(this.area.width / SAMPLE_POINTS)), quality: 'good' });
             const state = this.detector.feed(bgraToGray(sample.toBitmap()), Date.now());
             if (state !== 'new-content') return;
 

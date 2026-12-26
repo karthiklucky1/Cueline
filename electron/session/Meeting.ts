@@ -71,7 +71,8 @@ export class Meeting {
             isMeetingActive: () => this.active,
             isUndetectable: isHidden,
             runWhatToAnswer: (question, pictures, guide, short) => this.answers.live({ question, pictures, guide, short }),
-            cancelAnswer: () => this.answers.cancel(),
+            answerIfAsked: (question, pictures, guide, begin) => this.answers.live({ question, pictures, guide, quiet: { begin } }),
+            replaceAnswer: () => this.answers.replace(),
             getLastQuestion: () => this.talk.lastFromThem(),
             getOverlayWindow: () => windows.meetingWindow,
             // Never pop up while Eagle is hidden for a screen share

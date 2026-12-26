@@ -179,6 +179,19 @@ test('chat area: new message fires once after it settles; small flicker does not
   assert.equal(d.feed(withMessage, 7500), 'stable', 'only once');
 });
 
+test('chat area: one short message in an almost empty chat counts, "is typing" does not', () => {
+  // Pixel counts measured on a Teams-like chat, 48 by 81 pixels
+  const empty = new Uint8Array(48 * 81).fill(245);
+  const typing = empty.slice(); typing.fill(200, 3700, 3722);
+  const thanks = empty.slice(); thanks.fill(225, 500, 555);
+  const d = new ChangeDetector();
+  d.feed(empty, 0);
+  assert.equal(d.feed(typing, 1000), 'stable');
+  assert.equal(d.feed(typing, 2000), 'stable');
+  assert.equal(d.feed(thanks, 3000), 'changing');
+  assert.equal(d.feed(thanks, 4000), 'new-content');
+});
+
 test('bgraToGray converts pixels', () => {
   const g = bgraToGray(new Uint8Array([0, 0, 255, 255, 255, 255, 255, 255]));
   assert.equal(g.length, 2);

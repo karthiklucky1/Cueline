@@ -5,19 +5,22 @@
 export type ChangeState = 'stable' | 'changing' | 'new-content';
 
 export interface ChangeDetectorOptions {
-    /** Average per-pixel difference (0-255) that counts as new content. */
-    changeThreshold?: number;
-    /** Difference between two samples that means it's still moving. */
-    motionThreshold?: number;
     /** How long it must stay still after changing before it counts. */
     settleMs?: number;
 }
 
-export function meanAbsDiff(a: Uint8Array, b: Uint8Array): number {
-    if (a.length !== b.length || a.length === 0) return 255;
-    let sum = 0;
-    for (let i = 0; i < a.length; i++) sum += Math.abs(a[i] - b[i]);
-    return sum / a.length;
+/** Brightness difference (0-255) that is more than noise from resizing. */
+const VISIBLE = 6;
+/**
+ * Pixels that have to change. With 8 screen points per pixel, "Thanks!" in a Teams bubble changes about 55 and
+ * "Dana is typing…" about 22. An average over the whole area missed short messages in a chat with empty space.
+ */
+const ENOUGH = 40;
+
+function changedPixels(a: Uint8Array, b: Uint8Array): number {
+    let count = 0;
+    for (let i = 0; i < a.length; i++) if (Math.abs(a[i] - b[i]) > VISIBLE) count++;
+    return count;
 }
 
 /** BGRA bitmap (as Electron's NativeImage.toBitmap gives) to grayscale bytes. */
@@ -33,14 +36,10 @@ export class ChangeDetector {
     private baseline: Uint8Array | null = null;
     private previous: Uint8Array | null = null;
     private lastMotionAt = 0;
-    private readonly changeThreshold: number;
-    private readonly motionThreshold: number;
     private readonly settleMs: number;
 
     constructor(options: ChangeDetectorOptions = {}) {
-        this.changeThreshold = options.changeThreshold ?? 2.5;
-        this.motionThreshold = options.motionThreshold ?? 1.2;
-        this.settleMs = options.settleMs ?? 1200;
+        this.settleMs = options.settleMs ?? 800;
     }
 
     reset(): void {
@@ -62,14 +61,14 @@ export class ChangeDetector {
             return 'stable';
         }
 
-        const moving = meanAbsDiff(sample, this.previous) > this.motionThreshold;
+        const moving = changedPixels(sample, this.previous) >= ENOUGH;
         this.previous = sample;
         if (moving) {
             this.lastMotionAt = now;
             return 'changing';
         }
 
-        if (meanAbsDiff(sample, this.baseline) > this.changeThreshold && now - this.lastMotionAt >= this.settleMs) {
+        if (changedPixels(sample, this.baseline) >= ENOUGH && now - this.lastMotionAt >= this.settleMs) {
             this.baseline = sample;
             return 'new-content';
         }

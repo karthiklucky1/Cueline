@@ -80,6 +80,50 @@ test('answer now uses the last question, streams the text and remembers it', asy
     assert.deepEqual([talk.uses[0].type, talk.uses[0].question, talk.uses[0].answer], ['assist', 'What is a deadlock?', 'Say this.']);
 });
 
+test('a chat message that asks nothing stays invisible; a real one shows from its first word', async () => {
+    for (const [pieces, shows] of [
+        [['NOTH', 'ING'], false], [['Nothing.'], false],
+        [['No', ', I have not used it.'], true], [['Nothing', ' beats a test.'], true], [['Sure'], true],
+    ] as const) {
+        const { talk, answers, news } = setUp(async function* () { yield* pieces; });
+        let begun = 0;
+        const text = pieces.join('');
+        assert.equal(await answers.live({ question: 'New message in the chat', pictures: ['/chat.png'], guide: 'g', quiet: { begin: () => { begun++; assert.equal(news.length, 0); } } }), shows ? text : null, text);
+        assert.equal(begun, shows ? 1 : 0, text);
+        assert.equal(news.filter(n => n.type === 'piece').map(n => (n as { text: string }).text).join(''), shows ? text : '', text);
+        assert.equal(talk.uses.length, shows ? 1 : 0);
+    }
+});
+
+test('a chat message waits for the answer that is being written, and a spoken question does not drop it', async () => {
+    let release = () => {};
+    const gate = new Promise<void>(done => { release = done; });
+    const { answers, news } = setUp(async function* ({ pictures }) {
+        if (pictures) { yield 'From the chat'; return; }
+        yield 'Spoken '; await gate; yield 'answer';
+    });
+    const chat = () => answers.live({ question: 'New message in the chat', pictures: ['/chat.png'], quiet: { begin: () => {} } });
+    const spoken = answers.live({ question: 'Why us?' });
+    const fromChat = chat();
+    await new Promise(done => setTimeout(done, 5));
+    assert.deepEqual(news.map(n => (n as { text: string }).text), ['Spoken ']);
+    release();
+    assert.equal(await spoken, 'Spoken answer');
+    assert.equal(await fromChat, 'From the chat');
+});
+
+test('ending the meeting drops a chat answer, and a failure is shown', async () => {
+    const ended = setUp();
+    const late = ended.answers.live({ question: 'chat', pictures: ['/c.png'], quiet: { begin: () => assert.fail() } });
+    ended.answers.cancel();
+    assert.equal(await late, null);
+    assert.equal(ended.news.length, 0);
+
+    const broken = setUp(async function* () { throw new Error('offline'); });
+    assert.equal(await broken.answers.live({ question: 'chat', pictures: ['/c.png'], quiet: { begin: () => {} } }), null);
+    assert.equal(broken.news[0].type, 'problem');
+});
+
 test('a double press gives one answer; later the same question can be asked again', async () => {
     const { answers, asked, pass } = setUp();
     await answers.live({ question: 'Why us?' });
