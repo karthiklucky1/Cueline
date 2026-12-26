@@ -21,6 +21,8 @@ export interface Background {
 }
 
 export interface LiveRequest {
+    /** From before the conversation below: what the answer must not contradict. */
+    before?: string;
     conversation: string;
     meetingType: MeetingType;
     question?: string;
@@ -38,6 +40,9 @@ const REMINDERS: Partial<Record<MeetingType, string>> = { interview: LIVE_REMIND
 export const NO_MATERIAL = 'Type a few words about the meeting, or add a document.';
 const EARLIER_ANSWERS = 6;
 const EARLIER_LENGTH = 500;
+const OPENINGS = 4;
+/** For languages written without spaces. */
+const OPENING_LENGTH = 40;
 
 /** An empty reply is an error, never an answer. */
 export function requireText(text: string): string {
@@ -68,9 +73,11 @@ export class AnswerWriter {
         const earlier = (request.earlierAnswers ?? []).slice(-EARLIER_ANSWERS).map((a, i) => `${i + 1}. ${shorten(a)}`);
         const message = joinParts(
             readsAhead && this.background.wholeDocuments() ? '' : this.background.documents(lookup),
-            earlier.length ? `EARLIER ANSWERS (stay consistent, don't repeat them word for word):\n${earlier.join('\n')}` : '',
+            request.before ? `EARLIER IN THIS MEETING:\n${request.before}` : '',
+            earlier.length ? `EARLIER ANSWERS (what Eagle suggested; the user may have said it differently or not at all):\n${earlier.join('\n')}` : '',
             `CONVERSATION:\n${request.conversation}`,
             request.guide,
+            openings(request.earlierAnswers),
             request.short ? SHORT_ANSWER_RULE : REMINDERS[request.meetingType],
         );
         return this.ai.streamChat(message, request.imagePaths, undefined, liveInstructions(request.meetingType, this.background, readsAhead));
@@ -107,6 +114,12 @@ export class AnswerWriter {
 
 function joinParts(...parts: (string | undefined)[]): string {
     return parts.filter(Boolean).join('\n\n');
+}
+
+/** Told not to repeat itself, an AI still opens each answer the same way. It has to see the words it used. */
+function openings(answers: string[] = []): string {
+    const used = [...new Set(answers.slice(-OPENINGS).map(a => a.replace(/[*#>`]/g, '').trim().split(/\s+/).slice(0, 3).join(' ').slice(0, OPENING_LENGTH)).filter(Boolean))];
+    return used.length ? `Your last answers opened with ${used.map(words => `"${words}"`).join(', ')}. Open this one in another way.` : '';
 }
 
 function shorten(answer: string): string {

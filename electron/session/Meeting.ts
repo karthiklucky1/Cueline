@@ -16,7 +16,7 @@ import { speechChoice } from '../storage/speechChoice';
 import { savedKeys } from '../storage/keys';
 import { meetings } from '../storage/meetings';
 import { appSettings } from '../storage/settings';
-import { takeNow } from '../windows/screenshots';
+import { takeWhole } from '../windows/screenshots';
 import type { Windows } from '../windows/Windows';
 import { Answers } from './Answers';
 import { EarlyStart } from './EarlyStart';
@@ -28,6 +28,14 @@ import { Talk } from './Talk';
 const MY_PAUSE_MS = 200;
 const TIME_OF = { interview: 'interviewAt', work: 'workMeetingAt' } as const;
 const PROBLEM_EVERY_MS = 3000;
+
+/** The speech service from Settings, ready for one voice. */
+export function openSpeech(pauseMs = MY_PAUSE_MS): SpeechListener {
+    const saved = savedKeys();
+    const speech = createSpeech(speechChoice(saved.get('sttProvider')), { pauseMs, terms: () => expectedWords() });
+    speech.setRecognitionLanguage(saved.get('sttLanguage'));
+    return speech;
+}
 
 export class Meeting {
     private talk = new Talk(Date.now());
@@ -49,7 +57,7 @@ export class Meeting {
     });
     private readonly sound = new MeetingSound({
         record,
-        createSpeech: side => this.makeSpeech(side),
+        createSpeech: side => openSpeech(side === 'user' ? MY_PAUSE_MS : 0),
         onText: (side, words) => this.heard(side, words),
         onProblem: (where, error) => this.problem(where, error),
         practice: () => this.live,
@@ -75,8 +83,8 @@ export class Meeting {
             isMeetingActive: () => this.active,
             isUndetectable: isHidden,
             runWhatToAnswer: (question, pictures, guide, short) => this.answers.live({ question, pictures, guide, short }),
-            answerIfAsked: (question, pictures, guide, begin) => this.answers.live({ question, pictures, guide, quiet: { begin } }),
-            takePicture: area => takeNow(windows, area).then(picture => picture.path),
+            answerIfAsked: (question, pictures, guide, heard, begin) => this.answers.live({ question, pictures, guide, quiet: { lane: heard ? 'heard' : 'seen', begin } }),
+            takePicture: () => takeWhole(windows, isHidden()).then(picture => picture.path),
             replaceAnswer: () => this.answers.replace(),
             getLastQuestion: () => this.talk.lastFromThem(),
             getOverlayWindow: () => windows.meetingWindow,
@@ -176,16 +184,6 @@ export class Meeting {
             tell('listening', { paused: this.paused });
         }
         return this.paused;
-    }
-
-    private makeSpeech(side: Side): SpeechListener {
-        const saved = savedKeys();
-        const speech = createSpeech(speechChoice(saved.get('sttProvider')), {
-            pauseMs: side === 'user' ? MY_PAUSE_MS : 0,
-            terms: () => expectedWords(),
-        });
-        speech.setRecognitionLanguage(saved.get('sttLanguage'));
-        return speech;
     }
 
     private heard(speaker: Side, { text: words, isFinal: final }: Heard): void {

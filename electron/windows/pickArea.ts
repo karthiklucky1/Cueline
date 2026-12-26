@@ -2,21 +2,21 @@
 
 import { ipcMain, screen, type BrowserWindow } from 'electron';
 import type { Point, Size } from '../api';
-import type { ChatArea } from '../autodetect/ChatAreaWatcher';
 import { FLOATING, alive, openPage } from './pages';
+import type { ScreenArea } from './pictures';
 
 const SMALLEST = 10;
 
 let open: BrowserWindow | null = null;
 
 /** The area, or null when the person pressed Esc. A second call while it is open gives null too. */
-export function pickArea(what: 'chat' | 'screenshot', hidden: boolean): Promise<ChatArea | null> {
+export function pickArea(hidden: boolean): Promise<ScreenArea | null> {
     if (alive(open)) {
         open.focus();
         return Promise.resolve(null);
     }
     const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
-    const window = openPage('area-picker', { ...FLOATING, ...display.bounds, movable: false, enableLargerThanScreen: true }, { for: what });
+    const window = openPage('area-picker', { ...FLOATING, ...display.bounds, movable: false, enableLargerThanScreen: true });
     open = window;
     window.setAlwaysOnTop(true, 'screen-saver');
     window.setContentProtection(hidden);
@@ -24,8 +24,8 @@ export function pickArea(what: 'chat' | 'screenshot', hidden: boolean): Promise<
     window.once('ready-to-show', () => { window.show(); window.focus(); });
 
     return new Promise(resolve => {
-        let area: ChatArea | null = null;
-        ipcMain.handle('chatAreaPicked', (_event, box: (Point & Size) | null) => {
+        let area: ScreenArea | null = null;
+        ipcMain.handle('screenAreaPicked', (_event, box: (Point & Size) | null) => {
             if (box && [box.x, box.y, box.width, box.height].every(Number.isFinite) && box.width >= SMALLEST && box.height >= SMALLEST) {
                 // The box is measured from the corner of the window, which a menu bar can push down
                 const corner = window.getContentBounds();
@@ -38,7 +38,7 @@ export function pickArea(what: 'chat' | 'screenshot', hidden: boolean): Promise<
             setImmediate(() => { if (alive(window)) window.close(); }); // after the page has its answer
         });
         window.on('closed', () => {
-            ipcMain.removeHandler('chatAreaPicked');
+            ipcMain.removeHandler('screenAreaPicked');
             open = null;
             resolve(area);
         });

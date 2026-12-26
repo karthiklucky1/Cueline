@@ -55,7 +55,7 @@ export function Documents({ agent }: { agent: Agent }) {
                 return (
                     <div key={d.id} className="flex items-center gap-3 py-2 text-[13px]">
                         <Icon size={15} className="shrink-0 text-text-tertiary" />
-                        <button onClick={() => view(d)} title="See what Eagle read" className={`min-w-0 flex-1 truncate text-left hover:underline ${d.enabled ? 'text-text-primary' : 'text-text-tertiary'}`}>{d.name}</button>
+                        <button onClick={() => view(d)} className={`min-w-0 flex-1 truncate text-left hover:underline ${d.enabled ? 'text-text-primary' : 'text-text-tertiary'}`}>{d.name}</button>
                         {!d.agent && <span className="text-xs text-text-tertiary">Both agents</span>}
                         <Confirm ask="Remove" sure="Remove?" onYes={() => run(() => api.documentsRemove(d.id))} />
                         <Switch label={`Use ${d.name}`} on={d.enabled} onChange={on => run(() => api.documentsEnable(d.id, on))} />
@@ -88,10 +88,10 @@ function Draft({ doc, onUse, onDiscard }: { doc: DocumentInfo; onUse: (text: str
             <textarea aria-label={`Notes for ${doc.name}`} rows={14} value={text} onChange={e => setText(e.target.value)} className="w-full resize-y rounded-lg border border-border-subtle bg-bg-input px-3 py-2 text-text-primary focus:outline-none" />
             {doc.sources?.length ? (
                 <ul className="max-h-28 overflow-y-auto text-xs">
-                    {doc.sources.map(s => <li key={s.url}><button onClick={() => window.electronAPI.openLink(s.url)} title={s.url} className="max-w-full truncate text-left text-accent-primary hover:underline">{s.title}</button></li>)}
+                    {doc.sources.map(s => <li key={s.url}><button onClick={() => window.electronAPI.openLink(s.url)} className="max-w-full truncate text-left text-accent-primary hover:underline">{s.title}</button></li>)}
                 </ul>
             ) : <p className="text-xs text-red-400">No web sources came back. Check these notes carefully before you use them.</p>}
-            {doc.suggestionsHtml && <iframe title="Google Search suggestions" sandbox="allow-popups" srcDoc={doc.suggestionsHtml} className="h-14 w-full rounded-lg border-0" />}
+            {doc.suggestionsHtml && <iframe aria-label="Google Search suggestions" sandbox="allow-popups" srcDoc={doc.suggestionsHtml} className="h-14 w-full rounded-lg border-0" />}
             <div className="flex justify-end gap-2">
                 <Button onClick={onDiscard}>Discard</Button>
                 <Button main disabled={!text.trim()} onClick={() => onUse(text)}>Use these notes</Button>

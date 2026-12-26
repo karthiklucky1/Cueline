@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { Sparkles, BellRing, Eye, MousePointer2, SquareDashedMousePointer, GraduationCap, Users } from 'lucide-react';
+import { Sparkles, BellRing, Eye, MousePointer2, ScanEye, GraduationCap, Users } from 'lucide-react';
 import type { LiveSettings } from '../../electron/autodetect/LiveCallManager';
 
 // "Live call" controls in the quick settings popup: auto-answer, pop-up,
-// see-through overlay, click-through and the watched chat area.
+// see-through overlay, click-through and auto capture.
 
 const isMac = typeof navigator !== 'undefined' && /Mac/i.test(navigator.platform);
 const MOD = isMac ? ['⌘', '⌥'] : ['Ctrl', 'Alt'];
@@ -16,9 +16,8 @@ const Keys: React.FC<{ keys: string[] }> = ({ keys }) => (
     </div>
 );
 
-const Toggle: React.FC<{ on: boolean; onClick: () => void; title?: string }> = ({ on, onClick, title }) => (
+const Toggle: React.FC<{ on: boolean; onClick: () => void }> = ({ on, onClick }) => (
     <button
-        title={title}
         onClick={onClick}
         className={`shrink-0 w-[30px] h-[18px] rounded-full p-[1.5px] transition-all duration-300 active:scale-[0.92] ${on ? 'bg-amber-500 shadow-[0_2px_10px_rgba(245,165,36,0.35)]' : 'bg-white/10'}`}
     >
@@ -39,12 +38,12 @@ const Row: React.FC<{ icon: React.ReactNode; label: string; active?: boolean; ch
     </div>
 );
 
-const MEETING_TYPES: Array<{ id: LiveSettings['meetingType']; label: string; hint: string }> = [
-    { id: 'interview', label: 'Interview', hint: 'Two short paragraphs in your own voice' },
-    { id: 'coding', label: 'Coding', hint: 'Approach, full code, complexity, edge cases' },
-    { id: 'work', label: 'Work meeting', hint: 'Like a colleague on the project, from your work documents, without your resume' },
-    { id: 'presentation', label: 'Presenting', hint: 'One-line answer, a few points, a way back to your talk' },
-    { id: 'board', label: 'Board', hint: 'Bottom line, why, risk, next step' },
+const MEETING_TYPES: Array<{ id: LiveSettings['meetingType']; label: string }> = [
+    { id: 'interview', label: 'Interview' },
+    { id: 'coding', label: 'Coding' },
+    { id: 'work', label: 'Work meeting' },
+    { id: 'presentation', label: 'Presenting' },
+    { id: 'board', label: 'Board' },
 ];
 
 const LiveCallSection: React.FC = () => {
@@ -94,7 +93,6 @@ const LiveCallSection: React.FC = () => {
                         {MEETING_TYPES.map(t => (
                             <button
                                 key={t.id}
-                                title={t.hint}
                                 onClick={() => set('meetingType', t.id)}
                                 className={`px-2 py-0.5 rounded-md text-[11px] font-medium transition-colors ${s.meetingType === t.id ? 'bg-amber-500/20 text-amber-300' : 'bg-white/5 text-slate-400 hover:bg-white/10'}`}
                             >
@@ -106,7 +104,7 @@ const LiveCallSection: React.FC = () => {
             />
 
             <Row icon={<Sparkles className="w-3.5 h-3.5" />} label="Auto-answer" active={s.autoAnswer}>
-                <Toggle on={s.autoAnswer} onClick={() => set('autoAnswer', !s.autoAnswer)} title={`${MOD.join('')}A`} />
+                <Toggle on={s.autoAnswer} onClick={() => set('autoAnswer', !s.autoAnswer)} />
             </Row>
 
             <Row icon={<BellRing className="w-3.5 h-3.5" />} label="Pop up for answers" active={s.autoPopup}>
@@ -136,33 +134,11 @@ const LiveCallSection: React.FC = () => {
             </Row>
 
             <Row icon={<MousePointer2 className="w-3.5 h-3.5" />} label="Click-through" active={s.clickThrough}>
-                <Toggle on={s.clickThrough} onClick={() => set('clickThrough', !s.clickThrough)} title={`${MOD.join('')}G`} />
+                <Toggle on={s.clickThrough} onClick={() => set('clickThrough', !s.clickThrough)} />
             </Row>
 
-            <Row
-                icon={<SquareDashedMousePointer className="w-3.5 h-3.5" />}
-                label={s.chatArea ? 'Watching chat' : 'Chat area'}
-                active={!!s.chatArea && s.chatWatch}
-                sub={
-                    <div className="flex items-center gap-1.5 mt-1.5 pl-7">
-                        <button
-                            onClick={() => window.electronAPI.pickChatArea()}
-                            className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-amber-500/15 text-amber-300 hover:bg-amber-500/25 transition-colors"
-                        >
-                            {s.chatArea ? 'Change' : 'Pick area'}
-                        </button>
-                        {s.chatArea && (
-                            <button
-                                onClick={() => set('chatArea', null)}
-                                className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-white/5 text-slate-400 hover:bg-white/10 transition-colors"
-                            >
-                                Clear
-                            </button>
-                        )}
-                    </div>
-                }
-            >
-                {s.chatArea && <Toggle on={s.chatWatch} onClick={() => set('chatWatch', !s.chatWatch)} />}
+            <Row icon={<ScanEye className="w-3.5 h-3.5" />} label="Auto capture" active={s.autoCapture}>
+                <Toggle on={s.autoCapture} onClick={() => set('autoCapture', !s.autoCapture)} />
             </Row>
 
             <Row

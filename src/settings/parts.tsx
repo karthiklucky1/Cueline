@@ -27,16 +27,7 @@ export function SwitchRow({ name, note, on, onChange }: { name: string; note?: s
     return <Row name={name} note={note}><Switch label={name} on={on} onChange={onChange} /></Row>;
 }
 
-export type Option = [value: string, text: string];
-
-export function Choice({ label, value, options, onChange, disabled }: { label: string; value: string; options: Option[]; onChange: (value: string) => void; disabled?: boolean }) {
-    return (
-        <select aria-label={label} value={value} disabled={disabled} onChange={e => onChange(e.target.value)} className="max-w-[230px] rounded-lg border border-border-muted bg-bg-input px-2 py-1.5 text-[13px] text-text-primary disabled:opacity-50">
-            {!options.some(o => o[0] === value) && <option value={value}>{value || 'Choose'}</option>}
-            {options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
-        </select>
-    );
-}
+export { Choice, type Option } from '../ui/Choice';
 
 export function Button({ children, onClick, disabled, main, type = 'button' }: { children: ReactNode; onClick?: () => void; disabled?: boolean; main?: boolean; type?: 'button' | 'submit' }) {
     return (

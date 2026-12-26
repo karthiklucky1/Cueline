@@ -23,7 +23,7 @@ type CalendarEvent = Awaited<ReturnType<Window['electronAPI']['upcomingEvents']>
 const BEING_WRITTEN = 'Processing...';
 
 /** The main window: start a meeting, see what is next, open the saved ones. */
-export function Home({ onSettings }: { onSettings: (page?: SettingsPage) => void }) {
+export function Home({ onSettings, ensureReady }: { onSettings: (page?: SettingsPage) => void; ensureReady: (starting: boolean) => Promise<boolean> }) {
     const [rows, setRows] = useState<Row[]>([]);
     const [events, setEvents] = useState<CalendarEvent[]>([]);
     const [linked, setLinked] = useState(true);
@@ -69,6 +69,7 @@ export function Home({ onSettings }: { onSettings: (page?: SettingsPage) => void
         try { await work(); } catch (e: any) { setProblem(e?.message || 'That did not work.'); } finally { setBusy(''); }
     };
     const start = (event?: EventToJoin) => run('start', async () => {
+        if (!(await ensureReady(true))) return;
         const title = agent === 'work' && !event && (await window.electronAPI.getMeetingInfo()).title;
         await startMeeting(title ? { title } : event);
     });
@@ -120,12 +121,12 @@ export function Home({ onSettings }: { onSettings: (page?: SettingsPage) => void
                                 </div>
                                 <button onClick={() => start(next)} disabled={busy === 'start'} className="rounded-lg bg-bg-active px-3 py-1.5 text-text-primary hover:brightness-125">Start for this meeting</button>
                             </> : <p className="flex-1">{linked ? 'Nothing in your calendar for the next hour.' : 'Link Google Calendar to see your next meeting here.'}</p>}
-                            <button onClick={calendar} disabled={busy === 'calendar'} title={linked ? 'Check the calendar again' : undefined} className="flex items-center gap-1.5 hover:text-text-primary disabled:opacity-50">
+                            <button onClick={calendar} disabled={busy === 'calendar'} className="flex items-center gap-1.5 hover:text-text-primary disabled:opacity-50">
                                 {linked ? <RefreshCw aria-label="Check the calendar again" size={14} className={busy === 'calendar' ? 'animate-spin' : ''} /> : 'Link calendar'}
                             </button>
                         </div>
 
-                        {agent && <div className="mt-3"><MeetingTime key={agent} agent={agent} busy={busy === 'start'} onTrain={agent === 'interview' ? () => run('start', startPractice) : undefined} /></div>}
+                        {agent && <div className="mt-3"><MeetingTime key={agent} agent={agent} busy={busy === 'start'} onTrain={agent === 'interview' ? () => run('start', async () => { if (await ensureReady(true)) await startPractice(); }) : undefined} /></div>}
 
                         {agent === 'work' && <Brief />}
                         {agent && <Material key={agent} agent={agent} onOpen={() => onSettings(agent === 'work' ? 'work' : 'you')} />}

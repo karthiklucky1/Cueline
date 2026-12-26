@@ -1,7 +1,6 @@
 // Settings that aren't secret: settings.json in the app's data folder.
 
 import path from 'path';
-import type { ChatArea } from '../autodetect/ChatAreaWatcher';
 import type { MeetingType } from '../meeting/meetingTypes';
 import { isRecord, readJson, replaceFile } from './files';
 
@@ -24,8 +23,9 @@ export interface AppSettings {
     autoAnswer?: boolean;
     autoPopup?: boolean;
     overlayOpacity?: number;
-    chatWatch?: boolean;
-    chatArea?: ChatArea | null;
+    autoCapture?: boolean;
+    /** The test of the other side's sound worked with this copy of Eagle. */
+    soundWorked?: boolean;
     /** Text answers come from Groq, whichever model is picked. */
     fastAnswers?: boolean;
 }

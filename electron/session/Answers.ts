@@ -7,7 +7,7 @@ import { describeAiError } from '../answers/aiErrors';
 import { conversationText } from '../answers/conversation';
 import { questionGuide } from '../answers/questionGuide';
 import { AnswerWriter, requireText, type AnswerAI, type Background, NO_MATERIAL } from '../answers/writer';
-import { earlierInMeeting } from '../memory/meetingSearch';
+import { earlierInMeeting, meetingSoFar } from '../memory/meetingSearch';
 import type { MeetingType } from '../meeting/meetingTypes';
 import type { MeetingUse } from '../storage/MeetingStore';
 import { spokenRequest } from './spokenRequest';
@@ -23,6 +23,8 @@ export interface AnswerParts {
     now?(): number;
 }
 
+type Lane = 'heard' | 'seen';
+
 export interface LiveQuestion {
     question?: string;
     pictures?: string[];
@@ -31,12 +33,14 @@ export interface LiveQuestion {
     short?: boolean;
     /**
      * For something that may not be a question. Nothing shows until the AI has something to say, an answer that is
-     * being written is finished first, and `begin` runs just before the first words.
+     * being written is finished first, and `begin` runs just before the first words. What was heard and what was
+     * seen each have a lane: a newer one replaces only the older one in the same lane.
      */
-    quiet?: { begin(): void };
+    quiet?: { lane?: Lane; begin(): void };
 }
 
 const LIVE_MS = 180_000;
+const LIVE_TURNS = 24;
 const TYPED_MS = 100_000;
 const CHANGE_MS = 60_000;
 const OVERVIEW_MS = 120_000;
@@ -54,7 +58,7 @@ export class Answers {
     /** Goes up with every request, so an older one sees that it is not wanted any more. */
     private turn = 0;
     /** The same for quiet requests, which a spoken question doesn't replace. */
-    private quietTurn = 0;
+    private readonly quietTurn: Record<Lane, number> = { heard: 0, seen: 0 };
     /** Answers that are being written now. */
     private readonly writing = new Set<Promise<unknown>>();
     private lastAsked = { what: '', at: 0 };
@@ -68,7 +72,7 @@ export class Answers {
     replace(): void { this.turn++; }
 
     /** Stops everything. */
-    cancel(): void { this.turn++; this.quietTurn++; }
+    cancel(): void { this.turn++; this.quietTurn.heard++; this.quietTurn.seen++; }
 
     /** What to say now. Gives back the answer, or null when there is none. */
     async live({ question, pictures = [], guide, short, quiet }: LiveQuestion): Promise<string | null> {
@@ -87,7 +91,8 @@ export class Answers {
         const onlyPicture = pictures.length > 0 && !question;
         const use = { type: 'assist', question: asked ?? 'From a screenshot' } as const;
         const start = () => this.writer.live({
-            conversation: conversationText(talk.since(now - LIVE_MS)),
+            before: meetingSoFar(talk.before(now - LIVE_MS), asked ?? ''),
+            conversation: conversationText(talk.since(now - LIVE_MS), LIVE_TURNS),
             meetingType: type,
             question: asked,
             guide: guide ?? (onlyPicture ? ON_PICTURE : questionGuide(asked!, type)),
@@ -95,7 +100,7 @@ export class Answers {
             earlierAnswers: talk.allAnswers, // so a story isn't told twice
             short,
         });
-        return quiet ? this.runQuietly(start, use, quiet.begin) : this.run('answer', start, use);
+        return quiet ? this.runQuietly(start, use, quiet.begin, quiet.lane ?? 'seen') : this.run('answer', start, use);
     }
 
     /** Shorter, longer, simpler, or whatever `how` asks for. */
@@ -159,23 +164,23 @@ export class Answers {
     }
 
     /** Holds the words back until it is clear that they are an answer and no other answer is being written. */
-    private async runQuietly(start: () => AsyncIterable<string>, use: Omit<MeetingUse, 'timestamp' | 'answer'>, begin: () => void): Promise<string | null> {
-        const turn = ++this.quietTurn;
+    private async runQuietly(start: () => AsyncIterable<string>, use: Omit<MeetingUse, 'timestamp' | 'answer'>, begin: () => void, lane: Lane): Promise<string | null> {
+        const turn = ++this.quietTurn[lane];
         const pieces = start()[Symbol.asyncIterator]();
         let text = '';
         let problem: unknown;
         try {
             while (couldBeNothing(text)) {
                 const { done, value } = await pieces.next();
-                if (turn !== this.quietTurn) return null;
+                if (turn !== this.quietTurn[lane]) return null;
                 if (done) break;
                 text += value;
             }
         } catch (error) {
             problem = error;
         }
-        while (this.writing.size && turn === this.quietTurn) await Promise.all(this.writing);
-        if (turn !== this.quietTurn || (!problem && saysNothing(text))) return null;
+        while (this.writing.size && turn === this.quietTurn[lane]) await Promise.all(this.writing);
+        if (turn !== this.quietTurn[lane] || (!problem && saysNothing(text))) return null;
         begin();
         return this.run('answer', async function* () {
             if (problem) throw problem;

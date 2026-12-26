@@ -1,55 +1,52 @@
-# Questions in the meeting chat
+# Auto capture: questions Eagle sees
 
-Someone pastes a question, a requirement or a coding problem into the chat of Teams, Zoom, Meet or any other app.
-Eagle can answer it without anybody saying a word.
+Someone pastes a question into the chat of Teams, Zoom, Google Meet, Webex or a Slack huddle, or says "we need a filter
+here" while you share your screen. Eagle notices both and answers. There is nothing to set up: **Auto capture** is on
+from the start, and a button at the bottom of the meeting window switches it off. Auto-answer has to be on too.
 
-## Turning it on
-
-1. Open the chat in the meeting.
-2. In Eagle's meeting window click **Show Eagle where the chat is**, or the settings button > Live call > Chat area > Pick area.
-3. Drag a box around the messages, without the field where you type. Keep Eagle's own window off that spot.
-
-The place is remembered. Pick it again when the chat window moves. Auto-answer has to be on, and the Mac asks once for
-Screen Recording.
-
-Without a chat area Eagle looks only when the other side says something like "I put it in the chat". It then reads the
-whole screen, so the chat has to be open.
-
-## When nothing happens by itself
-
-Press **Capture chat** at the bottom of the meeting window, or ⌘⌥C (Ctrl+Alt+C on Windows) from any app. It takes a
-picture right away and always answers, also with Auto-answer off. Without a chat area the button is called **Capture
-screen** and takes the whole screen the mouse is on. Eagle's own windows step aside for the picture. Scroll and press
-again for a long message; the pictures of the last minute go along.
-
-## How it works
+## The meeting window
 
 | Step | File |
 | --- | --- |
-| Every second a tiny picture of the area is compared with the last one, on this computer | `ChatAreaWatcher.ts`, `ChangeDetector.ts` |
-| Once a change has stood still for about a second, a sharp picture of the area goes to the AI service | `LiveCallManager.ts` |
-| The AI decides whether the other side asks for something. If not, nothing is shown | `chatPrompts.ts`, `quiet` in `session/Answers.ts` |
-| An answer that is still being written is finished first | `session/Answers.ts` |
+| Finds the meeting by the titles of the open windows, at most three windows | `meetingApps.ts`, `MeetingWatcher.ts` |
+| Every second a tiny picture of that window is compared with the last one, on this computer | `ChangeDetector.ts` |
+| Once a change has stood still, a sharp picture of only that window goes to the AI service | `LiveCallManager.ts` |
+| The AI decides whether it shows a question, requirement or code problem for you. If not, nothing is shown | `chatPrompts.ts`, `quiet` in `session/Answers.ts` |
 
-The change test counts pixels. It used to take the average of the area, which missed a short message in a chat that was
-not full yet. Every change that settles costs one AI request, also a "Thanks!".
+It is a picture of the window, not of the screen, so the window may be moved, be half the screen, or lie behind others.
+It must not be minimised, and **the chat has to be open in it**: Eagle can't read a closed chat.
 
-## Long messages
+Parts that keep moving, such as video, are left out until they have been still for a while. A shared screen that changes
+a lot still costs requests, so after four pictures in a row that asked nothing Eagle waits 2 seconds, and up to 12 later.
+A question that arrives in such a pause is answered after it. Parts that keep moving wait 10 seconds longer each time,
+so a video doesn't hold up the chat next to it.
 
-A picture only holds what is on the screen. If a message is cut off, Eagle answers the part it can read and asks you to
-scroll. The pictures of the last minute (three at most) go along, so after scrolling the answer covers all of it. To fit
-more without scrolling: make the chat tall or give it its own window, and zoom out in the chat app.
+## What was said about the screen
 
-**Reading the text straight from Teams** through the Mac's accessibility interface was looked into on 2026-12-26 and is
-not built:
+In work and coding meetings a spoken requirement ("we need...", "please add...", "it should...") gets an answer like a
+question does (`isRequirement` in `questionDetector.ts`). A picture of the screen the mouse is on goes along with it, and
+with spoken questions that point at something ("why is **this** red?") in work meetings. The answer then says
+"+ screen" next to the question and shows the picture that was sent. In interviews "we need..." is mostly about the job,
+so there it stays quiet; "look at my screen" and "I put it in the chat" work in every meeting.
 
-- Chromium, which draws Teams, keeps text that is scrolled out of view in its accessibility tree, so it could work in principle.
-- Other developers report that Teams gives it out unreliably:
-  [Apple forum](https://developer.apple.com/forums/thread/763286), [Microsoft forum](https://techcommunity.microsoft.com/discussions/teamsdeveloper/enable-accessibility-tree-on-macos-in-the-new-teams-work-or-school/4033014).
-- The permission has no read-only form: it also allows controlling the app. On macOS 27.3 Teams and its helper each need
-  their own approval, the helper by typing its path ([Recall.ai](https://recall.ai/blog/ax-app-access)).
+With "Hide from screen share" on, Eagle isn't in these pictures. With it off, its window can cover part of the screen.
 
-## Tested
+## When nothing happens by itself
 
-With a mock chat window on Linux and a fake AI: a short message was noticed and sent about 1.5 seconds after it appeared.
-A real Teams call, and how well a real AI tells questions from small talk, have not been tested yet.
+**Capture screen**, or ⌘⌥C (Ctrl+Alt+C on Windows) from any app, takes a picture of the whole screen the mouse is on and
+always answers. Scroll and press again for a long message; the pictures of the last minute (three at most) go along.
+
+Eagle's windows used to hide for a moment for this picture. The app below then got the mouse, which is the most likely
+reason why something like a profile opened in Teams for a second. Now they stay in place: with "Hide from screen share"
+on nothing changes at all, otherwise they turn see-through for a moment.
+
+## Limits
+
+- A picture holds only what is visible. If a message is cut off, Eagle answers what it can read and asks you to scroll.
+- An app whose window title isn't in `meetingApps.ts` isn't found. Capture screen still works.
+- What the user posts themselves is answered only when it is something they would be asked, like "Tell me about yourself".
+- Reading the text from Teams through the Mac's accessibility interface was looked into and not built. Others report it
+  as unreliable ([Apple forum](https://developer.apple.com/forums/thread/763286)), and the permission also allows
+  controlling the app.
+
+There used to be a box to draw around the chat. Nobody has time for that in a meeting, so it is gone.

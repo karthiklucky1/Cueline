@@ -253,3 +253,30 @@ test('release notes become short lists', () => {
     ]);
     assert.deepEqual(releaseNotes(''), []);
 });
+
+test('what the user said long ago still counts for the next answer', async () => {
+    const { talk, answers, asked, pass, now } = setUp();
+    talk.hear('interviewer', 'Why did you leave Acme?', true, now());
+    talk.hear('user', 'I left because the team was moved to Berlin and I wanted to stay here.', true, now());
+    pass(20 * 60_000);
+    talk.hear('interviewer', 'Would you move for a job?', true, now());
+    await answers.live({ question: 'Would you move for a job?' });
+    const { message, system } = asked[0];
+    assert.match(message, /EARLIER IN THIS MEETING:\n[^]*Me: I left because the team was moved to Berlin[^]*CONVERSATION:\nThem: Would you move/);
+    assert.match(system!, /What Me said counts most/);
+
+    // A long meeting: the user's own answers stay, small talk goes
+    for (let i = 0; i < 400; i++) { talk.hear(i % 2 ? 'user' : 'interviewer', i % 2 ? 'Yeah, sure.' : `Something about topic ${i} that nobody will need again later on.`, true, now()); pass(1000); }
+    pass(5 * 60_000);
+    await answers.live({ question: 'And Berlin?' });
+    assert.match(asked[1].message, /Me: I left because/);
+    assert.ok(asked[1].message.length < 14_000, String(asked[1].message.length));
+});
+
+test('something new on the screen does not drop the answer to what was just said', async () => {
+    const { answers } = setUp(async function* () { await new Promise(done => setTimeout(done, 5)); yield 'Here is how.'; });
+    const quiet = (lane: 'heard' | 'seen') => ({ lane, begin: () => {} });
+    const heard = answers.live({ question: 'We need a filter.', quiet: quiet('heard') });
+    const seen = answers.live({ question: 'chat', pictures: ['/a.png'], quiet: quiet('seen') });
+    assert.deepEqual(await Promise.all([heard, seen]), ['Here is how.', 'Here is how.']);
+});

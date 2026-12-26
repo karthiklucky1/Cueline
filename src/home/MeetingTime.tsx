@@ -47,7 +47,7 @@ export function MeetingTime({ agent, onTrain, busy }: { agent: Agent; onTrain?: 
                     <span className="font-medium text-text-primary">{TEXTS[agent].ask}</span>
                     <span className="block text-xs">Eagle reads your documents just before it, so answers start sooner.</span>
                 </label>
-                <input id="meeting-time" type="datetime-local" value={typed} min={forTimeField(new Date())} onChange={e => setTyped(e.target.value)} className="rounded-lg border border-border-subtle bg-bg-input px-2 py-1.5 text-text-primary" />
+                <input id="meeting-time" type="datetime-local" onKeyDown={e => { if (e.key === ' ' || e.key === 'F4' || (e.altKey && e.key === 'ArrowDown')) e.preventDefault(); }} value={typed} onChange={e => setTyped(e.target.value)} className="rounded-lg border border-border-subtle bg-bg-input px-2 py-1.5 text-text-primary" />
                 <button type="submit" disabled={!typed} className={button}>Save</button>
                 {when && <button type="button" onClick={() => save(null)} className="hover:text-red-400">Remove</button>}
             </form>}

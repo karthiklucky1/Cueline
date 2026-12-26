@@ -22,8 +22,11 @@ stories. Built for macOS (Intel and Apple Silicon) and Windows.
 - **Chat and screen cues:** "I put it in the chat" or "look at my screen"
   makes Eagle read the chat or screen and answer from it, coding problems
   included.
-- **Chat watching:** pick your meeting's chat area once, and questions posted there
-  are answered even when nobody mentions them ([docs/CHAT_WATCHING.md](docs/CHAT_WATCHING.md)).
+- **Auto capture:** Eagle finds the Teams, Zoom, Meet, Webex or Slack window by itself
+  and answers questions posted in its chat. In work meetings it also answers spoken
+  requirements, with a look at your screen ([docs/CHAT_WATCHING.md](docs/CHAT_WATCHING.md)).
+- **Get Eagle ready:** all permissions and tests in one place, before the first meeting
+  ([docs/PERMISSIONS.md](docs/PERMISSIONS.md)).
 - **No repeats:** a rephrased question that was already answered is skipped.
 - Short answers that sound spoken, with key words in **bold**, from the AI
   provider you choose (Gemini, OpenAI, Claude, Groq or a local Ollama model)
@@ -47,8 +50,8 @@ Open quick settings (the gear on the overlay) and find **Live call**.
 | Pop up for answers | Show the overlay for a new answer without taking focus | |
 | See-through | Make the overlay more or less transparent | ⌘⌥↓ / ⌘⌥↑ (Ctrl+Alt+↓/↑) |
 | Click-through | Clicks pass through the overlay to the app behind | ⌘⌥G / Ctrl+Alt+G |
-| Chat area | Pick the chat area once; questions posted there get answered | |
-| Capture chat / Capture screen | Takes a picture now and answers what it asks: the chat area, or the whole screen when none is picked | ⌘⌥C / Ctrl+Alt+C |
+| Auto capture | Watches the meeting window and looks at the screen when a requirement is about it | |
+| Capture screen | Takes a picture of the whole screen now and answers what it asks | ⌘⌥C / Ctrl+Alt+C |
 | Show / hide | Open or close the overlay | ⌘B / Ctrl+B |
 | Practice interview | Your computer reads 9 interview questions aloud so you can test everything alone. Ends with a report (Copy report, also saved as practice-report.txt next to eagle.log) | |
 
@@ -105,7 +108,7 @@ Windows.
   2004 or later.
 - **Linux:** not supported yet. The native module has no system-audio capture
   for Linux, so it doesn't compile there.
-- **macOS:** allow Microphone and System Audio Recording when asked. Screen Recording is only for screenshots and chat watching.
+- **macOS:** allow Microphone and System Audio Recording when asked. Screen Recording is for Auto capture and screenshots.
   Test screen-share hiding on a real call; recent macOS versions capture
   screens differently and it may not hold.
 

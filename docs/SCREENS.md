@@ -8,6 +8,7 @@ because every Electron window loads the same page.
 | `src/home/` | Home window: start a meeting, past meetings, search, one meeting's page, questions about past meetings, PDF export |
 | `src/settings/` | Settings pages, opened inside the home window |
 | `src/meeting/` | The window that stays on top during a meeting |
+| `src/setup/` | Get Eagle ready, and the same list in Settings ([PERMISSIONS.md](PERMISSIONS.md)) |
 | `src/windows/` | Small windows: model picker, quick settings, screenshot area, update notice |
 | `src/ui/`, `src/keys/`, `src/models/` | Shared parts: switches, AI text, shortcuts, model names |
 

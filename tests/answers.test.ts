@@ -81,7 +81,7 @@ test('a live answer gets the documents, earlier answers, conversation and questi
   assert.ok(order.every((at, i) => at >= 0 && (i === 0 || at > order[i - 1])), String(order));
   assert.ok(!message.includes('. one\n'), 'only the last six earlier answers');
   assert.ok(message.endsWith(LIVE_REMINDER));
-  assert.ok(message.length < 1800, 'long earlier answers are shortened');
+  assert.ok(message.length < 2100, 'long earlier answers are shortened');
   assert.ok(system!.startsWith(taskPrompt('live')) && system!.endsWith('Asha'));
 });
 
@@ -137,4 +137,10 @@ test('whole documents go with the instructions where the service keeps them, els
     assert.doesNotMatch(other.system, /all pages/);
     assert.match(other.message, /40 euro/);
   }
+});
+
+test('the AI sees how its last answers began, so that they don\'t all start alike', async () => {
+  const { calls, writer } = recordingAI();
+  await collectAnswer(writer.live({ conversation: 'Them: Why?', meetingType: 'interview', earlierAnswers: ['Yeah, so I **work** at a bank.', 'Yeah, so I built it.'] }));
+  assert.match(calls[0].message, /opened with "Yeah, so I"\. Open this one in another way/);
 });

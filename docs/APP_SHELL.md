@@ -29,7 +29,9 @@ The type check fails when one of them is missing. Screens use it as `window.elec
 
 ## Hiding
 
-"Hide from screen share" protects every window and hides the Dock or tray icon.
+"Hide from screen share" protects every window and hides the Dock or tray icon. It can't protect what the system draws
+itself: hints on buttons (`title`), native lists (`<select>`), file dialogs and the menu bar. So the screens use no `title`
+and no `<select>` (`src/ui/Choice.tsx` instead, checked by a test). Don't open a file dialog while sharing.
 
 Eagle always shows its own name and icon. It used to have an option to look like Terminal, System Settings or Activity
 Monitor. That was removed in December 2026: posing as an Apple app is misleading, and could cost the developer account

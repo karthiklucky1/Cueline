@@ -15,6 +15,8 @@ const MEETING_WIDTH = 600;
 const STEP = 20;
 /** Windows needs a moment to start hiding a window from screen shares. */
 const HIDE_FROM_SHARE_MS = 60;
+/** Not zero, because a window that can't be seen at all may let the mouse through. */
+const ALMOST_NOTHING = 0.01;
 
 export class Windows {
     private home: BrowserWindow | null = null;
@@ -91,7 +93,23 @@ export class Windows {
         window.setPosition(x + dx, y + dy);
     }
 
-    /** Takes Eagle off the screen while `work` runs, for a screenshot. */
+    /**
+     * Makes Eagle see-through while `work` takes a picture. The windows stay where they are: when they were
+     * hidden, the app behind them got the mouse and the focus, and could open something of its own.
+     */
+    async unseen<T>(work: () => Promise<T>): Promise<T> {
+        if (process.platform === 'linux') return this.outOfTheWay(work); // can't be see-through there
+        this.closePopups();
+        const showing = [this.home, this.overlay].filter(alive).filter(w => w.isVisible());
+        showing.forEach(w => w.setOpacity(ALMOST_NOTHING));
+        try {
+            return await work();
+        } finally {
+            showing.filter(alive).forEach(w => w.setOpacity(w === this.overlay ? this.opacity : 1));
+        }
+    }
+
+    /** Takes Eagle off the screen while `work` runs, for picking a part of the screen. */
     async outOfTheWay<T>(work: () => Promise<T>): Promise<T> {
         const showing = [this.home, this.overlay].filter(alive).filter(w => w.isVisible());
         const focused = showing.find(w => w.isFocused());

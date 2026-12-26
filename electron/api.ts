@@ -74,6 +74,10 @@ export interface PracticeState {
     report?: string;
 }
 
+/** What a meeting needs from the system. */
+export type Need = 'microphone' | 'sound' | 'screen';
+export type Readiness = Record<Need, boolean>;
+
 /** Asked by a screen, answered by the main process. */
 export interface Calls {
     // Meetings
@@ -93,7 +97,7 @@ export interface Calls {
     // Answers. The text comes as `answer` news.
     answerNow(pictures?: string[]): void;
     shortAnswer(): { ok: boolean; error?: string };
-    /** Takes a picture of the chat area, or of the whole screen when none is picked, and answers what it asks. */
+    /** Takes a picture of the screen the mouse is on, and answers what it asks. */
     captureAndAnswer(): { ok: boolean; error?: string };
     changeAnswer(how: string): void;
     recap(): void;
@@ -108,8 +112,7 @@ export interface Calls {
     // Live call
     getLiveSettings(): LiveSettings;
     setLiveSetting(name: keyof LiveSettings, value: unknown): LiveSettings;
-    pickChatArea(): void;
-    chatAreaPicked(area: (Point & Size) | null): void;
+    screenAreaPicked(area: (Point & Size) | null): void;
     practiceStart(): { ok: boolean; error?: string };
     practiceStop(): void;
 
@@ -148,8 +151,17 @@ export interface Calls {
     setAnswerLanguage(language: string): void;
     microphones(): Device[];
     speakers(): Device[];
-    startMicrophoneTest(device?: string): Done;
-    stopMicrophoneTest(): void;
+    /** What was heard comes as `soundTest` news. */
+    startSoundTest(need: 'microphone' | 'sound', device?: string): Done;
+    stopSoundTest(): void;
+
+    // Check Eagle
+    readiness(): Readiness;
+    /** Lets the system ask for the permission, or opens its settings. */
+    allow(need: Need): void;
+    /** A small picture of the screen, or null when Eagle may not see it. */
+    testScreen(): string | null;
+    restartEagle(): void;
 
     // Resume, job description, documents and prep
     profileStatus(): { hasProfile: boolean; profileMode: boolean };
@@ -236,7 +248,7 @@ export interface StealthInfo {
 export interface News {
     answer: AnswerNews;
     pastAnswer: { id: string; piece: string };
-    autoAnswer: { kind: 'question' | 'chat' | 'screen'; question: string; qtype?: string; preview?: string };
+    autoAnswer: { kind: 'question' | 'task' | 'chat' | 'screen'; question: string; qtype?: string; preview?: string };
     autoSkip: AutoSkip;
     transcript: { speaker: 'interviewer' | 'user'; text: string; final: boolean };
     audioProblem: { source: string; message: string };
@@ -253,7 +265,7 @@ export interface News {
     undetectableChanged: boolean;
     themeChanged: ThemeState;
     shortcutsChanged: Shortcut[];
-    microphoneLevel: number;
+    soundTest: { need: Need; level?: number; text?: string; problem?: string };
     update: UpdateNews;
 }
 

@@ -21,7 +21,7 @@ export function AnswerView({ session, tell }: { session: Session; tell: (e: Even
     return <>
         <header className="flex items-start gap-2 border-b border-white/5 px-4 py-2.5 text-[12px]">
             {card.label && <b className="shrink-0 font-semibold text-accent-primary">{card.label}</b>}
-            <p title={card.question} className="line-clamp-2 min-w-0 flex-1 text-neutral-400">{card.question}</p>
+            <p className="line-clamp-2 min-w-0 flex-1 text-neutral-400">{card.question}</p>
             <div className="no-drag flex shrink-0 items-center gap-1 text-neutral-400">
                 {session.cards.length > 1 && <>
                     <button aria-label="Earlier answer" disabled={at === 0} onClick={() => tell({ type: 'show', index: at - 1 })} className={arrow}><ChevronLeft size={14} /></button>

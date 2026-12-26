@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { BellRing, Camera, ChevronDown, Keyboard, SendHorizontal, SlidersHorizontal, X, Zap } from 'lucide-react';
+import { BellRing, Camera, ChevronDown, Eye, EyeOff, Keyboard, SendHorizontal, SlidersHorizontal, X, Zap } from 'lucide-react';
 import type { LiveSettings } from '../../electron/autodetect/LiveCallManager';
 import { agentOf, type Agent } from '../../electron/meeting/meetingTypes';
 import { startMeeting } from '../home/startMeeting';
@@ -35,7 +35,8 @@ export function MeetingWindow() {
     const [problem, setProblem] = useState('');
     const [clickThrough, setClickThrough] = useState(false);
     const [agent, setAgent] = useState<Agent>('interview');
-    const [watchesChat, setWatchesChat] = useState<boolean>();
+    const [watching, setWatching] = useState<string | null>(null);
+    const [auto, setAuto] = useState(false);
     const [heardThem, setHeardThem] = useState(false);
     const [model, setModel] = useState('');
     const [transcript] = useSavedSwitch('cueline_interviewer_transcript', true);
@@ -56,7 +57,7 @@ export function MeetingWindow() {
         // Your own services have an id that says nothing, so look the name up
         const showModel = (id: string) => loadModels().then(all => setModel(all.find(m => m.id === id)?.name ?? readableName(id)));
         api.getModel().then(showModel).catch(() => { });
-        const showSettings = (s: LiveSettings) => { setClickThrough(s.clickThrough); setWatchesChat(!!s.chatArea); setAgent(agentOf(s.meetingType)); };
+        const showSettings = (s: LiveSettings) => { setClickThrough(s.clickThrough); setAuto(s.autoAnswer && s.autoCapture); setWatching(s.watching); setAgent(agentOf(s.meetingType)); };
         api.getLiveSettings().then(showSettings).catch(() => { });
         const offs = [
             api.onModelChanged(showModel),
@@ -98,6 +99,11 @@ export function MeetingWindow() {
         const r = await window.electronAPI.captureAndAnswer();
         if (r.error) throw new Error(r.error);
     });
+    const toggleAuto = async () => {
+        // It can't answer by itself while that is off
+        if (!auto) await window.electronAPI.setLiveSetting('autoAnswer', true);
+        await window.electronAPI.setLiveSetting('autoCapture', !auto);
+    };
     const change = (how: string) => run(() => window.electronAPI.changeAnswer(how));
     const recap = () => run(() => window.electronAPI.recap());
     const remind = () => run(async () => { tell({ type: 'asked', label: 'Remind me', question: 'What your documents say that has not come up yet' }); await window.electronAPI.remindMe(); });
@@ -168,7 +174,7 @@ export function MeetingWindow() {
         y: window.screenY + (box.current?.getBoundingClientRect().bottom ?? 0) + 8,
     });
 
-    const small = 'flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[12px] text-neutral-300 hover:bg-white/10';
+    const small = 'flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1 text-[12px] text-neutral-300 hover:bg-white/10';
     const filled = transcript || session.cards.length > 0 || busy;
     return (
         <div ref={box} data-theme="dark" className="mx-auto flex w-fit flex-col items-center gap-2 text-neutral-200">
@@ -180,14 +186,14 @@ export function MeetingWindow() {
             {voice.recording && <Note>Ask your question{voice.text ? `: ${voice.text}` : ''} … then press <span className="inline-block align-middle"><KeyCaps keys={keysFor('chat:answer')} /></span> again.</Note>}
 
             {open && state !== 'ended' && (
-                <div className={`drag-region flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-neutral-900/95 shadow-2xl ${transcript ? 'w-[860px]' : 'w-[600px]'}`}>
+                <div className={`drag-region flex flex-col overflow-hidden rounded-2xl border border-white/10 bg-neutral-900/95 shadow-2xl ${transcript ? 'w-[860px]' : 'w-[720px]'}`}>
                     <div className={`flex min-h-0 ${filled ? 'h-[clamp(280px,40vh,420px)]' : ''}`}>
                         {transcript && <ConversationPane lines={lines} />}
                         <div ref={answers} className="flex min-w-0 flex-1 flex-col">
                             {session.cards.length ? <AnswerView session={session} tell={tell as (e: Event) => void} /> : (
                                 <div className="no-drag px-4 py-3 text-[12.5px] text-neutral-500">
-                                    {busy ? <Waiting /> : <>{agent === 'work' ? 'Work meeting: answers come from your project notes and documents, not from your resume.' : <>Answers come here when someone asks a question. <button onClick={() => window.electronAPI.practiceStart().then(r => { if (!r.ok) setProblem(r.error || 'Could not start the practice.'); })} className="text-accent-primary underline">Try a practice interview</button></>}
-                                        {watchesChat === false && <span className="mt-1 block">Questions in the meeting chat too? <button onClick={() => window.electronAPI.pickChatArea()} className="text-accent-primary underline">Show Eagle where the chat is</button></span>}</>}
+                                    {busy ? <Waiting /> : <>{agent === 'work' ? 'Work meeting: answers come from your project notes and documents, not from your resume.' : <>Answers come here when the other person asks a question. For your own questions, use Type. <button onClick={() => window.electronAPI.practiceStart().then(r => { if (!r.ok) setProblem(r.error || 'Could not start the practice.'); })} className="text-accent-primary underline">Try a practice interview</button></>}
+                                        <span className="mt-1 block">{!auto ? 'Auto capture is off, so questions in the chat need Capture screen.' : watching ? `Watching ${watching} for questions in the chat. Keep the chat open.` : 'Looking for your Teams, Zoom, Meet, Webex or Slack window, to catch questions in the chat.'}</span></>}
                                 </div>
                             )}
                         </div>
@@ -198,7 +204,7 @@ export function MeetingWindow() {
                             {pictures.length > 0 && (
                                 <div className="mb-2 flex items-center gap-2">
                                     {pictures.map(p => (
-                                        <button key={p.path} type="button" aria-label="Remove this screenshot" title="Remove" onClick={() => setPictures(all => all.filter(x => x !== p))} className="group relative">
+                                        <button key={p.path} type="button" aria-label="Remove this screenshot" onClick={() => setPictures(all => all.filter(x => x !== p))} className="group relative">
                                             <img src={p.preview} alt="Screenshot" className="h-10 rounded border border-white/20" />
                                             <X size={14} className="absolute inset-0 m-auto opacity-0 group-hover:opacity-100 group-focus:opacity-100" />
                                         </button>
@@ -215,11 +221,12 @@ export function MeetingWindow() {
 
                     <footer className="no-drag flex items-center gap-1 px-3 py-2">
                         <button onClick={answerNow} className={`${small} bg-accent-primary/15 text-accent-primary`}><Zap size={12} />Answer now</button>
-                        <button onClick={shortAnswer} title="One or two sentences to say right now" className={small}>Short</button>
-                        <button onClick={capture} title={watchesChat ? 'Take a picture of the chat and answer it' : 'Take a picture of the screen and answer the question on it'} className={small}><Camera size={13} />{watchesChat ? 'Capture chat' : 'Capture screen'}</button>
-                        {agent === 'work' && <button onClick={remind} title="What your documents say that has not come up yet" className={small}><BellRing size={13} />Remind me</button>}
+                        <button onClick={shortAnswer} className={small}>Short</button>
+                        <button onClick={capture} className={small}><Camera size={13} />Capture screen</button>
+                        <button onClick={() => toggleAuto()} aria-pressed={auto} className={`${small} ${auto ? 'text-accent-primary' : ''}`}>{auto ? <Eye size={13} /> : <EyeOff size={13} />}Auto capture {auto ? 'on' : 'off'}</button>
+                        {agent === 'work' && <button onClick={remind} className={small}><BellRing size={13} />Remind me</button>}
                         <button onClick={() => setTyping(!typing)} aria-pressed={typing} className={small}><Keyboard size={13} />Type</button>
-                        <button onClick={e => window.electronAPI.toggleModelPicker(under(e))} title="Model for this meeting" className={`${small} ml-auto max-w-[150px]`}><span className="truncate">{model || 'Model'}</span><ChevronDown size={12} /></button>
+                        <button onClick={e => window.electronAPI.toggleModelPicker(under(e))} aria-label="Model for this meeting" className={`${small} ml-auto max-w-[150px]`}><span className="truncate">{model || 'Model'}</span><ChevronDown size={12} /></button>
                         <button aria-label="Meeting settings" onClick={e => window.electronAPI.toggleQuickSettings(under(e))} className={small}><SlidersHorizontal size={14} /></button>
                     </footer>
                 </div>

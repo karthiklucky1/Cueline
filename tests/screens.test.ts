@@ -133,3 +133,19 @@ test('echo of the speakers in the microphone disappears again', () => {
 test('the PDF has no marks for bold and code, and code stays as it is', () => {
     assert.equal(withoutMarks("It's **O(n)**.\n```python\nx = a**2 + b**2\n```\nTime is **O(n)**."), "It's O(n).\nx = a**2 + b**2\nTime is O(n).");
 });
+
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+
+test('no screen uses a hint or list that the system draws in a window of its own', () => {
+  // Those windows can't be kept out of a screen share
+  const files = (folder: string): string[] => readdirSync(folder).flatMap(name => {
+    const path = join(folder, name);
+    return statSync(path).isDirectory() ? files(path) : path.endsWith('.tsx') ? [path] : [];
+  });
+  for (const file of files('src')) {
+    const code = readFileSync(file, 'utf8');
+    assert.doesNotMatch(code, /<select\b|<datalist\b/, file);
+    assert.doesNotMatch(code, /<(button|div|span|a|p|img|input|section|li)\b[^>]*\stitle=/, file);
+  }
+});

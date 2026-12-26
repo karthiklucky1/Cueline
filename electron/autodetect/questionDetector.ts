@@ -108,6 +108,31 @@ export function isLikelyQuestion(turnText: string): boolean {
     return splitSentences(turnText).slice(-2).some(isQuestionSentence);
 }
 
+// A client or colleague says what they want, without asking.
+const REQUIREMENTS: RegExp[] = [
+    /\b(we|i|they|users?|customers?|clients?|the (team|client|customer|business|users?))( also| still| really| just)* (need|needs|want|wants|require|requires|expect|expects|would like|'d like)\b/,
+    /\b(we|i)'d (also |really )?like\b/,
+    /\b(it|this|that|there|the \w+( \w+)?) (should|must|has to|needs to|shouldn't|must not)\b/,
+    /\b(requirement|user story|acceptance criteria|ticket) (is|says|here)\b/,
+    /\b(please|let's|make sure( that)?|you (need|have) to|i need you to) (\w+ )?(add|build|change|check|create|fix|include|make|move|remove|replace|rename|send|set|show|support|update|use|write|handle|test|deploy)\b/,
+    /^(add|build|change|create|fix|include|move|remove|replace|rename|update|write|handle) (a|an|the|this|that|these|those|some|all|another)\b/,
+];
+// The same words about the meeting itself.
+const NOT_A_TASK = /\b(wrap up|drop off|jump (off|to)|another (call|meeting)|a (minute|second|moment|break)|be right back|move on|get started|reschedule|hear me|on mute|unmute|speak up|say (hi|thanks)|need to (go|leave|run|think)|thank|congratulat)/;
+
+/** "We need an export button here." Only the last sentences count, as with questions. */
+export function isRequirement(turnText: string): boolean {
+    return splitSentences(turnText).slice(-3).some(sentence => {
+        const said = stripLeadingFillers(sentence).join(' ');
+        return said.split(' ').length >= 4 && !NOT_A_TASK.test(said) && REQUIREMENTS.some(r => r.test(said));
+    });
+}
+
+const POINTING = /\b(this|these|here|see|look(ing|s)?|show(ing|s|n)?|screen|page|line \d+|button|you('re| are) doing)\b/;
+
+/** Whether the words only make sense together with what is on the screen. */
+export const pointsAtScreen = (text: string): boolean => POINTING.test(text.toLowerCase());
+
 /** "I put it in the chat" -> 'chat'; "take a look at my screen" -> 'screen'. Chat wins if both. */
 export function detectContentCue(text: string): ContentCue | null {
     const lower = text.toLowerCase();

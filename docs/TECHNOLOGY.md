@@ -40,7 +40,10 @@ Add a line here in the same change that adds or removes a technology.
 | Finding the right part of a document | Passages of about 900 characters ranked with BM25 (keyword match), on this computer ([DOCUMENTS.md](DOCUMENTS.md)) |
 | Answers that start sooner | Prompt caching: the service keeps what it already read ([ANSWERS.md](ANSWERS.md#getting-ready-before-the-meeting)) |
 | Noticing a question | Rules, no AI call (`electron/autodetect/questionDetector.ts`) |
-| Noticing a chat message | Counting changed pixels in a small picture ([CHAT_WATCHING.md](CHAT_WATCHING.md)) |
+| Finding the meeting | Window titles from Electron's `desktopCapturer`; it also takes the pictures of one window or the screen |
+| Noticing a chat message | Counting changed pixels in a small picture, block by block, without the parts that keep moving ([CHAT_WATCHING.md](CHAT_WATCHING.md)) |
+| Noticing a requirement | Rules, no AI call (`isRequirement`) |
+| Permissions | Electron's `systemPreferences`; the sound test plays a sentence with the browser's `speechSynthesis` ([PERMISSIONS.md](PERMISSIONS.md)) |
 | Putting misheard words right | Comparing them with the answer on screen ([SPEECH.md](SPEECH.md)) |
 
 ## Building and testing

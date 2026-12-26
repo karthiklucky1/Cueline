@@ -1,8 +1,7 @@
 // Live-call features for Eagle:
-//   - automatic answers (spoken questions, "in the chat" / "my screen" cues, new chat messages)
+//   - automatic answers (spoken questions and requirements, "in the chat" / "my screen" cues, new chat messages)
 //   - skipping repeated questions
 //   - overlay transparency, click-through and pop-up behaviour
-//   - the chat-area picker
 // Settings are saved in settings.json (electron/storage/settings.ts).
 
 import { MeetingType, agentOf, toMeetingType } from '../meeting/meetingTypes';
@@ -14,12 +13,12 @@ import { PRACTICE_QUESTIONS, stillAnswering } from './practiceQuestions';
 import { PracticeRecorder } from './practiceReport';
 import { appSettings } from '../storage/settings';
 import { AutoAnswerController, AutoTrigger, AutoSkip, TranscriptInput } from './AutoAnswerController';
-import { ChatArea, ChatAreaWatcher, captureDisplay } from './ChatAreaWatcher';
-import { CAPTURED, CHAT_CUE, CHAT_NEWS, SCREEN_CUE } from './chatPrompts';
-import { classifyQuestion, QuestionType } from './questionDetector';
+import { MeetingWatcher } from './MeetingWatcher';
+import { CAPTURED, CHAT_CUE, MEETING_NEWS, SCREEN_CUE, TASK, WHILE_SPEAKING } from './chatPrompts';
+import { classifyQuestion, pointsAtScreen, QuestionType } from './questionDetector';
 import { questionGuide, questionText } from '../answers/questionGuide';
 import { handle, tell } from '../ipc';
-import { pickArea } from '../windows/pickArea';
+import { captureDisplay } from '../windows/pictures';
 import { preview } from '../windows/screenshots';
 
 export interface LiveSettings {
@@ -28,16 +27,18 @@ export interface LiveSettings {
     autoPopup: boolean;
     overlayOpacity: number;
     clickThrough: boolean;
-    chatWatch: boolean;
-    chatArea: ChatArea | null;
+    /** Watch the meeting window for new messages, and look at the screen when something said is about it. */
+    autoCapture: boolean;
+    /** The meeting app that is being watched now. Only the watcher sets it. */
+    watching: string | null;
 }
 
 /** What LiveCallManager needs from the app; kept small to avoid importing main.ts. */
 export interface LiveCallHost {
     isMeetingActive(): boolean;
     runWhatToAnswer(question: string | undefined, imagePaths: string[] | undefined, hint: string | undefined, short?: boolean): Promise<string | null>;
-    /** Null when the pictures ask nothing of the user. `begin` runs just before the answer appears. */
-    answerIfAsked(question: string, imagePaths: string[], hint: string, begin: () => void): Promise<string | null>;
+    /** For something seen or heard. Null when it asks nothing of the user. `begin` runs just before the answer appears. */
+    answerIfAsked(question: string, imagePaths: string[], hint: string, heard: boolean, begin: () => void): Promise<string | null>;
     /** The last thing the other side said. */
     getLastQuestion(): string | null;
     getOverlayWindow(): BrowserWindow | null;
@@ -45,8 +46,8 @@ export interface LiveCallHost {
     /** Undetectable is on: Eagle's windows should stay out of screen shares. */
     isUndetectable(): boolean;
     setOverlayOpacity(opacity: number): void;
-    /** A picture of this area, or of the whole screen, without Eagle's own windows. Fails with words for the person. */
-    takePicture(area: ChatArea | null): Promise<string>;
+    /** A picture of the screen without Eagle's own windows. Fails with words for the person. */
+    takePicture(): Promise<string>;
     /** Stop the answer that is streaming now (a newer question takes over). */
     replaceAnswer?(): void;
     /** Rates for the practice report: what the speaker device runs at, and what the speech service was told. */
@@ -56,20 +57,16 @@ export interface LiveCallHost {
 export const MIN_OPACITY = 0.3;
 const OPACITY_STEP = 0.1;
 
-const HINTS: Record<AutoTrigger['kind'], string | undefined> = {
-    question: undefined,
-    chat: CHAT_CUE,
-    screen: SCREEN_CUE,
-};
 /** "I put it in the chat" right after an answer to that message needs no second answer. */
 const JUST_ANSWERED_MS = 15_000;
 /** Someone who scrolls through a long message is done by then. */
 const SAME_MESSAGE_MS = 60_000;
 const MOST_CHAT_PICTURES = 3;
+const BLIND = 'Eagle can\'t see the meeting window. Open Settings, Check Eagle, and turn on the screen permission.';
 
 export class LiveCallManager {
     private readonly controller: AutoAnswerController;
-    private readonly watcher: ChatAreaWatcher;
+    private readonly watcher: MeetingWatcher;
     private clickThrough = false;
     private lastChatAnswerAt = 0;
     /** The answer to the newest chat message, while it is being made. */
@@ -83,11 +80,16 @@ export class LiveCallManager {
     private myLastWordAt = 0;
 
     constructor(private readonly host: LiveCallHost) {
-        this.controller = new AutoAnswerController(t => void this.runTrigger(t), s => this.onSkip(s));
-        this.watcher = new ChatAreaWatcher(imagePath => void this.onChatChanged(imagePath));
+        this.controller = new AutoAnswerController(t => void this.runTrigger(t), s => this.onSkip(s), {
+            answersTasks: () => ['work', 'coding'].includes(this.getSettings().meetingType),
+        });
+        this.watcher = new MeetingWatcher({
+            onNew: picture => void this.onNewInMeeting(picture),
+            onApp: () => tell('liveSettings', this.getSettings()),
+            onBlind: () => tell('audioProblem', { source: 'Auto capture', message: BLIND }),
+        });
         const s = this.getSettings();
         this.controller.setEnabled(s.autoAnswer);
-        this.watcher.setArea(s.chatArea);
         this.host.setOverlayOpacity(s.overlayOpacity);
         this.registerIpc();
     }
@@ -103,8 +105,8 @@ export class LiveCallManager {
             autoPopup: sm.get('autoPopup') ?? true,
             overlayOpacity: typeof opacity === 'number' ? clampOpacity(opacity) : 1,
             clickThrough: this.clickThrough,
-            chatWatch: sm.get('chatWatch') ?? true,
-            chatArea: sm.get('chatArea') ?? null,
+            autoCapture: sm.get('autoCapture') ?? true,
+            watching: this.watcher?.watching ?? null,
         };
     }
 
@@ -117,6 +119,7 @@ export class LiveCallManager {
             case 'autoAnswer':
                 sm.set('autoAnswer', Boolean(value));
                 this.controller.setEnabled(Boolean(value));
+                this.syncWatcher();
                 break;
             case 'autoPopup':
                 sm.set('autoPopup', Boolean(value));
@@ -130,13 +133,8 @@ export class LiveCallManager {
             case 'clickThrough':
                 this.setClickThrough(Boolean(value));
                 break;
-            case 'chatWatch':
-                sm.set('chatWatch', Boolean(value));
-                this.syncWatcher();
-                break;
-            case 'chatArea':
-                sm.set('chatArea', (value as ChatArea | null) ?? null);
-                this.watcher.setArea((value as ChatArea | null) ?? null);
+            case 'autoCapture':
+                sm.set('autoCapture', Boolean(value));
                 this.syncWatcher();
                 break;
         }
@@ -273,54 +271,74 @@ export class LiveCallManager {
 
     private syncWatcher(): void {
         const s = this.getSettings();
-        const shouldRun = this.host.isMeetingActive() && s.chatWatch && s.autoAnswer && !!s.chatArea;
-        if (shouldRun && !this.watcher.isRunning()) this.watcher.start();
-        if (!shouldRun && this.watcher.isRunning()) this.watcher.stop();
+        const shouldRun = this.host.isMeetingActive() && s.autoAnswer && s.autoCapture;
+        if (shouldRun && !this.watcher.isRunning) this.watcher.start();
+        if (!shouldRun && this.watcher.isRunning) this.watcher.stop();
     }
 
     // ---------------------------------------------------------------- triggers
 
-    private async runTrigger(trigger: AutoTrigger): Promise<void> {
+    private async runTrigger({ kind, question }: AutoTrigger): Promise<void> {
         if (!this.host.isMeetingActive()) return;
-        if (trigger.kind === 'chat') {
-            // The chat watcher may have seen this message already
-            if (await this.readingChat || Date.now() - this.lastChatAnswerAt < JUST_ANSWERED_MS) return;
+        // The watcher may have seen this message already
+        if (kind === 'chat' && (await this.readingChat || Date.now() - this.lastChatAnswerAt < JUST_ANSWERED_MS)) return;
+
+        const { meetingType, autoCapture } = this.getSettings();
+        if (kind === 'task') {
+            const pictures = autoCapture ? await this.look(captureDisplay) : [];
+            const guide = [questionText(question), TASK, pictures.length && WHILE_SPEAKING].filter(Boolean).join('\n');
+            await this.host.answerIfAsked(question, pictures, guide, true, () => this.notify({ kind, question, imagePath: pictures[0] }));
+            return;
         }
+
         // A new question replaces the answer that may still be streaming
         this.host.replaceAnswer?.();
-        let imagePaths: string[] | undefined;
-        try {
-            if (trigger.kind === 'screen') {
-                const file = await captureDisplay();
-                if (file) imagePaths = [file];
-            } else if (trigger.kind === 'chat') {
-                // With a chat area picked, read just that area; otherwise the whole screen.
-                const file = this.getSettings().chatArea ? await this.watcher.captureNow() : await captureDisplay();
-                if (file) imagePaths = [file];
-                this.watcher.acknowledge();
-                this.lastChatAnswerAt = Date.now();
-            }
-        } catch (e) {
-            console.error('[LiveCall] Screen capture failed:', e);
+        let pictures: string[] = [];
+        let guide: string;
+        let qtype: QuestionType | undefined;
+        if (kind === 'question') {
+            qtype = classifyQuestion(question);
+            // "Why is this one red?" makes no sense without the screen. In an interview "this" is mostly the job.
+            if (autoCapture && agentOf(meetingType) === 'work' && pointsAtScreen(question)) pictures = await this.look(captureDisplay);
+            guide = [questionGuide(question, meetingType, qtype), pictures.length && WHILE_SPEAKING].filter(Boolean).join('\n');
+        } else {
+            pictures = await this.look(async () => (kind === 'chat' && await this.watcher.capture()) || captureDisplay());
+            guide = [questionText(question), kind === 'chat' ? CHAT_CUE : SCREEN_CUE].join('\n');
         }
-        const qtype = trigger.kind === 'question' ? classifyQuestion(trigger.question) : undefined;
+        if (kind === 'chat') {
+            this.watcher.acknowledge();
+            this.lastChatAnswerAt = Date.now();
+        }
         this.practiceRec?.answered(qtype);
-        this.notify({ kind: trigger.kind, question: trigger.question, imagePath: imagePaths?.[0], qtype });
-        const hint = trigger.kind === 'question' ? questionGuide(trigger.question, this.getSettings().meetingType, qtype) : HINTS[trigger.kind];
-        const answer = await this.host.runWhatToAnswer(trigger.question, imagePaths, hint);
+        this.notify({ kind, question, imagePath: pictures[0], qtype });
+        const answer = await this.host.runWhatToAnswer(question, pictures.length ? pictures : undefined, guide);
         this.practiceRec?.answerResult(!!answer);
     }
 
-    private async onChatChanged(imagePath: string): Promise<void> {
-        if (!this.host.isMeetingActive() || !this.getSettings().autoAnswer) return;
-        const question = 'New message in the chat';
-        const reading = this.host.answerIfAsked(question, this.withRecent(imagePath), CHAT_NEWS, () => {
+    /** A picture for something that was said. Without one there is still an answer to the words. */
+    private async look(take: () => Promise<string | null>): Promise<string[]> {
+        try {
+            const file = await take();
+            return file ? [file] : [];
+        } catch (error) {
+            console.error('[LiveCall] Screen capture failed:', error);
+            return [];
+        }
+    }
+
+    private async onNewInMeeting(imagePath: string): Promise<void> {
+        const question = 'New in the meeting window';
+        let asked = false;
+        const reading = this.host.answerIfAsked(question, this.withRecent(imagePath), MEETING_NEWS, false, () => {
+            asked = true;
             this.lastChatAnswerAt = Date.now();
             this.notify({ kind: 'chat', question, imagePath });
         });
         this.readingChat = reading;
         await reading;
-        if (this.readingChat === reading) this.readingChat = null;
+        if (this.readingChat !== reading) return; // a newer picture took over
+        this.readingChat = null;
+        this.watcher.judged(asked);
     }
 
     /** Scrolling through a long message gives several pictures of it, so the last ones go along. */
@@ -333,10 +351,9 @@ export class LiveCallManager {
     /** The Capture button or shortcut, for when nothing was noticed by itself. */
     async capture(): Promise<{ ok: boolean; error?: string }> {
         if (!this.host.isMeetingActive()) return { ok: false, error: 'Start a session first.' };
-        const { chatArea } = this.getSettings();
         let file: string;
         try {
-            file = await this.host.takePicture(chatArea);
+            file = await this.host.takePicture();
         } catch (error) {
             return { ok: false, error: error instanceof Error ? error.message : String(error) };
         }
@@ -345,8 +362,8 @@ export class LiveCallManager {
         this.controller.markAnsweredNow();
         this.host.replaceAnswer?.();
         this.host.showOverlayInactive();
-        this.broadcastTrigger({ kind: chatArea ? 'chat' : 'screen', question: 'Captured', imagePath: file });
-        const answer = await this.host.runWhatToAnswer(chatArea ? 'From the chat' : 'From the screen', this.withRecent(file), CAPTURED);
+        this.broadcastTrigger({ kind: 'screen', question: 'Captured', imagePath: file });
+        const answer = await this.host.runWhatToAnswer('From the screen', this.withRecent(file), CAPTURED);
         return { ok: !!answer };
     }
 
@@ -416,26 +433,17 @@ export class LiveCallManager {
         }
     }
 
-    // ---------------------------------------------------------------- chat area
-
-    async pickChatArea(): Promise<void> {
-        const area = await pickArea('chat', this.host.isUndetectable());
-        if (area) this.setSetting('chatArea', area);
-    }
-
     // ---------------------------------------------------------------- IPC
 
     private registerIpc(): void {
         handle('getLiveSettings', () => this.getSettings());
         handle('setLiveSetting', (name, value) => {
-            const allowed: (keyof LiveSettings)[] = ['meetingType', 'autoAnswer', 'autoPopup', 'overlayOpacity', 'clickThrough', 'chatWatch', 'chatArea'];
-            // Only the picker sets an area; the screen can only remove it
-            if (allowed.includes(name) && (name !== 'chatArea' || value === null)) this.setSetting(name, value as never);
+            const allowed: (keyof LiveSettings)[] = ['meetingType', 'autoAnswer', 'autoPopup', 'overlayOpacity', 'clickThrough', 'autoCapture'];
+            if (allowed.includes(name)) this.setSetting(name, value as never);
             return this.getSettings();
         });
         handle('shortAnswer', () => this.quickAnswer());
         handle('captureAndAnswer', () => this.capture());
-        handle('pickChatArea', () => this.pickChatArea());
         handle('practiceStart', () => this.startPractice());
         handle('practiceStop', () => this.stopPractice());
     }

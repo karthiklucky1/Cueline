@@ -1,6 +1,8 @@
 // What kind of meeting this is, and how answers should look in it.
 // Pure text (no Electron), so it's unit tested. See docs/MEETING_TYPES.md.
 
+import { SAME_PERSON } from '../answers/prompts';
+
 export const MEETING_TYPES = ['interview', 'coding', 'work', 'presentation', 'board'] as const;
 export type MeetingType = typeof MEETING_TYPES[number];
 
@@ -48,6 +50,8 @@ WHAT TO SAY
 - Take facts about the project, the product, the client and what was agreed from REFERENCE MATERIAL and TODAY'S MEETING. When they don't cover it, use general knowledge for how something works, but never guess about this project: say what you'd check, like "let me confirm that and get back to you today".
 - Never promise a date, a price, a scope or a result that isn't in the material or was said in the call. Offer to check it instead.
 - Don't sell the user. No years of experience, no strengths, no stories about earlier jobs, unless they ask.
+
+${SAME_PERSON}
 
 FORMAT
 - A question: two short paragraphs of three or four lines each. First the answer itself, enough to stop there. Then the reason, an example or what it means for them. A yes or no, or a quick fact, gets one or two sentences.

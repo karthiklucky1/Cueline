@@ -4,12 +4,13 @@
 // - If they keep talking after a short pause, it waits again and uses the full text.
 // - A new question is answered also while you are talking. Your own words arrive late (they are
 //   checked for echo first), so they say nothing about whether you heard the question.
+// - In a meeting at work, a requirement ("we need a filter here") fires like a question.
 // - "I put it in the chat" / "look at my screen" fire a screen-based answer.
 // - A rephrased question that was already answered is skipped.
 
-import { ContentCue, detectContentCue, isLikelyQuestion, isRepeatOf, lastSentences, questionPart, words } from './questionDetector';
+import { ContentCue, detectContentCue, isLikelyQuestion, isRequirement, isRepeatOf, lastSentences, questionPart, words } from './questionDetector';
 
-export type AutoTriggerKind = 'question' | ContentCue;
+export type AutoTriggerKind = 'question' | 'task' | ContentCue;
 
 export interface AutoTrigger {
     kind: AutoTriggerKind;
@@ -38,6 +39,8 @@ export interface AutoAnswerOptions {
     now?: () => number;
     setTimer?: (fn: () => void, ms: number) => unknown;
     clearTimer?: (handle: unknown) => void;
+    /** Whether "we need an export button here" gets an answer too. In an interview it's them talking about the job. */
+    answersTasks?: () => boolean;
 }
 
 const MAX_TURN_CHARS = 2000;
@@ -54,6 +57,7 @@ export class AutoAnswerController {
     private readonly quickPauseMs: number;
     private readonly repeatWindowMs: number;
     private readonly now: () => number;
+    private readonly answersTasks: () => boolean;
     private readonly setTimer: (fn: () => void, ms: number) => unknown;
     private readonly clearTimer: (handle: unknown) => void;
 
@@ -66,6 +70,7 @@ export class AutoAnswerController {
         this.pauseMs = options.pauseMs ?? 800;
         this.quickPauseMs = Math.min(options.quickPauseMs ?? 300, this.pauseMs);
         this.repeatWindowMs = options.repeatWindowMs ?? 10 * 60 * 1000;
+        this.answersTasks = options.answersTasks ?? (() => false);
         this.now = options.now ?? Date.now;
         this.setTimer = options.setTimer ?? ((fn, ms) => setTimeout(fn, ms));
         this.clearTimer = options.clearTimer ?? ((h) => clearTimeout(h as NodeJS.Timeout));
@@ -142,16 +147,18 @@ export class AutoAnswerController {
             return;
         }
 
-        if (!isLikelyQuestion(this.turnText)) return; // still explaining; keep listening
+        const kind = isLikelyQuestion(this.turnText) ? 'question' : this.answersTasks() && isRequirement(this.turnText) ? 'task' : null;
+        if (!kind) return; // still explaining; keep listening
 
-        const question = lastSentences(this.turnText, 2);
+        // A task often takes a few sentences to explain
+        const question = lastSentences(this.turnText, kind === 'task' ? 4 : 2);
         const previous = this.findRepeat(questionPart(question));
         if (previous) {
             this.turnText = '';
             this.onSkip({ question, previous });
             return;
         }
-        this.fire({ kind: 'question', question });
+        this.fire({ kind, question });
     }
 
     private fire(trigger: AutoTrigger): void {

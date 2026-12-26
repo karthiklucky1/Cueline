@@ -18,10 +18,14 @@ Code: `electron/answers`. This part is our own; no Natively code is left in it.
    the same between questions, so the AI provider can reuse them and start sooner.
 2. The user's documents: all of them next to the resume when they are short enough and the service keeps them, else the
    parts that match the question. See [DOCUMENTS.md](DOCUMENTS.md).
-3. The last six answers, so the new one is consistent and tells no story twice.
-4. The last 12 turns of the conversation. At least 6 are from the other side when
-   they said that much.
-5. The question to answer now.
+3. What was said earlier in this meeting: all of it up to 8,000 characters. After that, the user's own answers and the
+   parts that match the question (`meetingSoFar` in `memory/meetingSearch.ts`).
+4. The last six answers, and how the last four began, so that the new one opens differently.
+5. The last three minutes of the conversation, at most 24 turns, half of them from the other side if they said that much.
+6. The question to answer now, with a picture when the screen matters ([CHAT_WATCHING.md](CHAT_WATCHING.md)).
+
+What the user really said ("Me") counts more than what Eagle suggested. `SAME_PERSON` in `prompts.ts` asks every agent to
+stay with it, to pick up earlier threads, and not to tell a story twice.
 
 ## Getting ready before the meeting
 
@@ -78,13 +82,26 @@ background has no fitting story, the answer says so instead of inventing one.
 
 The tone is relaxed: like telling a teammate about it, still polite, no slang. The first version sounded too
 professional in a real practice run, so the prompt now lists the resume phrases to avoid ("my approach is", "I'm
-comfortable with") and shows three pairs of stiff and natural answers. The examples have made-up facts, and the prompt
+comfortable with") and shows a full example answer and two pairs of stiff and natural ones. The examples have made-up facts, and the prompt
 says they are only for the sound.
 
 Length: two paragraphs of about four lines each. The first one is a full answer by itself, the second goes deeper into
 the same question. Every sentence has to belong to the question and come from the resume or documents; when there is
 little to go on, the answer explains instead of inventing. "Tell me about yourself" walks through the jobs and what was
 built there, without a line on why the job appeals. The Short button still gives one or two sentences.
+
+### Where the ideas come from
+
+On 2026-12-26 we read public guides and what similar products say about themselves, took the ideas, and wrote our own
+words. No prompt of another product was copied or looked up.
+
+| Idea | Source | In our prompt |
+| --- | --- | --- |
+| Say why a rule exists | [Anthropic](https://platform.claude.com/en/docs/build-with-claude/prompt-engineering/claude-prompting-best-practices) | The user reads aloud with a second or two to look, so the first words are the answer |
+| A few different examples, in tags | Anthropic, [Google](https://ai.google.dev/gemini-api/docs/prompting-strategies.md.txt) | One full answer in the right length, two short pairs |
+| Vary the openings, and set the length per kind of question | [OpenAI](https://developers.openai.com/api/docs/guides/voice-prompting.md) | The AI sees how its last answers began |
+| Early what was at stake, then mostly decisions and actions, then the outcome; "I" and "we" kept apart | [InterviewPal](https://www.interviewpal.com/blog/what-makes-a-good-interview-answer) | "First, what to say" |
+| One story that fits best, by kind of question | [InterviewAce](https://dev.to/interviewace/how-ai-interview-copilots-are-changing-job-search-in-2026-1ik8), [LockedIn AI](https://www.lockedinai.com/blog/ai-copilot-for-interviews-how-it-works) | One thing told properly beats three that are named |
 
 Judge a change by reading answers
 aloud from a practice run with a real key; the tests can't tell how an answer sounds.
