@@ -28,7 +28,7 @@ export interface LiveRequest {
 }
 
 const EARLIER_ANSWERS = 6;
-const EARLIER_LENGTH = 300;
+const EARLIER_LENGTH = 500;
 
 /** An empty reply is an error, never an answer. */
 export function requireText(text: string): string {

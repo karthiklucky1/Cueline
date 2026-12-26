@@ -18,6 +18,7 @@ import { meetings } from '../storage/meetings';
 import { appSettings } from '../storage/settings';
 import type { Windows } from '../windows/Windows';
 import { Answers } from './Answers';
+import { fixReadAloud } from './readAloud';
 import { MeetingSaver } from './saveMeeting';
 import { Talk } from './Talk';
 
@@ -160,8 +161,9 @@ export class Meeting {
         return speech;
     }
 
-    private heard(speaker: Side, { text, isFinal: final }: Heard): void {
+    private heard(speaker: Side, { text: words, isFinal: final }: Heard): void {
         if (!this.active) return;
+        const text = speaker === 'user' && final ? fixReadAloud(words, this.talk.allAnswers.slice(-3)) : words;
         this.talk.hear(speaker, text, final, Date.now());
         this.live.onTranscript({ speaker, text, final });
         tell('transcript', { speaker, text, final });

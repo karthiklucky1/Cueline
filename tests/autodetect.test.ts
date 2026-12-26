@@ -238,7 +238,7 @@ test('practice: the next question waits while you talk, but not forever', () => 
     assert.equal(stillAnswering(10_000, 5000, 11_000), true);
     assert.equal(stillAnswering(10_000, 5000, 13_500), false);
     assert.equal(stillAnswering(0, 5000, 5000), false);
-    assert.equal(stillAnswering(70_000, 5000, 70_500), false);
+    assert.equal(stillAnswering(110_000, 5000, 110_500), false);
 });
 
 test('practice script: each question is detected with the type it expects', () => {

@@ -8,7 +8,7 @@ import path from 'path';
 import { speechTerms } from './speechTerms';
 import { experienceYears, summarizeJD, summarizeResume, JDSummary, ResumeSummary } from './profileText';
 
-const MAX_RESUME_CHARS = 12000;
+const MAX_RESUME_CHARS = 30_000;
 const MAX_JD_CHARS = 6000;
 
 interface StoredDoc {

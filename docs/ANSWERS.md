@@ -44,7 +44,7 @@ Code: `electron/answers`. This part is our own; no Natively code is left in it.
 ## Notes and practice
 
 - Notes get the saved resume too, only to put right a name or number that was clearly misheard.
-- In practice mode the next question waits until you have been quiet for 3 seconds, up to a minute extra.
+- In practice mode the next question waits until you have been quiet for 3 seconds, up to 100 seconds extra.
 
 ## How interview answers should sound
 
@@ -56,6 +56,11 @@ The tone is relaxed: like telling a teammate about it, still polite, no slang. T
 professional in a real practice run, so the prompt now lists the resume phrases to avoid ("my approach is", "I'm
 comfortable with") and shows three pairs of stiff and natural answers. The examples have made-up facts, and the prompt
 says they are only for the sound.
+
+Length: two paragraphs of about four lines each. The first one is a full answer by itself, the second goes deeper into
+the same question. Every sentence has to belong to the question and come from the resume or documents; when there is
+little to go on, the answer explains instead of inventing. "Tell me about yourself" walks through the jobs and what was
+built there, without a line on why the job appeals. The Short button still gives one or two sentences.
 
 Judge a change by reading answers
 aloud from a practice run with a real key; the tests can't tell how an answer sounds.
