@@ -7,6 +7,12 @@ import type { AiRequest, Words } from './request';
 const SERVER = 'http://127.0.0.1:11434';
 const ADDRESS = `${SERVER}/api/tags`;
 const START_MS = 30_000;
+/**
+ * How much a model reads at once, in tokens. Ollama's own default is 4096 on most computers, and it
+ * silently drops what doesn't fit, such as the resume. Only two sizes: a change reloads the model.
+ */
+const ROOM = [16_384, 32_768];
+const roomFor = (chars: number) => ROOM.find(tokens => chars / 3 + 2000 < tokens) ?? ROOM[ROOM.length - 1];
 
 let ours: ChildProcess | null = null;
 
@@ -59,6 +65,7 @@ export async function* askOllama({ model, system, message, pictures }: AiRequest
         method: 'POST',
         body: JSON.stringify({
             model, stream: true,
+            options: { num_ctx: roomFor(system.length + message.length) },
             messages: [
                 ...(system ? [{ role: 'system', content: system }] : []),
                 { role: 'user', content: message, ...(pictures.length ? { images: pictures.map(p => p.base64) } : {}) },

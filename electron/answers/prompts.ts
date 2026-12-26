@@ -65,6 +65,9 @@ BY QUESTION TYPE
 
 Read it once in your head as if you were saying it to a friend. Change whatever sounds like a resume, an email or a presentation. Output only the words to say.`;
 
+/** Goes last in the message. Smaller models forget the length and the tone by the time they reach the question. */
+export const LIVE_REMINDER = `BEFORE YOU WRITE: two paragraphs of 55 to 70 words, or what the question type asks for. Relaxed, the way people talk, in the first person, exactly on this question. Facts about the user only from their background above. Only the words to say.`;
+
 const JOBS: Record<Task, string> = {
     live: LIVE,
 

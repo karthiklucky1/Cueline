@@ -2,7 +2,7 @@
 // screen can say what went wrong. Pure code: the AI and the user's background come in from outside.
 
 import { MeetingType, SHORT_ANSWER_RULE, meetingPrompt } from '../meeting/meetingTypes';
-import { Task, taskPrompt } from './prompts';
+import { LIVE_REMINDER, Task, taskPrompt } from './prompts';
 
 export interface AnswerAI {
     streamChat(message: string, imagePaths?: string[], context?: string, systemPrompt?: string): AsyncGenerator<string, void, unknown>;
@@ -56,7 +56,7 @@ export class AnswerWriter {
             earlier.length ? `EARLIER ANSWERS (stay consistent, don't repeat them word for word):\n${earlier.join('\n')}` : '',
             `CONVERSATION:\n${request.conversation}`,
             request.guide,
-            request.short ? SHORT_ANSWER_RULE : '',
+            request.short ? SHORT_ANSWER_RULE : request.meetingType === 'interview' ? LIVE_REMINDER : '',
         );
         const system = joinParts(meetingPrompt(request.meetingType) ?? taskPrompt('live'), this.background.profile());
         return this.ai.streamChat(message, request.imagePaths, undefined, system);

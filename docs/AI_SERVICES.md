@@ -23,6 +23,27 @@ Code: `electron/ai`. Everything that asks an AI for text goes through `AI.ts`.
 - When an answer breaks off halfway, Eagle shows the error and does not start again with another service.
 - When your account doesn't have a model, Eagle uses the closest one it does have.
 
+## The same prompt for every AI
+
+Every service gets the same instructions, resume, documents and question. The wording is not tuned per AI. What differs
+is how each one is set up:
+
+| Service | Setting | Why |
+| --- | --- | --- |
+| Claude 5 | effort `low` | It always thinks first; low starts soonest |
+| OpenAI, models that think | `reasoning_effort: low`, left out if the model refuses it | The default is `medium` |
+| GPT Instant | nothing | It answers at once |
+| Gemini 3, except Flash-Lite | thinking level `LOW` | The default is `medium` or `high` |
+| Groq | low or no thinking | |
+| Ollama | room for 16,384 tokens, or 32,768 | Its default is 4,096 on most computers, and it drops the resume without a word |
+| Your own service | instructions always go along | With only `{{USER_MESSAGE}}` they used to be left out |
+
+Interview answers also get a short reminder of length and tone at the very end, because smaller models forget the long
+instructions. Only Claude also gets a length limit (16,000 tokens), far above any answer.
+
+Checked in code and in the services' documentation on 2026-12-26. The practice runs so far used one real key; the others have not been compared.
+Smaller models (Flash-Lite, Haiku, Groq, Ollama) will probably follow tone and length less well.
+
 ## When a service retires a model
 
 Change its name in `CLOUD` in `models.ts`, and add the old name to `REPLACED`, so saved choices move along.

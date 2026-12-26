@@ -22,7 +22,7 @@ export interface CloudClient {
 
 export function connect(service: CloudService, key: string): CloudClient {
     switch (service) {
-        case 'openai': { const raw = new OpenAI({ apiKey: key, ...PATIENCE }); return { raw, ask: r => askOpenAi(raw, r) }; }
+        case 'openai': { const raw = new OpenAI({ apiKey: key, ...PATIENCE }); return { raw, ask: r => askChatGpt(raw, r) }; }
         case 'groq': { const raw = new OpenAI({ apiKey: key, baseURL: GROQ_ADDRESS, ...PATIENCE }); return { raw, ask: r => askGroq(raw, r) }; }
         case 'claude': { const raw = new Anthropic({ apiKey: key, ...PATIENCE }); return { raw, ask: r => askClaude(raw, r) }; }
         case 'gemini': { const raw = new GoogleGenAI({ apiKey: key }); return { raw, ask: r => askGemini(raw, r) }; }
@@ -40,6 +40,22 @@ export async function* askOpenAi(client: any, { model, system, message, pictures
     for await (const part of parts) {
         const text = part.choices?.[0]?.delta?.content;
         if (text) yield text;
+    }
+}
+
+/** Models that think first take "medium" unless told otherwise, which is slow in a live meeting. */
+export async function* askChatGpt(client: any, request: AiRequest): Words {
+    const thinks = /^(gpt-([5-9]|\d\d)|o\d)/.test(request.model) && !/chat|pro/.test(request.model);
+    if (!thinks) return yield* askOpenAi(client, request);
+    let started = false;
+    try {
+        for await (const words of askOpenAi(client, request, { reasoning_effort: 'low' })) {
+            started = true;
+            yield words;
+        }
+    } catch (error: any) {
+        if (started || error?.status !== 400 || !/reasoning/i.test(`${error.param} ${error.message}`)) throw error;
+        yield* askOpenAi(client, request); // this model has other levels
     }
 }
 
@@ -73,11 +89,17 @@ export async function* askClaude(client: any, { model, system, message, pictures
     }
 }
 
+/** Gemini 3 thinks at "medium" or "high" by itself, except Flash-Lite, which hardly thinks. */
+const thinksLong = (model: string) => /^(models\/)?gemini-3/.test(model) && !/flash-lite/.test(model);
+
 export async function* askGemini(client: any, { model, system, message, pictures }: AiRequest): Words {
     const parts = await client.models.generateContentStream({
         model,
         contents: [{ role: 'user', parts: [{ text: message }, ...pictures.map(p => ({ inlineData: { mimeType: p.type, data: p.base64 } }))] }],
-        ...(system ? { config: { systemInstruction: system } } : {}),
+        config: {
+            ...(system ? { systemInstruction: system } : {}),
+            ...(thinksLong(model) ? { thinkingConfig: { thinkingLevel: 'LOW' } } : {}),
+        },
     });
     for await (const part of parts) if (part.text) yield part.text;
 }
