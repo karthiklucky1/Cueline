@@ -41,6 +41,9 @@ jobs:
     env:
       PUBLISH: ${{ startsWith(github.ref, 'refs/tags/v') && 'always' || 'never' }}
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      # On CI electron-builder links files into the app instead of copying them. The database module is
+      # fetched again for the second chip and then changed inside the first app too.
+      USE_HARD_LINKS: 'false'
     steps:
       - uses: actions/checkout@v4
 
