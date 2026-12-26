@@ -1,16 +1,16 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { AI } from '../electron/ai/AI';
-import { askClaude, warmClaude } from '../electron/ai/cloud';
+import { askChatGpt, askClaude, askGemini, warmChatGpt, warmClaude, warmGemini } from '../electron/ai/cloud';
 import { EarlyStart } from '../electron/session/EarlyStart';
 import { forTimeField, interviewText } from '../src/home/meetingText';
 
 const AT = '2026-12-28T15:00:00.000Z';
 const minutes = (n: number) => Date.parse(AT) + n * 60_000;
 
-async function warmed(now: number, interviewAt: string | null | undefined, inMeeting = false): Promise<number> {
+async function warmed(now: number, startsAt: string | null | undefined, inMeeting = false): Promise<number> {
   let times = 0;
-  await new EarlyStart({ inMeeting: () => inMeeting, interviewAt: () => interviewAt, warm: async () => { times++; return true; }, now: () => now }).check();
+  await new EarlyStart({ inMeeting: () => inMeeting, startsAt: () => startsAt, warm: async () => { times++; return true; }, now: () => now }).check();
   return times;
 }
 
@@ -29,7 +29,7 @@ test('without a time only a running meeting counts', async () => {
 });
 
 test('a service that fails to get ready does not stop anything', async () => {
-  await new EarlyStart({ inMeeting: () => true, interviewAt: () => null, warm: async () => { throw new Error('offline'); } }).check();
+  await new EarlyStart({ inMeeting: () => true, startsAt: () => null, warm: async () => { throw new Error('offline'); } }).check();
 });
 
 test('Claude gets ready with exactly what the real question will send, and writes nothing', async () => {
@@ -48,13 +48,32 @@ test('Claude gets ready with exactly what the real question will send, and write
   assert.equal(sent.length, 2, 'too short to be kept');
 });
 
+test('ChatGPT and Gemini get the same start early as with the real question', async () => {
+  const system = 'x'.repeat(5000);
+  const sent: any[] = [];
+  const stream = async (body: any) => { sent.push(body); return (async function* () {})(); };
+  const gpt = { chat: { completions: { create: stream } } };
+  await warmChatGpt(gpt, 'gpt-6.3-astra', system);
+  for await (const _ of askChatGpt(gpt, { model: 'gpt-6.3-astra', system, message: 'Why?', pictures: [] })) ;
+  assert.deepEqual(sent[0].messages, [sent[1].messages[0]]);
+  assert.equal(sent[0].reasoning_effort, sent[1].reasoning_effort);
+  assert.ok(sent[0].max_completion_tokens <= 16);
+
+  const gemini = { models: { generateContent: stream, generateContentStream: stream } };
+  await warmGemini(gemini, 'gemini-3.8-flash', system);
+  for await (const _ of askGemini(gemini, { model: 'gemini-3.8-flash', system, message: 'Why?', pictures: [] })) ;
+  const { maxOutputTokens, ...early } = sent[2].config;
+  assert.equal(maxOutputTokens, 1);
+  assert.deepEqual(early, sent[3].config);
+});
+
 function aiWith({ groqFirst = false, model = 'claude-sonnet-5-6' } = {}) {
   const warm: [string, string][] = [];
   const asked: string[] = [];
   const ai = new AI(
     { key: s => `${s}-key`, ownServices: () => [], language: () => 'Telugu', groqFirst: () => groqFirst },
     {
-      connect: service => ({ raw: null, ask: async function* (r) { asked.push(r.system); yield 'ok'; }, ...(service === 'claude' && { warm: async (m: string, s: string) => { warm.push([m, s]); } }) }),
+      connect: service => ({ raw: null, ask: async function* (r) { asked.push(r.system); yield 'ok'; }, ...(service !== 'groq' && { warm: async (m: string, s: string) => { warm.push([m, s]); } }) }),
       listModels: async () => [], readPicture: async () => ({ type: '', base64: '' }),
       askOllama: async function* () { yield 'local'; }, askOwnService: async () => 'own',
     });
@@ -68,7 +87,8 @@ test('only the service that will answer gets the resume early', async () => {
   for await (const _ of ai.streamChat('Why?', [], undefined, 'Rules and resume')) ;
   assert.deepEqual(warm, [['claude-sonnet-5-6', asked[0]]]);
 
-  for (const other of [aiWith({ groqFirst: true }), aiWith({ model: 'gemini-3.8-flash' }), aiWith({ model: 'ollama-llama3' })]) {
+  for (const other of [aiWith({ groqFirst: true }), aiWith({ model: 'openai/gpt-oss-120b' }), aiWith({ model: 'ollama-llama3' })]) {
+    assert.equal(other.ai.readsAhead, false);
     assert.equal(await other.ai.warm('Rules and resume'), false);
     assert.deepEqual(other.warm, []);
   }

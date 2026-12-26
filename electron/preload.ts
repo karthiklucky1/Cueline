@@ -8,7 +8,7 @@ import type { Api, Calls, News } from './api';
 const CALLS: Record<keyof Calls, true> = {
     startMeeting: true, endMeeting: true, pauseListening: true, resumeListening: true, recentMeetings: true,
     findMeeting: true, renameMeeting: true, editNotes: true, deleteMeeting: true, askPast: true,
-    answerNow: true, shortAnswer: true, captureAndAnswer: true, changeAnswer: true, recap: true, suggestQuestions: true,
+    answerNow: true, shortAnswer: true, captureAndAnswer: true, changeAnswer: true, recap: true, suggestQuestions: true, remindMe: true,
     askEagle: true, startOver: true, finishMyWords: true, getLiveSettings: true, setLiveSetting: true,
     pickChatArea: true, chatAreaPicked: true, practiceStart: true, practiceStop: true, savedKeys: true,
     saveAiKey: true, testAiKey: true, listAiModels: true, setExtraModel: true, getModel: true, setModel: true,
@@ -20,7 +20,7 @@ const CALLS: Record<keyof Calls, true> = {
     microphones: true, speakers: true, startMicrophoneTest: true, stopMicrophoneTest: true,
     profileStatus: true, profileDetails: true, profileUse: true, profileAddFile: true, profileAddText: true,
     profileRemove: true, documentsList: true, documentsAdd: true, documentsEnable: true,
-    documentsRemove: true, prepResearch: true, prepApprove: true, getInterviewTime: true, setInterviewTime: true, calendarConnected: true,
+    documentsRemove: true, prepResearch: true, prepApprove: true, documentsAddText: true, documentText: true, profileText: true, getBrief: true, makeBrief: true, getMeetingInfo: true, setMeetingInfo: true, getMeetingTime: true, setMeetingTime: true, calendarConnected: true,
     calendarConnect: true, calendarDisconnect: true, upcomingEvents: true, getUndetectable: true, setUndetectable: true,
     stealthInfo: true, hideWhenSharing: true, stealthTest: true,
     shareLearnBegin: true, shareLearnFinish: true, shareForget: true, showMeetingWindow: true,
@@ -33,7 +33,7 @@ const CALLS: Record<keyof Calls, true> = {
 const NEWS: Record<keyof News, true> = {
     answer: true, pastAnswer: true, autoAnswer: true, autoSkip: true, transcript: true, audioProblem: true,
     listening: true, sessionReset: true, screenshot: true, practice: true, liveSettings: true,
-    shareState: true, meetingsUpdated: true, interviewTimeChanged: true, modelChanged: true, fastAnswersChanged: true,
+    shareState: true, meetingsUpdated: true, meetingTimeChanged: true, modelChanged: true, fastAnswersChanged: true,
     undetectableChanged: true, themeChanged: true, shortcutsChanged: true,
     microphoneLevel: true, update: true,
 };

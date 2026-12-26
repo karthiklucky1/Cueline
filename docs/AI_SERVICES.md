@@ -41,7 +41,8 @@ is how each one is set up:
 Interview answers also get a short reminder of length and tone at the very end, because smaller models forget the long
 instructions. Only Claude also gets a length limit (16,000 tokens), far above any answer.
 
-Claude also reads the instructions and resume ahead of the interview, see [ANSWERS.md](ANSWERS.md#getting-ready-before-the-interview).
+Claude, ChatGPT and Gemini also read the instructions and documents ahead of the meeting, see
+[ANSWERS.md](ANSWERS.md#getting-ready-before-the-meeting).
 
 Checked in code and in the services' documentation on 2026-12-26. The practice runs so far used one real key; the others have not been compared.
 Smaller models (Flash-Lite, Haiku, Groq, Ollama) will probably follow tone and length less well.

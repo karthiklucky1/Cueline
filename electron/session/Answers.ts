@@ -6,7 +6,7 @@ import type { AnswerNews, Question } from '../api';
 import { describeAiError } from '../answers/aiErrors';
 import { conversationText } from '../answers/conversation';
 import { questionGuide } from '../answers/questionGuide';
-import { AnswerWriter, requireText, type AnswerAI, type Background } from '../answers/writer';
+import { AnswerWriter, requireText, type AnswerAI, type Background, NO_MATERIAL } from '../answers/writer';
 import { earlierInMeeting } from '../memory/meetingSearch';
 import type { MeetingType } from '../meeting/meetingTypes';
 import type { MeetingUse } from '../storage/MeetingStore';
@@ -41,6 +41,7 @@ const TYPED_MS = 100_000;
 const CHANGE_MS = 60_000;
 const OVERVIEW_MS = 120_000;
 const DOUBLE_PRESS_MS = 3000;
+const REMIND_TURNS = 300;
 const RECENT_ANSWERS = 3;
 const RECENT_CHARS = 2000;
 /** What the AI says instead of an answer when nothing was asked. */
@@ -109,6 +110,13 @@ export class Answers {
 
     async recap(): Promise<void> { await this.about('recap', 'recap', { type: 'followup', question: 'Recap' }); }
     async questions(): Promise<void> { await this.about('ask', 'questions', { type: 'followup_questions', question: 'What can I ask?' }); }
+
+    /** What the person's documents say that hasn't come up in the whole meeting so far. */
+    async remind(): Promise<void> {
+        const said = conversationText(this.talk().since(0), REMIND_TURNS);
+        const now = `Now it is ${new Date(this.now()).toDateString()}.`;
+        await this.run('remind', () => this.writer.fromMaterial('remind', `${now}\n\nSAID SO FAR:\n${said || 'Nothing yet.'}`), { type: 'followup', question: 'Remind me' });
+    }
 
     /** A question the person typed or said to Eagle. */
     async ask({ text, pictures, instructions }: Question): Promise<void> {
@@ -199,7 +207,7 @@ export class Answers {
         } catch (error) {
             if (!wanted()) return null;
             console.error(`[Answers] No ${kind}:`, error);
-            const problem = describeAiError(error);
+            const problem = error instanceof Error && error.message === NO_MATERIAL ? NO_MATERIAL : describeAiError(error);
             this.parts.tell({ type: 'problem', text: problem });
             if (kind === 'answer') this.parts.failed?.(problem);
             return null;

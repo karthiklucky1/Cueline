@@ -62,7 +62,7 @@ function setUp(answer: (asked: Asked) => AsyncIterable<string> = async function*
     const talk = new Talk(now);
     const answers = new Answers(() => talk, {
         ai, tell: n => news.push(n), failed: p => failed.push(p), now: () => now, meetingType: () => 'interview',
-        background: { profile: () => 'RESUME: Asha', documents: () => '' },
+        background: { profile: () => 'RESUME: Asha', documents: () => '', wholeDocuments: () => '', allDocuments: () => 'REFERENCE MATERIAL: launch on 4 May' },
     });
     return { talk, answers, asked, news, failed, pass: (ms: number) => { now += ms; return now; }, now: () => now };
 }
@@ -122,6 +122,16 @@ test('ending the meeting drops a chat answer, and a failure is shown', async () 
     const broken = setUp(async function* () { throw new Error('offline'); });
     assert.equal(await broken.answers.live({ question: 'chat', pictures: ['/c.png'], quiet: { begin: () => {} } }), null);
     assert.equal(broken.news[0].type, 'problem');
+});
+
+test('"Remind me" compares the documents with everything said, not only the last minutes', async () => {
+    const { talk, answers, asked, news, pass, now } = setUp();
+    for (let i = 1; i <= 30; i++) { talk.hear(i % 2 ? 'interviewer' : 'user', `point ${i}`, true, now()); pass(60_000); }
+    await answers.remind();
+    assert.match(asked[0].message, /launch on 4 May/);
+    assert.match(asked[0].message, /point 1\n[^]*point 30/);
+    assert.match(asked[0].system!, /what they are forgetting/);
+    assert.deepEqual(news.at(-1), { type: 'finished', kind: 'remind', text: 'Say this.' });
 });
 
 test('a double press gives one answer; later the same question can be asked again', async () => {

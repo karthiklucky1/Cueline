@@ -5,17 +5,18 @@ import { KeyCaps } from '../keys/KeyCaps';
 import { useKeys } from '../keys/useKeys';
 import { Switch } from '../ui/Switch';
 import type { SettingsPage } from '../settings/Settings';
+import { AgentPicker, useAgent } from './AgentPicker';
 import { AskPast } from './AskPast';
+import { Brief } from './Brief';
 import { exportPdf } from './exportPdf';
-import { InterviewTime, useInterviewTime } from './InterviewTime';
+import { MeetingTime } from './MeetingTime';
+import { Material } from './Material';
 import { MeetingPage } from './MeetingPage';
 import { MeetingSearch } from './MeetingSearch';
-import { byDay, clock, interviewText, nextEvent } from './meetingText';
+import { byDay, clock, nextEvent } from './meetingText';
 import { startMeeting, startPractice, type EventToJoin } from './startMeeting';
 
 type Row = Pick<Meeting, 'id' | 'title' | 'date' | 'duration' | 'summary'>;
-/** Remembers that the person didn't want to give an interview time here. Settings still asks. */
-const NOT_NOW = 'interviewTimeNotNow';
 type CalendarEvent = Awaited<ReturnType<Window['electronAPI']['upcomingEvents']>>[number];
 
 // The main process gives a meeting this title until its notes are written
@@ -31,8 +32,7 @@ export function Home({ onSettings }: { onSettings: (page?: SettingsPage) => void
     const [asking, setAsking] = useState('');
     const [busy, setBusy] = useState('');
     const [problem, setProblem] = useState('');
-    const [askTime, setAskTime] = useState(false);
-    const interview = interviewText(useInterviewTime());
+    const [agent, pickAgent] = useAgent();
     const { keysFor, pressed } = useKeys();
 
     const loadRows = useCallback(() => {
@@ -47,7 +47,6 @@ export function Home({ onSettings }: { onSettings: (page?: SettingsPage) => void
         const api = window.electronAPI;
         loadRows();
         api.getUndetectable().then(setHidden).catch(() => { });
-        api.profileStatus().then(s => setAskTime(s.hasProfile && !localStorage.getItem(NOT_NOW))).catch(() => { });
         loadEvents();
         const everyMinute = setInterval(loadEvents, 60_000);
         const offRows = api.onMeetingsUpdated(loadRows);
@@ -69,7 +68,10 @@ export function Home({ onSettings }: { onSettings: (page?: SettingsPage) => void
         setProblem('');
         try { await work(); } catch (e: any) { setProblem(e?.message || 'That did not work.'); } finally { setBusy(''); }
     };
-    const start = (event?: EventToJoin) => run('start', () => startMeeting(event));
+    const start = (event?: EventToJoin) => run('start', async () => {
+        const title = agent === 'work' && !event && (await window.electronAPI.getMeetingInfo()).title;
+        await startMeeting(title ? { title } : event);
+    });
     const show = (id: string) => run('open', async () => {
         const meeting = await window.electronAPI.findMeeting(id);
         if (!meeting) throw new Error('That meeting is not there any more.');
@@ -100,6 +102,7 @@ export function Home({ onSettings }: { onSettings: (page?: SettingsPage) => void
             {open ? <div className="min-h-0 flex-1"><MeetingPage key={open.id} meeting={open} /></div> : (
                 <div className="flex-1 overflow-y-auto">
                     <div className="mx-auto max-w-3xl px-8 py-8">
+                        <AgentPicker agent={agent} onPick={picked => run('agent', () => pickAgent(picked))} />
                         <div className="flex items-center gap-4">
                             <button onClick={() => start()} disabled={busy === 'start'} className="flex items-center gap-2 rounded-xl bg-accent-primary px-6 py-3 text-base font-semibold text-black hover:brightness-110 disabled:opacity-60">
                                 {busy === 'start' ? <Loader2 size={17} className="animate-spin" /> : <Play size={17} fill="currentColor" />} Start Eagle
@@ -122,12 +125,12 @@ export function Home({ onSettings }: { onSettings: (page?: SettingsPage) => void
                             </button>
                         </div>
 
-                        {(interview || askTime) && <div className="mt-3"><InterviewTime busy={busy === 'start'} onTrain={() => run('start', startPractice)} onLater={() => { localStorage.setItem(NOT_NOW, '1'); setAskTime(false); }} /></div>}
+                        {agent && <div className="mt-3"><MeetingTime key={agent} agent={agent} busy={busy === 'start'} onTrain={agent === 'interview' ? () => run('start', startPractice) : undefined} /></div>}
 
-                        <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 px-1 text-xs text-text-tertiary">
-                            <button onClick={() => onSettings('you')} className="hover:text-text-primary">Add your resume, job description or prep notes</button>
-                            <span className="flex items-center gap-2"><KeyCaps keys={keysFor('general:toggle-visibility')} /> shows or hides Eagle</span>
-                        </div>
+                        {agent === 'work' && <Brief />}
+                        {agent && <Material key={agent} agent={agent} onOpen={() => onSettings(agent === 'work' ? 'work' : 'you')} />}
+
+                        <p className="mt-3 flex items-center gap-2 px-1 text-xs text-text-tertiary"><KeyCaps keys={keysFor('general:toggle-visibility')} /> shows or hides Eagle</p>
 
                         {byDay(rows).map(({ day, meetings }) => (
                             <section key={day} className="mt-8">

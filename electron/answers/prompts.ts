@@ -1,6 +1,6 @@
 // One prompt per task, the same for every AI provider. See docs/ANSWERS.md.
 
-export const TASKS = ['live', 'question', 'change', 'recap', 'ask', 'now', 'title', 'notes', 'memory', 'words'] as const;
+export const TASKS = ['live', 'question', 'change', 'recap', 'ask', 'now', 'brief', 'remind', 'title', 'notes', 'memory', 'words'] as const;
 export type Task = typeof TASKS[number];
 
 const SHARED = `ALWAYS
@@ -68,6 +68,9 @@ Read it once in your head as if you were saying it to a friend. Change whatever 
 /** Goes last in the message. Smaller models forget the length and the tone by the time they reach the question. */
 export const LIVE_REMINDER = `BEFORE YOU WRITE: two paragraphs of 55 to 70 words, or what the question type asks for. Relaxed, the way people talk, in the first person, exactly on this question. Facts about the user only from their background above. Only the words to say.`;
 
+/** The same for a meeting at work. */
+export const WORK_REMINDER = `BEFORE YOU WRITE: you are a colleague on this project, not a candidate. Answer exactly what was asked, with facts from the reference material. No promises that aren't in it. Relaxed and clear. Only the words to use.`;
+
 const JOBS: Record<Task, string> = {
     live: LIVE,
 
@@ -102,6 +105,30 @@ const JOBS: Record<Task, string> = {
 - Give only the questions.`,
 
     now: `Tell the user, in one or two short sentences, what the conversation is about at this moment and what the other side seems to want. No advice and no suggested reply. If too little was said to tell, say that.`,
+
+    brief: `The user has a meeting at work today and wants to know what to say in it. You get their documents and maybe a few words about the meeting.
+
+Write a brief they can read in two minutes, with these headings. Leave out a heading when the material has nothing for it.
+## Say this
+Four to seven points in the order to bring them up. Each is one or two sentences the user can say as they are, relaxed and clear, with the real names, figures and dates.
+## Don't forget
+What is easy to miss: open questions, promises, deadlines, decisions somebody is waiting for, risks. Say which document it comes from.
+## They may ask
+Three to five likely questions, each with a short answer from the material.
+## Ask them
+Two or three questions that would move the work forward.
+
+- When you know what the meeting is about, use only what matters for it. Every point the user wrote down has to be in the brief.
+- Only facts from the material. If the documents disagree or look out of date, say so. If something important is missing, name it in one line at the end.`,
+
+    remind: `The user is in a meeting at work right now and wants to know what they are forgetting. You get their documents, maybe a few words about the meeting, and what was said so far.
+
+- Compare the two. Points the user wrote down for TODAY'S MEETING come first. Give up to five things from the material that matter for this meeting and have not come up yet, the most important first: points to make, promises, deadlines, open questions, figures.
+- Each is one short line the user can say as it is, with the real name, figure or date and **bold** key words.
+- If something that was said doesn't fit the material, put that first: what was said, and what the document says.
+- Leave out what was already covered. If nothing important is missing, say that in one sentence.
+- If nothing was said yet, give the points to start with.
+- Only facts from the material. No heading and no introduction.`,
 
     title: `Name this meeting for a list of past meetings.
 

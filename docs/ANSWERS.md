@@ -14,30 +14,37 @@ Code: `electron/answers`. This part is our own; no Natively code is left in it.
 
 ## What a live answer gets
 
-1. The format of the meeting type, then the resume and job description. These stay
+1. The format of the meeting type, then the resume and job description, or the details of the work meeting. These stay
    the same between questions, so the AI provider can reuse them and start sooner.
-2. Matching parts of the user's documents.
+2. The user's documents: all of them next to the resume when they are short enough and the service keeps them, else the
+   parts that match the question. See [DOCUMENTS.md](DOCUMENTS.md).
 3. The last six answers, so the new one is consistent and tells no story twice.
 4. The last 12 turns of the conversation. At least 6 are from the other side when
    they said that much.
 5. The question to answer now.
 
-## Getting ready before the interview
+## Getting ready before the meeting
 
-Home and Settings > You and your documents ask when the interview is. The answer is optional and stays in
-`settings.json` (`interviewAt`). Once it is known, the same card says "You can train before your interview" and
+Each agent asks on Home when the interview or meeting is. The answer is optional and stays in `settings.json`
+(`interviewAt`, `workMeetingAt`). For an interview the card then says "You can train before your interview", and
 "Train now" starts a practice interview.
 
-Claude keeps the instructions, resume and job description for five minutes after each request, so the second answer
-already starts sooner than the first. To help the first one too, `electron/session/EarlyStart.ts` sends them ahead with a
-request that writes nothing (`max_tokens: 0`), every four minutes:
+`electron/session/EarlyStart.ts` sends the instructions, the resume or meeting details, and the documents to the AI
+service ahead of the first question, every four minutes:
 
-- from 10 minutes before the interview time until 15 minutes after it, if Eagle is open;
-- during every meeting, so a long silence doesn't undo it.
+- from 10 minutes before the time until 15 minutes after it, if Eagle is open and that agent is picked;
+- during every meeting, so it also works when no time was given, and a long silence doesn't undo it.
 
-Each of these costs a little, on the user's own Claude key. The documents are not sent ahead, because their parts are
-picked per question. Other services: OpenAI and Gemini keep repeated instructions by themselves. OpenAI can also be
-warmed up, but only through its Responses API, which Eagle doesn't use. How much time this saves has not been measured yet.
+| Service | How | What to expect |
+| --- | --- | --- |
+| Claude | A request that writes nothing (`max_tokens: 0`), with a mark on what to keep | Kept for five minutes after each use |
+| ChatGPT | The instructions alone, at most 16 tokens written back | Kept by OpenAI itself, five minutes or longer depending on the model |
+| Gemini | The instructions with a one-token reply | Google calls it best effort: it may keep them, with no promise. Needs about 4,096 tokens (2,048 for 2.5); Flash-Lite isn't in Google's list |
+| Groq, Ollama, your own service | Not sent ahead | The same answers, without the head start |
+
+Each of these requests costs a little on the user's own key. **How many seconds this saves has not been measured**, as
+that needs a real key. Sources, read on 2026-12-26: [OpenAI](https://developers.openai.com/api/docs/guides/prompt-caching),
+[Gemini](https://ai.google.dev/gemini-api/docs/caching).
 
 ## Good to know
 

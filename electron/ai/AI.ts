@@ -56,12 +56,18 @@ export class AI implements AnswerAI {
 
     /** Lets the picked service read the instructions ahead of the first question. False when it can't. */
     async warm(system: string): Promise<boolean> {
-        const service = serviceOf(this.picked);
-        if (!service || (this.settings.groqFirst() && this.settings.key('groq'))) return false;
-        const client = this.client(service);
+        const client = this.earlyReader();
         if (!client?.warm) return false;
         await client.warm(this.standIns.get(this.picked) ?? this.picked, this.inLanguage(system));
         return true;
+    }
+
+    /** True when long instructions cost little time, because the service keeps them between questions. */
+    get readsAhead(): boolean { return !!this.earlyReader()?.warm; }
+
+    private earlyReader(): CloudClient | null {
+        const service = serviceOf(this.picked);
+        return service && !(this.settings.groqFirst() && this.settings.key('groq')) ? this.client(service) : null;
     }
 
     private inLanguage(system: string): string {

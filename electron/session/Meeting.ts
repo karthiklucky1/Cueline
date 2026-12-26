@@ -5,12 +5,11 @@ import { AI } from '../ai/AI';
 import type { MeetingStart } from '../api';
 import { MeetingSound, type Side } from '../audio/MeetingSound';
 import { record } from '../audio/recorder';
-import { savedBackground } from '../answers/background';
+import { expectedWords, pickedAgent, savedBackground } from '../answers/background';
 import { liveInstructions } from '../answers/writer';
 import { LiveCallManager } from '../autodetect/LiveCallManager';
 import { handle, tell } from '../ipc';
-import { toMeetingType } from '../meeting/meetingTypes';
-import { ProfileStore } from '../profile/ProfileStore';
+import { toAgent, toMeetingType } from '../meeting/meetingTypes';
 import { createSpeech, type Heard, type SpeechListener } from '../speech';
 import { StealthManager } from '../stealth/StealthManager';
 import { speechChoice } from '../storage/speechChoice';
@@ -27,6 +26,7 @@ import { Talk } from './Talk';
 
 /** The microphone notices a pause after 700 ms. Wait a little longer in case the person goes on. */
 const MY_PAUSE_MS = 200;
+const TIME_OF = { interview: 'interviewAt', work: 'workMeetingAt' } as const;
 const PROBLEM_EVERY_MS = 3000;
 
 export class Meeting {
@@ -41,8 +41,11 @@ export class Meeting {
     private readonly stealth: StealthManager;
     private readonly early = new EarlyStart({
         inMeeting: () => this.active,
-        interviewAt: () => appSettings().get('interviewAt'),
-        warm: () => this.ai.warm(liveInstructions(toMeetingType(appSettings().get('meetingType')), savedBackground)),
+        startsAt: () => appSettings().get(TIME_OF[pickedAgent()]),
+        warm: () => {
+            savedBackground.documents(''); // builds the search index, so the first question doesn't wait for it
+            return this.ai.warm(liveInstructions(toMeetingType(appSettings().get('meetingType')), savedBackground, this.ai.readsAhead));
+        },
     });
     private readonly sound = new MeetingSound({
         record,
@@ -100,15 +103,17 @@ export class Meeting {
         });
         handle('changeAnswer', how => this.answers.change(String(how)));
         handle('recap', () => this.answers.recap());
+        handle('remindMe', () => this.answers.remind());
         handle('suggestQuestions', () => this.answers.questions());
         handle('askEagle', question => this.answers.ask(question));
-        handle('getInterviewTime', () => appSettings().get('interviewAt') ?? null);
-        handle('setInterviewTime', at => {
+        handle('getMeetingTime', agent => appSettings().get(TIME_OF[toAgent(agent)]) ?? null);
+        handle('setMeetingTime', (typedAgent, at) => {
+            const agent = toAgent(typedAgent);
             const time = at === null ? null : Date.parse(at);
             if (time !== null && !(time > Date.now())) return { success: false, error: 'Pick a time that is still to come.' };
             const saved = time === null ? null : new Date(time).toISOString();
-            appSettings().set('interviewAt', saved);
-            tell('interviewTimeChanged', saved);
+            appSettings().set(TIME_OF[agent], saved);
+            tell('meetingTimeChanged', { agent, at: saved });
             void this.early.check();
             return { success: true };
         });
@@ -177,7 +182,7 @@ export class Meeting {
         const saved = savedKeys();
         const speech = createSpeech(speechChoice(saved.get('sttProvider')), {
             pauseMs: side === 'user' ? MY_PAUSE_MS : 0,
-            terms: () => ProfileStore.getInstance().getKeyterms(),
+            terms: () => expectedWords(),
         });
         speech.setRecognitionLanguage(saved.get('sttLanguage'));
         return speech;

@@ -7,8 +7,8 @@ Eagle has no server of its own and no analytics. Your data stays on your compute
 | What | Where to | When |
 | --- | --- | --- |
 | Meeting sound, and names from your resume and job description so that they are heard right | The speech service you chose | During a meeting |
-| The conversation, your resume, job description, matching parts of your documents, and screenshots. With a chat area picked: a picture of it after each change | The AI service you chose. If it fails, another cloud service you gave a key for | For answers, notes and questions about past meetings |
-| Your resume and job description | Claude, if you picked it | Also ahead of the first question: when a meeting starts, and from 10 minutes before the interview time you gave |
+| The conversation, your resume, job description, your documents (all of them, or the matching parts when they are long), and screenshots. In work meetings your own words about the meeting instead of the resume and job description. With a chat area picked: a picture of it after each change | The AI service you chose. If it fails, another cloud service you gave a key for | For answers, notes and questions about past meetings |
+| Your resume and job description, or your words about the work meeting, and your documents | Claude, ChatGPT or Gemini, the one you picked | Also ahead of the first question: when a meeting starts, and from 10 minutes before the time you gave |
 | Your topic and prep notes | An AI service that searches the web | When you start research in prep mode |
 | App version and system type | GitHub | When Eagle looks for updates |
 | Your sign-in | Google | Only if you link Google Calendar |
@@ -19,7 +19,7 @@ goes to your speech service.
 
 ## What is stored
 
-Meetings, transcripts, documents, settings and keys are stored in the app's folder on your computer. Keys are encrypted
+Meetings, transcripts, documents, pasted texts, settings and keys are stored in the app's folder on your computer. Keys are encrypted
 with your system's key store when it has one. Eagle doesn't save the sound. More: [docs/STORAGE.md](docs/STORAGE.md).
 
 You can delete a meeting in the app. To delete everything, delete the app's folder.

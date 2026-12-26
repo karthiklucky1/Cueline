@@ -42,6 +42,7 @@ const Row: React.FC<{ icon: React.ReactNode; label: string; active?: boolean; ch
 const MEETING_TYPES: Array<{ id: LiveSettings['meetingType']; label: string; hint: string }> = [
     { id: 'interview', label: 'Interview', hint: 'Two short paragraphs in your own voice' },
     { id: 'coding', label: 'Coding', hint: 'Approach, full code, complexity, edge cases' },
+    { id: 'work', label: 'Work meeting', hint: 'Like a colleague on the project, from your work documents, without your resume' },
     { id: 'presentation', label: 'Presenting', hint: 'One-line answer, a few points, a way back to your talk' },
     { id: 'board', label: 'Board', hint: 'Bottom line, why, risk, next step' },
 ];

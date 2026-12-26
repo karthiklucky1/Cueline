@@ -7,10 +7,12 @@ import { CalendarPage } from './CalendarPage';
 import { General } from './General';
 import { Keys } from './Keys';
 import { Sound } from './Sound';
+import { WorkPage } from './WorkPage';
 
 const PAGES = {
     general: ['General', General],
-    you: ['You and your documents', AboutYou],
+    you: ['Interviews', AboutYou],
+    work: ['Work meetings', WorkPage],
     ai: ['AI services', AiServices],
     sound: ['Sound and speech', Sound],
     keys: ['Shortcuts', Keys],

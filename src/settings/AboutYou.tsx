@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { InterviewTime } from '../home/InterviewTime';
+import { MeetingTime } from '../home/MeetingTime';
 import { startPractice } from '../home/startMeeting';
-import DocumentsSection from './DocumentsSection';
-import PasteTextPanel from './PasteTextPanel';
+import { TextViewer } from '../ui/TextViewer';
+import { Documents } from './Documents';
+import { PasteText } from './PasteText';
 import { Button, Confirm, Group, Problem, Row, SwitchRow, useLoaded } from './parts';
 
 /** Resume, job description and other documents that answers are based on. */
@@ -27,9 +28,10 @@ export function AboutYou() {
             <Source kind="resume" name="Resume" file={profile?.resumeSource} found={resume} onChanged={reload} />
             <Source kind="jd" name="Job description" file={profile?.jdSource} found={job} onChanged={reload} />
         </Group>
-        <InterviewTime onTrain={() => { setProblem(''); startPractice().catch(e => setProblem(e?.message || 'Could not start the practice.')); }} />
+        <MeetingTime agent="interview" onTrain={() => { setProblem(''); startPractice().catch(e => setProblem(e?.message || 'Could not start the practice.')); }} />
         <Problem>{problem}</Problem>
-        <DocumentsSection />
+        <div className="h-8" />
+        <Documents agent="interview" />
     </>;
 }
 
@@ -37,6 +39,8 @@ interface SourceProps { kind: 'resume' | 'jd'; name: string; file?: string; foun
 
 function Source({ kind, name, file, found, onChanged }: SourceProps) {
     const [busy, setBusy] = useState(false);
+    const [pasting, setPasting] = useState(false);
+    const [text, setText] = useState('');
     const [problem, setProblem] = useState('');
 
     const pick = async () => {
@@ -49,13 +53,16 @@ function Source({ kind, name, file, found, onChanged }: SourceProps) {
     };
 
     return (
-        <div className="pb-3">
+        <div>
             <Row name={name} note={file ? <><b className="font-medium">{file}</b>{found && <div className="mt-0.5">{found}</div>}</> : 'A PDF, Word or text file'}>
                 {file && <Confirm ask="Remove" sure={`Remove ${name.toLowerCase()}?`} onYes={async () => { await window.electronAPI.profileRemove(kind); onChanged(); }} />}
+                {file && <Button onClick={() => window.electronAPI.profileText(kind).then(setText)}>View</Button>}
+                <Button onClick={() => setPasting(true)} disabled={pasting}>Paste text</Button>
                 <Button onClick={pick} disabled={busy}>{busy ? 'Reading…' : file ? 'Replace' : 'Add file'}</Button>
             </Row>
             <Problem>{problem}</Problem>
-            <PasteTextPanel kind={kind} current={file} onSaved={onChanged} />
+            {pasting && <PasteText hint={`Paste your ${name.toLowerCase()} here`} save={(title, text) => window.electronAPI.profileAddText(kind, title, text)} onDone={saved => { setPasting(false); if (saved) onChanged(); }} />}
+            {text && <TextViewer title={file ?? name} text={text} onClose={() => setText('')} />}
         </div>
     );
 }

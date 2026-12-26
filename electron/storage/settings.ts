@@ -5,12 +5,22 @@ import type { ChatArea } from '../autodetect/ChatAreaWatcher';
 import type { MeetingType } from '../meeting/meetingTypes';
 import { isRecord, readJson, replaceFile } from './files';
 
+/** What the user typed about their next work meeting. Every field may be empty. */
+export interface MeetingInfo { title: string; topic: string; points: string }
+export interface Brief { title: string; text: string; at: string }
+
 export interface AppSettings {
     isUndetectable?: boolean;
-    /** interview, coding, presentation or board; see electron/meeting/meetingTypes.ts */
+    /** Also says which agent is picked; see electron/meeting/meetingTypes.ts */
     meetingType?: MeetingType;
+    /** With the time it was typed, so that yesterday's meeting doesn't get into today's answers. */
+    meetingInfo?: MeetingInfo & { at: string };
+    /** What to say in the next work meeting. */
+    brief?: Brief;
     /** When the interview starts, as an ISO time. */
     interviewAt?: string | null;
+    /** When the next work meeting is, the same way. */
+    workMeetingAt?: string | null;
     autoAnswer?: boolean;
     autoPopup?: boolean;
     overlayOpacity?: number;

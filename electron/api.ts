@@ -10,10 +10,12 @@ import type { PracticeSummary } from './autodetect/practiceReport';
 import type { CalendarEvent } from './calendar/events';
 import type { LanguageOption } from './config/languages';
 import type { DocumentInfo } from './documents/DocumentStore';
+import type { Agent } from './meeting/meetingTypes';
 import type { Shortcut } from './shortcuts/shortcutList';
 import type { SpeechProvider } from './speech';
 import type { ShareSignature } from './stealth/shareSignals';
 import type { StealthVariant } from './stealth/StealthManager';
+import type { Brief, MeetingInfo } from './storage/settings';
 import type { StoredKeys } from './storage/keys';
 import type { Meeting, Notes } from './storage/MeetingStore';
 
@@ -96,6 +98,8 @@ export interface Calls {
     changeAnswer(how: string): void;
     recap(): void;
     suggestQuestions(): void;
+    /** What the documents say that hasn't come up in this meeting. */
+    remindMe(): void;
     askEagle(question: Question): void;
     startOver(): void;
     /** Asks the speech service for the last words of the person's own voice. */
@@ -153,17 +157,27 @@ export interface Calls {
     profileUse(on: boolean): Done;
     profileAddFile(kind: 'resume' | 'jd'): Done & { cancelled?: boolean };
     profileAddText(kind: 'resume' | 'jd', title: string, text: string): Done;
+    profileText(kind: 'resume' | 'jd'): string;
     profileRemove(kind: 'resume' | 'jd'): Done;
     documentsList(): DocumentInfo[];
-    documentsAdd(): Done;
+    /** For one of the two agents on the home screen. */
+    documentsAdd(agent: Agent): Done;
+    documentsAddText(title: string, text: string, agent: Agent): Done;
+    documentText(id: string): string;
     documentsEnable(id: string, enabled: boolean): Done;
     documentsRemove(id: string): Done;
-    prepResearch(topic: string): Done;
+    prepResearch(topic: string, agent: Agent): Done;
     prepApprove(id: string, text: string): Done;
+    /** What to say in the next work meeting, from the documents of the work agent. */
+    getBrief(): Brief | null;
+    /** Forgotten after a day and a half. */
+    getMeetingInfo(): MeetingInfo;
+    setMeetingInfo(info: MeetingInfo): void;
+    makeBrief(info: MeetingInfo): Done & { brief?: Brief };
 
     // The interview time the person typed in, as an ISO time
-    getInterviewTime(): string | null;
-    setInterviewTime(at: string | null): Done;
+    getMeetingTime(agent: Agent): string | null;
+    setMeetingTime(agent: Agent, at: string | null): Done;
 
     // Calendar
     calendarConnected(): boolean;
@@ -233,7 +247,7 @@ export interface News {
     liveSettings: LiveSettings;
     shareState: { sharing: boolean; reason: string };
     meetingsUpdated: void;
-    interviewTimeChanged: string | null;
+    meetingTimeChanged: { agent: Agent; at: string | null };
     modelChanged: string;
     fastAnswersChanged: boolean;
     undetectableChanged: boolean;

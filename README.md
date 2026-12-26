@@ -12,6 +12,9 @@ stories. Built for macOS (Intel and Apple Silicon) and Windows.
 
 ## What it does today
 
+- **Two agents:** Interview answers as a candidate, from your resume. Work meeting helps in client calls, sales and
+  other meetings, from your project documents ([docs/MEETING_TYPES.md](docs/MEETING_TYPES.md)).
+- **Ready before it starts:** give the time, and the AI reads everything a few minutes before
 - Live transcription of the other side (system audio) and your mic, kept apart
 - **Auto-answer:** when the interviewer pauses after a question, an answer
   appears on its own. If they keep talking, it waits. A new
@@ -26,7 +29,7 @@ stories. Built for macOS (Intel and Apple Silicon) and Windows.
   provider you choose (Gemini, OpenAI, Claude, Groq or a local Ollama model)
 - Your resume and job description added to every answer: upload a PDF, Word or
   text file, or paste the text with a title. Stored only on your computer
-  (Settings → Profile Intelligence)
+  (Settings > Interviews)
 - Answers from your own documents ([docs/DOCUMENTS.md](docs/DOCUMENTS.md)) and web research you approve before a
   meeting ([docs/PREP.md](docs/PREP.md))
 - Overlay hidden from screen sharing, with adjustable see-through, a
@@ -39,7 +42,7 @@ Open quick settings (the gear on the overlay) and find **Live call**.
 | Control | What it does | Shortcut (Mac / Windows) |
 | --- | --- | --- |
 | Auto-answer | Answer questions without pressing anything | ⌘⌥A / Ctrl+Alt+A |
-| Meeting type | Interview, coding, presenting or board: changes how answers look ([more](docs/MEETING_TYPES.md)) | |
+| Meeting type | Interview, coding, work meeting, presenting or board: changes how answers look ([more](docs/MEETING_TYPES.md)) | |
 | Short answer | One or two sentences on the last question | ⌘⌥S / Ctrl+Alt+S |
 | Pop up for answers | Show the overlay for a new answer without taking focus | |
 | See-through | Make the overlay more or less transparent | ⌘⌥↓ / ⌘⌥↑ (Ctrl+Alt+↓/↑) |
@@ -112,4 +115,5 @@ GNU Affero General Public License v3.0. See [LICENSE](LICENSE) and
 [NOTICE.md](NOTICE.md). How Natively's code was replaced:
 [docs/OWN_CODE_PLAN.md](docs/OWN_CODE_PLAN.md).
 
-How the app works inside: [docs/APP_SHELL.md](docs/APP_SHELL.md).
+How the app works inside: [docs/APP_SHELL.md](docs/APP_SHELL.md). What it is built with:
+[docs/TECHNOLOGY.md](docs/TECHNOLOGY.md). What is tested and what to try by hand: [docs/TESTING.md](docs/TESTING.md).

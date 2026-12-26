@@ -16,7 +16,7 @@ const CACHE_FROM_CHARS = 3000;
 
 export interface CloudClient {
     ask: Ask;
-    /** Lets the service read the instructions before the first question. Only Claude can. */
+    /** Lets the service read the instructions before the first question, and keep them for a few minutes. */
     warm?(model: string, system: string): Promise<void>;
     /** The library's own client, for web research. */
     raw: any;
@@ -24,10 +24,10 @@ export interface CloudClient {
 
 export function connect(service: CloudService, key: string): CloudClient {
     switch (service) {
-        case 'openai': { const raw = new OpenAI({ apiKey: key, ...PATIENCE }); return { raw, ask: r => askChatGpt(raw, r) }; }
+        case 'openai': { const raw = new OpenAI({ apiKey: key, ...PATIENCE }); return { raw, ask: r => askChatGpt(raw, r), warm: (model, system) => warmChatGpt(raw, model, system) }; }
         case 'groq': { const raw = new OpenAI({ apiKey: key, baseURL: GROQ_ADDRESS, ...PATIENCE }); return { raw, ask: r => askGroq(raw, r) }; }
         case 'claude': { const raw = new Anthropic({ apiKey: key, ...PATIENCE }); return { raw, ask: r => askClaude(raw, r), warm: (model, system) => warmClaude(raw, model, system) }; }
-        case 'gemini': { const raw = new GoogleGenAI({ apiKey: key }); return { raw, ask: r => askGemini(raw, r) }; }
+        case 'gemini': { const raw = new GoogleGenAI({ apiKey: key }); return { raw, ask: r => askGemini(raw, r), warm: (model, system) => warmGemini(raw, model, system) }; }
     }
 }
 
@@ -45,10 +45,23 @@ export async function* askOpenAi(client: any, { model, system, message, pictures
     }
 }
 
+const chatGptThinks = (model: string) => /^(gpt-([5-9]|\d\d)|o\d)/.test(model) && !/chat|pro/.test(model);
+
+/**
+ * OpenAI keeps the start of a request by itself, up to the end of the instructions. So these go alone,
+ * and hardly anything is written back.
+ */
+export async function warmChatGpt(client: any, model: string, system: string): Promise<void> {
+    if (system.length < CACHE_FROM_CHARS) return;
+    await client.chat.completions.create({
+        model, max_completion_tokens: 16, ...(chatGptThinks(model) ? { reasoning_effort: 'low' } : {}),
+        messages: [{ role: 'system', content: system }],
+    });
+}
+
 /** Models that think first take "medium" unless told otherwise, which is slow in a live meeting. */
 export async function* askChatGpt(client: any, request: AiRequest): Words {
-    const thinks = /^(gpt-([5-9]|\d\d)|o\d)/.test(request.model) && !/chat|pro/.test(request.model);
-    if (!thinks) return yield* askOpenAi(client, request);
+    if (!chatGptThinks(request.model)) return yield* askOpenAi(client, request);
     let started = false;
     try {
         for await (const words of askOpenAi(client, request, { reasoning_effort: 'low' })) {
@@ -103,14 +116,25 @@ export async function* askClaude(client: any, { model, system, message, pictures
 /** Gemini 3 thinks at "medium" or "high" by itself, except Flash-Lite, which hardly thinks. */
 const thinksLong = (model: string) => /^(models\/)?gemini-3/.test(model) && !/flash-lite/.test(model);
 
+const geminiSetup = (model: string, system: string) => ({
+    ...(system ? { systemInstruction: system } : {}),
+    ...(thinksLong(model) ? { thinkingConfig: { thinkingLevel: 'LOW' } } : {}),
+});
+
+/** Gemini may keep the start of a request, but doesn't promise it. */
+export async function warmGemini(client: any, model: string, system: string): Promise<void> {
+    if (system.length < CACHE_FROM_CHARS) return;
+    await client.models.generateContent({
+        model, contents: [{ role: 'user', parts: [{ text: 'Get ready.' }] }],
+        config: { ...geminiSetup(model, system), maxOutputTokens: 1 },
+    });
+}
+
 export async function* askGemini(client: any, { model, system, message, pictures }: AiRequest): Words {
     const parts = await client.models.generateContentStream({
         model,
         contents: [{ role: 'user', parts: [{ text: message }, ...pictures.map(p => ({ inlineData: { mimeType: p.type, data: p.base64 } }))] }],
-        config: {
-            ...(system ? { systemInstruction: system } : {}),
-            ...(thinksLong(model) ? { thinkingConfig: { thinkingLevel: 'LOW' } } : {}),
-        },
+        config: geminiSetup(model, system),
     });
     for await (const part of parts) if (part.text) yield part.text;
 }

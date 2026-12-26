@@ -5,7 +5,7 @@
 //   - the chat-area picker
 // Settings are saved in settings.json (electron/storage/settings.ts).
 
-import { MeetingType, toMeetingType } from '../meeting/meetingTypes';
+import { MeetingType, agentOf, toMeetingType } from '../meeting/meetingTypes';
 import { app, type BrowserWindow } from 'electron';
 import path from 'path';
 import { spawn, ChildProcess } from 'child_process';
@@ -171,6 +171,8 @@ export class LiveCallManager {
             return { ok: false, error: 'Click Start Eagle first, then start the practice.' };
         }
         this.stopPractice();
+        // The questions are interview questions, so the work agent can't answer them well
+        if (agentOf(this.getSettings().meetingType) === 'work') this.setSetting('meetingType', 'interview');
         const run = ++this.practiceRun;
         const rec = new PracticeRecorder();
         this.practiceRec = rec;

@@ -135,6 +135,10 @@ export class ProfileStore {
         return !!this.data.resume;
     }
 
+    textOf(kind: 'resume' | 'jd'): string {
+        return this.data[kind]?.text ?? '';
+    }
+
     getStatus(): { hasProfile: boolean; profileMode: boolean; name?: string; role?: string; totalExperienceYears?: number } {
         const r = this.data.resume ? summarizeResume(this.data.resume.text) : null;
         return { hasProfile: !!this.data.resume, profileMode: this.data.mode, name: r?.name, role: r?.role, totalExperienceYears: r?.experienceYears };

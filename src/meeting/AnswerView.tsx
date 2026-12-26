@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { CopyButton, Markdown } from '../ui/Markdown';
 import { shown, wholeText, type Event, type Session } from './session';
 
-const HEADINGS: Record<string, string> = { shorten: 'Shorter', recap: 'So far', questions: 'You could ask', change: 'Changed' };
+const HEADINGS: Record<string, string> = { shorten: 'Shorter', recap: 'So far', remind: "Don't forget", questions: 'You could ask', change: 'Changed' };
 
 export function Waiting() {
     return <p role="status" className="animate-pulse text-neutral-500">Thinking…</p>;
