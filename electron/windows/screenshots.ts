@@ -2,7 +2,7 @@
 
 import { nativeImage } from 'electron';
 import type { Screenshot } from '../api';
-import { captureArea, captureDisplay } from '../autodetect/ChatAreaWatcher';
+import { captureArea, captureDisplay, type ChatArea } from '../autodetect/ChatAreaWatcher';
 import { pickArea } from './pickArea';
 import type { Windows } from './Windows';
 
@@ -29,11 +29,13 @@ function result(file: string | null): Screenshot {
     return { path: file!, preview: small };
 }
 
-/** The whole screen that the mouse is on. */
-export const takeWhole = (windows: Windows): Promise<Screenshot> => windows.outOfTheWay(async () => {
+/** One area, or the whole screen that the mouse is on. */
+export const takeNow = (windows: Windows, area: ChatArea | null): Promise<Screenshot> => windows.outOfTheWay(async () => {
     await gone();
-    return result(await captureDisplay());
+    return result(await (area ? captureArea(area, 'chat') : captureDisplay()));
 });
+
+export const takeWhole = (windows: Windows): Promise<Screenshot> => takeNow(windows, null);
 
 /** A part of the screen, or null when the person changed their mind. */
 export const takePart = (windows: Windows, hidden: boolean): Promise<Screenshot | null> => windows.outOfTheWay(async () => {

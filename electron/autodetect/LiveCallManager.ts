@@ -15,7 +15,7 @@ import { PracticeRecorder } from './practiceReport';
 import { appSettings } from '../storage/settings';
 import { AutoAnswerController, AutoTrigger, AutoSkip, TranscriptInput } from './AutoAnswerController';
 import { ChatArea, ChatAreaWatcher, captureDisplay } from './ChatAreaWatcher';
-import { CHAT_CUE, CHAT_NEWS, SCREEN_CUE } from './chatPrompts';
+import { CAPTURED, CHAT_CUE, CHAT_NEWS, SCREEN_CUE } from './chatPrompts';
 import { classifyQuestion, QuestionType } from './questionDetector';
 import { questionGuide, questionText } from '../answers/questionGuide';
 import { handle, tell } from '../ipc';
@@ -45,6 +45,8 @@ export interface LiveCallHost {
     /** Undetectable is on: Eagle's windows should stay out of screen shares. */
     isUndetectable(): boolean;
     setOverlayOpacity(opacity: number): void;
+    /** A picture of this area, or of the whole screen, without Eagle's own windows. Fails with words for the person. */
+    takePicture(area: ChatArea | null): Promise<string>;
     /** Stop the answer that is streaming now (a newer question takes over). */
     replaceAnswer?(): void;
     /** Rates for the practice report: what the speaker device runs at, and what the speech service was told. */
@@ -309,17 +311,41 @@ export class LiveCallManager {
 
     private async onChatChanged(imagePath: string): Promise<void> {
         if (!this.host.isMeetingActive() || !this.getSettings().autoAnswer) return;
-        const now = Date.now();
-        // Scrolling through a long message gives several pictures of it
-        this.chatPictures = [...this.chatPictures.filter(p => now - p.at < SAME_MESSAGE_MS), { file: imagePath, at: now }].slice(-MOST_CHAT_PICTURES);
         const question = 'New message in the chat';
-        const reading = this.host.answerIfAsked(question, this.chatPictures.map(p => p.file), CHAT_NEWS, () => {
+        const reading = this.host.answerIfAsked(question, this.withRecent(imagePath), CHAT_NEWS, () => {
             this.lastChatAnswerAt = Date.now();
             this.notify({ kind: 'chat', question, imagePath });
         });
         this.readingChat = reading;
         await reading;
         if (this.readingChat === reading) this.readingChat = null;
+    }
+
+    /** Scrolling through a long message gives several pictures of it, so the last ones go along. */
+    private withRecent(imagePath: string): string[] {
+        const now = Date.now();
+        this.chatPictures = [...this.chatPictures.filter(p => now - p.at < SAME_MESSAGE_MS), { file: imagePath, at: now }].slice(-MOST_CHAT_PICTURES);
+        return this.chatPictures.map(p => p.file);
+    }
+
+    /** The Capture button or shortcut, for when nothing was noticed by itself. */
+    async capture(): Promise<{ ok: boolean; error?: string }> {
+        if (!this.host.isMeetingActive()) return { ok: false, error: 'Start a session first.' };
+        const { chatArea } = this.getSettings();
+        let file: string;
+        try {
+            file = await this.host.takePicture(chatArea);
+        } catch (error) {
+            return { ok: false, error: error instanceof Error ? error.message : String(error) };
+        }
+        this.watcher.acknowledge();
+        this.lastChatAnswerAt = Date.now();
+        this.controller.markAnsweredNow();
+        this.host.replaceAnswer?.();
+        this.host.showOverlayInactive();
+        this.broadcastTrigger({ kind: chatArea ? 'chat' : 'screen', question: 'Captured', imagePath: file });
+        const answer = await this.host.runWhatToAnswer(chatArea ? 'From the chat' : 'From the screen', this.withRecent(file), CAPTURED);
+        return { ok: !!answer };
     }
 
     /** The button or shortcut for a short answer to whatever was asked last. */
@@ -374,6 +400,9 @@ export class LiveCallManager {
             case 'answer:short':
                 void this.quickAnswer();
                 return true;
+            case 'answer:capture':
+                void this.capture().then(r => { if (r.error) tell('answer', { type: 'problem', text: r.error }); });
+                return true;
             case 'overlay:click-through':
                 this.setSetting('clickThrough', !s.clickThrough);
                 return true;
@@ -403,6 +432,7 @@ export class LiveCallManager {
             return this.getSettings();
         });
         handle('shortAnswer', () => this.quickAnswer());
+        handle('captureAndAnswer', () => this.capture());
         handle('pickChatArea', () => this.pickChatArea());
         handle('practiceStart', () => this.startPractice());
         handle('practiceStop', () => this.stopPractice());

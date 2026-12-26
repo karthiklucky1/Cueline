@@ -15,6 +15,13 @@ Screen Recording.
 Without a chat area Eagle looks only when the other side says something like "I put it in the chat". It then reads the
 whole screen, so the chat has to be open.
 
+## When nothing happens by itself
+
+Press **Capture chat** at the bottom of the meeting window, or ⌘⌥C (Ctrl+Alt+C on Windows) from any app. It takes a
+picture right away and always answers, also with Auto-answer off. Without a chat area the button is called **Capture
+screen** and takes the whole screen the mouse is on. Eagle's own windows step aside for the picture. Scroll and press
+again for a long message; the pictures of the last minute go along.
+
 ## How it works
 
 | Step | File |

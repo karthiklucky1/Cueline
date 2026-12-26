@@ -179,7 +179,7 @@ test('saved shortcuts replace the defaults; junk is ignored', () => {
     assert.equal(list.find(s => s.id === 'answer:short')!.accelerator, 'F6');
     assert.equal(list.find(s => s.id === 'answer:short')!.defaultAccelerator, 'CommandOrControl+Alt+S');
     assert.equal(list.find(s => s.id === 'auto:toggle')!.accelerator, 'CommandOrControl+Alt+A');
-    assert.equal(new Set(list.map(s => s.id)).size, 21);
+    assert.equal(new Set(list.map(s => s.id)).size, 22);
 });
 
 test('calendar: which events count, their link and people', () => {

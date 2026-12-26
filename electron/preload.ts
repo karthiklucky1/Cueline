@@ -8,7 +8,7 @@ import type { Api, Calls, News } from './api';
 const CALLS: Record<keyof Calls, true> = {
     startMeeting: true, endMeeting: true, pauseListening: true, resumeListening: true, recentMeetings: true,
     findMeeting: true, renameMeeting: true, editNotes: true, deleteMeeting: true, askPast: true,
-    answerNow: true, shortAnswer: true, changeAnswer: true, recap: true, suggestQuestions: true,
+    answerNow: true, shortAnswer: true, captureAndAnswer: true, changeAnswer: true, recap: true, suggestQuestions: true,
     askEagle: true, startOver: true, finishMyWords: true, getLiveSettings: true, setLiveSetting: true,
     pickChatArea: true, chatAreaPicked: true, practiceStart: true, practiceStop: true, savedKeys: true,
     saveAiKey: true, testAiKey: true, listAiModels: true, setExtraModel: true, getModel: true, setModel: true,

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { ChevronDown, Keyboard, SendHorizontal, SlidersHorizontal, X, Zap } from 'lucide-react';
+import { Camera, ChevronDown, Keyboard, SendHorizontal, SlidersHorizontal, X, Zap } from 'lucide-react';
 import { startMeeting } from '../home/startMeeting';
 import { KeyCaps } from '../keys/KeyCaps';
 import { useKeys } from '../keys/useKeys';
@@ -89,6 +89,10 @@ export function MeetingWindow() {
     });
     const shortAnswer = () => run(async () => {
         const r = await window.electronAPI.shortAnswer();
+        if (r.error) throw new Error(r.error);
+    });
+    const capture = () => run(async () => {
+        const r = await window.electronAPI.captureAndAnswer();
         if (r.error) throw new Error(r.error);
     });
     const change = (how: string) => run(() => window.electronAPI.changeAnswer(how));
@@ -208,6 +212,7 @@ export function MeetingWindow() {
                     <footer className="no-drag flex items-center gap-1 px-3 py-2">
                         <button onClick={answerNow} className={`${small} bg-accent-primary/15 text-accent-primary`}><Zap size={12} />Answer now</button>
                         <button onClick={shortAnswer} title="One or two sentences to say right now" className={small}>Short</button>
+                        <button onClick={capture} title={watchesChat ? 'Take a picture of the chat and answer it' : 'Take a picture of the screen and answer the question on it'} className={small}><Camera size={13} />{watchesChat ? 'Capture chat' : 'Capture screen'}</button>
                         <button onClick={() => setTyping(!typing)} aria-pressed={typing} className={small}><Keyboard size={13} />Type</button>
                         <button onClick={e => window.electronAPI.toggleModelPicker(under(e))} title="Model for this meeting" className={`${small} ml-auto max-w-[150px]`}><span className="truncate">{model || 'Model'}</span><ChevronDown size={12} /></button>
                         <button aria-label="Meeting settings" onClick={e => window.electronAPI.toggleQuickSettings(under(e))} className={small}><SlidersHorizontal size={14} /></button>

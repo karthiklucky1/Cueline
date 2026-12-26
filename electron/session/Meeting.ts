@@ -17,6 +17,7 @@ import { speechChoice } from '../storage/speechChoice';
 import { savedKeys } from '../storage/keys';
 import { meetings } from '../storage/meetings';
 import { appSettings } from '../storage/settings';
+import { takeNow } from '../windows/screenshots';
 import type { Windows } from '../windows/Windows';
 import { Answers } from './Answers';
 import { EarlyStart } from './EarlyStart';
@@ -72,6 +73,7 @@ export class Meeting {
             isUndetectable: isHidden,
             runWhatToAnswer: (question, pictures, guide, short) => this.answers.live({ question, pictures, guide, short }),
             answerIfAsked: (question, pictures, guide, begin) => this.answers.live({ question, pictures, guide, quiet: { begin } }),
+            takePicture: area => takeNow(windows, area).then(picture => picture.path),
             replaceAnswer: () => this.answers.replace(),
             getLastQuestion: () => this.talk.lastFromThem(),
             getOverlayWindow: () => windows.meetingWindow,

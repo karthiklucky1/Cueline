@@ -17,4 +17,7 @@ First decide whether the other side is asking the user for something in the newe
 
 Otherwise answer it. ${HOW} If the start or the end of the message is cut off, answer what can be read and add one last line: "Scroll in the chat to show me the rest."`;
 
+/** The user pressed Capture, so there is something to answer. */
+export const CAPTURED = `SCREEN CONTEXT: The user took the last attached picture just now, because it shows something they need an answer to. Earlier pictures only matter when a long message goes on across them. Look for the newest question, requirement, task or code problem from the other side, first in the meeting chat if one can be seen, then in the rest of the picture. ${HOW} If there is nothing to answer, say in one sentence what the picture shows.`;
+
 export const SCREEN_CUE = 'SCREEN CONTEXT: The attached image is the screen the interviewer is talking about. Answer their question about what is shown. If it is code or a problem statement, solve it.';

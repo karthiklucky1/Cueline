@@ -91,6 +91,8 @@ export interface Calls {
     // Answers. The text comes as `answer` news.
     answerNow(pictures?: string[]): void;
     shortAnswer(): { ok: boolean; error?: string };
+    /** Takes a picture of the chat area, or of the whole screen when none is picked, and answers what it asks. */
+    captureAndAnswer(): { ok: boolean; error?: string };
     changeAnswer(how: string): void;
     recap(): void;
     suggestQuestions(): void;
