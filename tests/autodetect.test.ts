@@ -179,6 +179,19 @@ test('chat area: new message fires once after it settles; small flicker does not
   assert.equal(d.feed(withMessage, 7500), 'stable', 'only once');
 });
 
+test('chat area: one short message in an almost empty chat counts, "is typing" does not', () => {
+  // Pixel counts measured on a Teams-like chat, 48 by 81 pixels
+  const empty = new Uint8Array(48 * 81).fill(245);
+  const typing = empty.slice(); typing.fill(200, 3700, 3722);
+  const thanks = empty.slice(); thanks.fill(225, 500, 555);
+  const d = new ChangeDetector();
+  d.feed(empty, 0);
+  assert.equal(d.feed(typing, 1000), 'stable');
+  assert.equal(d.feed(typing, 2000), 'stable');
+  assert.equal(d.feed(thanks, 3000), 'changing');
+  assert.equal(d.feed(thanks, 4000), 'new-content');
+});
+
 test('bgraToGray converts pixels', () => {
   const g = bgraToGray(new Uint8Array([0, 0, 255, 255, 255, 255, 255, 255]));
   assert.equal(g.length, 2);
@@ -238,7 +251,7 @@ test('practice: the next question waits while you talk, but not forever', () => 
     assert.equal(stillAnswering(10_000, 5000, 11_000), true);
     assert.equal(stillAnswering(10_000, 5000, 13_500), false);
     assert.equal(stillAnswering(0, 5000, 5000), false);
-    assert.equal(stillAnswering(70_000, 5000, 70_500), false);
+    assert.equal(stillAnswering(110_000, 5000, 110_500), false);
 });
 
 test('practice script: each question is detected with the type it expects', () => {
@@ -278,4 +291,82 @@ test('a clear question mark gets a quicker answer; a statement still waits the f
   assert.equal(h.fired.length, 1, 'no question mark: normal pause');
   h.advance(700);
   assert.equal(h.fired.length, 2);
+});
+
+test('noise that never rests is left out; a message next to it still counts', () => {
+  // 80 by 40 pixels: a video on the left, the chat on the right
+  const frame = (tick: number, message = false) => {
+    const p = new Uint8Array(80 * 40).fill(240);
+    for (let y = 0; y < 40; y++) for (let x = 0; x < 40; x++) p[y * 80 + x] = (x * 7 + y * 3 + tick * 90) % 256;
+    if (message) for (let y = 10; y < 16; y++) p.fill(60, y * 80 + 50, y * 80 + 70);
+    return p;
+  };
+  const d = new ChangeDetector();
+  const seen: string[] = [];
+  let t = 0;
+  for (; t < 30; t++) seen.push(d.feed(frame(t), t * 1000, 80));
+  assert.ok(!seen.includes('new-content'), 'a video alone is no news');
+  const after = Array.from({ length: 4 }, () => { t++; return d.feed(frame(t, true), t * 1000, 80); });
+  assert.equal(after.filter(s => s === 'new-content').length, 1, after.join());
+});
+
+test('a new message counts while moving parts are held back; a video that stops does not', () => {
+  // Left half: video. Right half: chat.
+  const picture = (video: number, chat: number) => Uint8Array.from({ length: 80 * 40 }, (_, i) => (i % 80 < 40 ? video : chat));
+  const d = new ChangeDetector();
+  let t = 0;
+  for (; t < 10; t++) d.feed(picture(t % 2 ? 200 : 20, 0), t * 1000, 80);
+  for (let end = t + 20; t < end; t++) assert.notEqual(d.feed(picture(90, 0), t * 1000, 80, 'restless'), 'new-content');
+  const states = Array.from({ length: 4 }, () => d.feed(picture(90, 255), t++ * 1000, 80, 'restless'));
+  assert.ok(states.includes('new-content'), String(states));
+});
+
+test('a change that is held back counts as soon as nobody holds it', () => {
+  const empty = new Uint8Array(400).fill(240);
+  const full = empty.slice(); full.fill(20, 100, 200);
+  const d = new ChangeDetector();
+  d.feed(empty, 0, 20);
+  d.feed(full, 1000, 20, 'all');
+  assert.equal(d.feed(full, 3000, 20, 'all'), 'changing');
+  assert.equal(d.feed(full, 4000, 20), 'new-content');
+});
+
+import { meetingApp } from '../electron/autodetect/meetingApps';
+
+test('meeting windows are found by their title', () => {
+  for (const [title, name] of [
+    ['Weekly sync | Microsoft Teams', 'Microsoft Teams'], ['Chat | Dana Fox | Microsoft Teams', 'Microsoft Teams'],
+    ['Microsoft Teams', 'Microsoft Teams'], ['Zoom Meeting', 'Zoom'], ['Zoom Workplace', 'Zoom'], ['Meeting Chat', 'Zoom'],
+    ['Meet - abc-defg-hij - Google Chrome', 'Google Meet'], ['Meet – Design review', 'Google Meet'], ['Dana\'s meeting - Webex', 'Webex'],
+  ]) assert.equal(meetingApp(title), name, title);
+  for (const title of ['', 'Eagle', 'Inbox - Mail', 'main.ts - Visual Studio Code', 'Download Microsoft Teams - Google Chrome', 'zoom in photoshop - Google Search', 'Meeting notes.docx', 'general - Acme - Slack']) assert.equal(meetingApp(title), null, title);
+});
+
+import { isRequirement, pointsAtScreen } from '../electron/autodetect/questionDetector';
+
+test('requirements are told from talk about the meeting', () => {
+  for (const s of [
+    'We need an export button on this page.', 'So the client wants the report every Monday.', 'Okay, please add a filter for the date.',
+    'It should also work on a phone.', 'Make sure that we handle empty files.', "I'd like the total at the top.", 'Add a column for the owner.',
+    'Yeah so users need to reset their password themselves.', 'The login page must support single sign on.',
+  ]) assert.ok(isRequirement(s), s);
+  for (const s of [
+    'We need to wrap up in five minutes.', 'I need to drop off now.', 'We had a good week.', "Let's move on to the next topic.",
+    'I want to thank everybody.', 'We are a team of twelve people.', 'Sounds good to me.',
+  ]) assert.equal(isRequirement(s), false, s);
+  assert.ok(pointsAtScreen('Why is this button red?') && pointsAtScreen('What are you doing on line 40?'));
+  assert.equal(pointsAtScreen('When is the release?'), false);
+});
+
+test('a requirement fires like a question, but only where it is wanted', () => {
+  const hear = (wanted: boolean) => {
+    const fired: AutoTrigger[] = [];
+    let run = () => {};
+    const c = new AutoAnswerController(t => fired.push(t), () => {}, { answersTasks: () => wanted, setTimer: fn => { run = fn; return 1; }, clearTimer: () => {} });
+    c.onTranscript({ speaker: 'interviewer', text: 'Our list gets long. We need a search box here. It should look at the names too.', final: true });
+    run();
+    return fired;
+  };
+  assert.deepEqual(hear(true), [{ kind: 'task', question: 'Our list gets long. We need a search box here. It should look at the names too.' }]);
+  assert.deepEqual(hear(false), []);
 });

@@ -9,9 +9,9 @@ import { useSavedSwitch } from '../ui/useSaved';
 
 function Line({ icon, text, hint, children }: { icon: ReactNode; text: string; hint?: string; children: ReactNode }) {
     return (
-        <div title={hint} className="flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-[12px] text-neutral-300 hover:bg-white/5">
+        <div className="flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-[12px] text-neutral-300 hover:bg-white/5">
             <span className="text-neutral-500">{icon}</span>
-            <span className="flex-1 truncate">{text}</span>
+            <span className="min-w-0 flex-1"><span className="block truncate">{text}</span>{hint && <span className="block text-[10.5px] text-neutral-500">{hint}</span>}</span>
             {children}
         </div>
     );
@@ -57,7 +57,7 @@ export default function QuickSettings() {
             <Line icon={hidden ? <EyeOff size={14} /> : <Eye size={14} />} text="Hide from screen share">
                 <Switch label="Hide from screen share" on={hidden} onChange={on => { setHidden(on); window.electronAPI.setUndetectable(on); }} />
             </Line>
-            <Line icon={<Rabbit size={14} />} text="Fast answers" hint={groqKey ? 'Uses Groq for text answers' : 'Needs a Groq key in Settings'}>
+            <Line icon={<Rabbit size={14} />} text="Fast answers" hint={groqKey ? undefined : 'Needs a Groq key in Settings'}>
                 <Switch label="Fast answers" on={fast && groqKey} disabled={!groqKey} onChange={changeFast} />
             </Line>
             <Line icon={<ScrollText size={14} />} text="Show transcript">

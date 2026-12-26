@@ -2,8 +2,8 @@
 
 import { nativeImage } from 'electron';
 import type { Screenshot } from '../api';
-import { captureArea, captureDisplay } from '../autodetect/ChatAreaWatcher';
 import { pickArea } from './pickArea';
+import { captureArea, captureDisplay } from './pictures';
 import type { Windows } from './Windows';
 
 /** Hidden windows can stay in the picture for a moment. */
@@ -29,15 +29,17 @@ function result(file: string | null): Screenshot {
     return { path: file!, preview: small };
 }
 
-/** The whole screen that the mouse is on. */
-export const takeWhole = (windows: Windows): Promise<Screenshot> => windows.outOfTheWay(async () => {
-    await gone();
-    return result(await captureDisplay());
-});
+/** The whole screen that the mouse is on. When Eagle is kept out of pictures already, nothing on the screen moves. */
+export const takeWhole = (windows: Windows, hidden: boolean): Promise<Screenshot> => (hidden
+    ? captureDisplay().then(result)
+    : windows.unseen(async () => {
+        await gone();
+        return result(await captureDisplay());
+    }));
 
 /** A part of the screen, or null when the person changed their mind. */
 export const takePart = (windows: Windows, hidden: boolean): Promise<Screenshot | null> => windows.outOfTheWay(async () => {
-    const area = await pickArea('screenshot', hidden);
+    const area = await pickArea(hidden);
     if (!area) return null;
     await gone();
     return result(await captureArea(area));

@@ -11,9 +11,11 @@ export interface OwnService {
 }
 
 /** {{TEXT}} is everything in one; the others are the separate parts. */
-function values({ system, message, pictures }: AiRequest): Record<string, string> {
+function values({ system, message, pictures }: AiRequest, command: string): Record<string, string> {
     const all = system ? `${system}\n\n${message}` : message;
-    return { TEXT: all, PROMPT: all, SYSTEM_PROMPT: system, USER_MESSAGE: message, CONTEXT: '', IMAGE_BASE64: pictures[0]?.base64 ?? '' };
+    // Without a place for the instructions, they go along with the message
+    const user = command.includes('{{SYSTEM_PROMPT}}') ? message : all;
+    return { TEXT: all, PROMPT: all, SYSTEM_PROMPT: system, USER_MESSAGE: user, CONTEXT: '', IMAGE_BASE64: pictures[0]?.base64 ?? '' };
 }
 
 /** Fills in the places in text, lists and objects. */
@@ -41,7 +43,7 @@ export function findAnswer(reply: any, path?: string): string {
 
 export async function askOwnService(service: OwnService, request: AiRequest, send: typeof fetch = fetch): Promise<string> {
     const command: any = curlToJson(service.curlCommand);
-    const parts = values(request);
+    const parts = values(request, service.curlCommand);
     const body = fillIn(command.data, parts);
     const reply = await send(fillIn(command.url, parts, encodeURIComponent), {
         method: command.method || (body ? 'POST' : 'GET'),

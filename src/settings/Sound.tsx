@@ -106,32 +106,16 @@ function Devices() {
     const [mic, setMic] = useState(() => localStorage.getItem('preferredInputDeviceId') ?? '');
     const [speaker, setSpeaker] = useState(() => localStorage.getItem('preferredOutputDeviceId') ?? '');
     const [newer, setNewer] = useState(() => localStorage.getItem('useExperimentalSckBackend') === 'true');
-    const [testing, setTesting] = useState(false);
     const usual: Option = ['', "The computer's choice"];
     const keep = (name: string, value: string) => (value ? localStorage.setItem(name, value) : localStorage.removeItem(name));
 
     return (
-        <Group title="Microphone and speakers">
-            <Row name="Your microphone"><Choice label="Your microphone" value={mic} options={[usual, ...mics]} onChange={v => { setMic(v); keep('preferredInputDeviceId', v); setTesting(false); }} /></Row>
-            <Row name="Test the microphone" note={testing ? <Level device={mic} /> : 'Talk and see if the bar moves.'}><Button onClick={() => setTesting(!testing)}>{testing ? 'Stop' : 'Test'}</Button></Row>
+        <Group title="Microphone and speakers" note="Test both in Check Eagle.">
+            <Row name="Your microphone"><Choice label="Your microphone" value={mic} options={[usual, ...mics]} onChange={v => { setMic(v); keep('preferredInputDeviceId', v); }} /></Row>
             <Row name="Where you hear the others"><Choice label="Where you hear the others" value={speaker} options={[usual, ...speakers]} onChange={v => { setSpeaker(v); keep('preferredOutputDeviceId', v); }} /></Row>
             {/Mac/i.test(navigator.platform) && (
                 <SwitchRow name="Use the other way to record Mac sound" note="Try this if Eagle does not hear the other people." on={newer} onChange={on => { setNewer(on); localStorage.setItem('useExperimentalSckBackend', String(on)); }} />
             )}
         </Group>
     );
-}
-
-/** Uses the same recording code as a meeting, so it tests what a meeting will use. */
-function Level({ device }: { device: string }) {
-    const [level, setLevel] = useState(0);
-    const [problem, setProblem] = useState('');
-    useEffect(() => {
-        const api = window.electronAPI;
-        const off = api.onMicrophoneLevel(setLevel);
-        api.startMicrophoneTest(device || undefined).then(r => { if (!r.success) setProblem(r.error || 'The microphone did not start.'); }).catch(e => setProblem(String(e?.message ?? e)));
-        return () => { off(); api.stopMicrophoneTest(); };
-    }, [device]);
-    if (problem) return <span role="alert" className="text-red-400">{problem}</span>;
-    return <meter aria-label="Microphone level" min={0} max={1} value={level} className="h-2 w-52" />;
 }

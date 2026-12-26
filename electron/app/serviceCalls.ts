@@ -124,15 +124,4 @@ export function registerSpeechCalls(changed: () => void): void {
 
     handle('microphones', () => listDevices('microphone'));
     handle('speakers', () => listDevices('computer'));
-    let stopTest = () => { };
-    handle('stopMicrophoneTest', () => stopTest());
-    handle('startMicrophoneTest', device => {
-        stopTest();
-        let problem: string | undefined;
-        stopTest = record('microphone', device, m => {
-            if (m.sound) tell('microphoneLevel', Math.sqrt(level(m.sound))); // the root makes quiet speech visible
-            else if (m.problem) console.error('[Microphone test]', problem = m.problem);
-        });
-        return problem ? { success: false, error: problem } : { success: true };
-    });
 }

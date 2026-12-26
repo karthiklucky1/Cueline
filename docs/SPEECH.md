@@ -64,3 +64,13 @@ To add a live service, write one function in `liveServices.ts` and add it to `LI
 Deepgram, Soniox and OpenAI get up to 40 names from the resume and job description as hints
 (`electron/profile/speechTerms.ts`), such as employers and products. Your microphone keeps sending through
 pauses of up to 0.7 seconds, because words that arrive in cut-up pieces are often misheard.
+
+Deepgram's `smart_format` is off. It rewrites dates and guesses the missing part: "January 2025" was written as
+01/20/2015. Years may now come as words ("twenty twenty five"), which the AI reads fine.
+
+## Reading an answer aloud
+
+People often read Eagle's answer aloud. When a finished line from your microphone clearly follows one of the last three
+answers, `electron/session/readAloud.ts` puts right a word that only sounds like the one in the answer, such as
+"API hookups" for "API lookups". At least 60% of the line has to match. Numbers, months and "not" are never changed, and
+a word that doesn't sound alike stays as heard, so "appeals to Bing" is not repaired.

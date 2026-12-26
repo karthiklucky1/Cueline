@@ -16,7 +16,7 @@ export function deepgram(key: string): LiveService {
                 encoding: 'linear16',
                 sample_rate: '16000',
                 channels: '1',
-                smart_format: 'true',
+                punctuate: 'true', // not smart_format: it guesses at dates and made "January 2025" into 01/20/2015
                 interim_results: 'true',
                 endpointing: '400',
                 utterance_end_ms: '1000',

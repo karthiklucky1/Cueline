@@ -2,9 +2,11 @@
 // screen can say what went wrong. Pure code: the AI and the user's background come in from outside.
 
 import { MeetingType, SHORT_ANSWER_RULE, meetingPrompt } from '../meeting/meetingTypes';
-import { Task, taskPrompt } from './prompts';
+import { LIVE_REMINDER, Task, WORK_REMINDER, taskPrompt } from './prompts';
 
 export interface AnswerAI {
+    /** The service keeps the instructions between questions, so whole documents can go in them. */
+    readonly readsAhead?: boolean;
     streamChat(message: string, imagePaths?: string[], context?: string, systemPrompt?: string): AsyncGenerator<string, void, unknown>;
 }
 
@@ -12,9 +14,15 @@ export interface AnswerAI {
 export interface Background {
     profile(): string;
     documents(question: string): string;
+    /** Every document in full, or '' when that is too much to send. */
+    wholeDocuments(): string;
+    /** As much of all documents as fits, for when there is no question to search with. */
+    allDocuments(): string;
 }
 
 export interface LiveRequest {
+    /** From before the conversation below: what the answer must not contradict. */
+    before?: string;
     conversation: string;
     meetingType: MeetingType;
     question?: string;
@@ -27,8 +35,14 @@ export interface LiveRequest {
     short?: boolean;
 }
 
+const REMINDERS: Partial<Record<MeetingType, string>> = { interview: LIVE_REMINDER, work: WORK_REMINDER };
+/** Shown to the person as it is. */
+export const NO_MATERIAL = 'Type a few words about the meeting, or add a document.';
 const EARLIER_ANSWERS = 6;
-const EARLIER_LENGTH = 300;
+const EARLIER_LENGTH = 500;
+const OPENINGS = 4;
+/** For languages written without spaces. */
+const OPENING_LENGTH = 40;
 
 /** An empty reply is an error, never an answer. */
 export function requireText(text: string): string {
@@ -43,6 +57,11 @@ export async function collectAnswer(stream: AsyncIterable<string>): Promise<stri
     return requireText(text);
 }
 
+/** The same for every question in a meeting, so the AI service can read it ahead of time. */
+export function liveInstructions(type: MeetingType, background: Background, readsAhead = false): string {
+    return joinParts(meetingPrompt(type) ?? taskPrompt('live'), background.profile(), readsAhead ? background.wholeDocuments() : '');
+}
+
 export class AnswerWriter {
     constructor(private readonly ai: AnswerAI, private readonly background: Background) {}
 
@@ -50,16 +69,18 @@ export class AnswerWriter {
     live(request: LiveRequest): AsyncGenerator<string, void, unknown> {
         // The end of the conversation helps with questions like "and how much is that?"
         const lookup = `${request.question ?? ''} ${request.conversation.slice(-300)}`;
+        const readsAhead = !!this.ai.readsAhead;
         const earlier = (request.earlierAnswers ?? []).slice(-EARLIER_ANSWERS).map((a, i) => `${i + 1}. ${shorten(a)}`);
         const message = joinParts(
-            this.background.documents(lookup),
-            earlier.length ? `EARLIER ANSWERS (stay consistent, don't repeat them word for word):\n${earlier.join('\n')}` : '',
+            readsAhead && this.background.wholeDocuments() ? '' : this.background.documents(lookup),
+            request.before ? `EARLIER IN THIS MEETING:\n${request.before}` : '',
+            earlier.length ? `EARLIER ANSWERS (what Eagle suggested; the user may have said it differently or not at all):\n${earlier.join('\n')}` : '',
             `CONVERSATION:\n${request.conversation}`,
             request.guide,
-            request.short ? SHORT_ANSWER_RULE : '',
+            openings(request.earlierAnswers),
+            request.short ? SHORT_ANSWER_RULE : REMINDERS[request.meetingType],
         );
-        const system = joinParts(meetingPrompt(request.meetingType) ?? taskPrompt('live'), this.background.profile());
-        return this.ai.streamChat(message, request.imagePaths, undefined, system);
+        return this.ai.streamChat(message, request.imagePaths, undefined, liveInstructions(request.meetingType, this.background, readsAhead));
     }
 
     /** Answer a question the user typed. */
@@ -79,6 +100,13 @@ export class AnswerWriter {
         return this.run(task, `CONVERSATION:\n${conversation}`);
     }
 
+    /** What to say in today's meeting, or what is still missing in the running one. */
+    fromMaterial(task: 'brief' | 'remind', about: string): AsyncGenerator<string, void, unknown> {
+        const material = joinParts(this.background.profile(), this.background.allDocuments());
+        if (!material) throw new Error(NO_MATERIAL);
+        return this.run(task, joinParts(material, about));
+    }
+
     private run(task: Task, message: string): AsyncGenerator<string, void, unknown> {
         return this.ai.streamChat(message, undefined, undefined, taskPrompt(task));
     }
@@ -86,6 +114,12 @@ export class AnswerWriter {
 
 function joinParts(...parts: (string | undefined)[]): string {
     return parts.filter(Boolean).join('\n\n');
+}
+
+/** Told not to repeat itself, an AI still opens each answer the same way. It has to see the words it used. */
+function openings(answers: string[] = []): string {
+    const used = [...new Set(answers.slice(-OPENINGS).map(a => a.replace(/[*#>`]/g, '').trim().split(/\s+/).slice(0, 3).join(' ').slice(0, OPENING_LENGTH)).filter(Boolean))];
+    return used.length ? `Your last answers opened with ${used.map(words => `"${words}"`).join(', ')}. Open this one in another way.` : '';
 }
 
 function shorten(answer: string): string {

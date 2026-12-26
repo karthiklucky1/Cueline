@@ -44,6 +44,9 @@ body { cursor: default; font-family: system-ui, sans-serif; -webkit-font-smoothi
 .no-drag, .drag-region :is(button, input, select, textarea, a) { -webkit-app-region: no-drag; }
 
 /* Text written by the AI (src/ui/Markdown.tsx) */
+/* The calendar opens in a window of the system, which screen shares can see */
+::-webkit-calendar-picker-indicator { display: none; }
+
 .md { line-height: 1.6; overflow-wrap: anywhere; user-select: text; }
 .md > * + * { margin-top: 0.6em; }
 .md :is(h1, h2, h3, h4) { font-weight: 600; color: var(--text-primary); margin-top: 1.1em; }

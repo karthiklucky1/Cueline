@@ -34,6 +34,20 @@ export function nextEvent<T extends { startTime: string }>(events: T[], now = Da
         .sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime))[0];
 }
 
+/** "Today, 3:00 PM", or nothing when the interview began over 15 minutes ago. */
+export function interviewText(at: string | null, now = new Date()): string {
+    const time = new Date(at ?? '');
+    if (!(time.getTime() > now.getTime() - 15 * 60_000)) return '';
+    const days = Math.round((midnight(time) - midnight(now)) / 86_400_000);
+    const day = days <= 0 ? 'Today' : days === 1 ? 'Tomorrow' : time.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+    return `${day}, ${clock(time.getTime())}`;
+}
+
+/** What a date and time field needs: local time without seconds. */
+export function forTimeField(time: Date): string {
+    return new Date(time.getTime() - time.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
 export function whoSaid(speaker: string): string {
     if (speaker === 'user') return 'Me';
     return speaker === 'assistant' ? 'Eagle' : 'Them';

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AI, type AiParts, type AiSettings } from '../electron/ai/AI';
-import { askClaude, askGemini, askGroq, askOpenAi } from '../electron/ai/cloud';
+import { askChatGpt, askClaude, askGemini, askGroq, askOpenAi } from '../electron/ai/cloud';
 import { listModels, standIn } from '../electron/ai/modelList';
 import { CLOUD, CLOUD_SERVICES, currentModel, serviceOf, type CloudService } from '../electron/ai/models';
 import { askOllama, lines } from '../electron/ai/ollama';
@@ -157,6 +157,25 @@ test('each service gets the request in its own form', async () => {
     assert.equal(sent.contents[0].parts[1].inlineData.data, 'AAAA');
 });
 
+test('models that think first are told to think briefly', async () => {
+    const sent: any[] = [];
+    let refuse = false;
+    const openai = { chat: { completions: { create: async (r: any) => {
+        sent.push(r);
+        if (refuse && r.reasoning_effort) throw Object.assign(new Error("Unsupported value: 'low'"), { status: 400, param: 'reasoning_effort' });
+        return pieces({ choices: [{ delta: { content: 'a' } }] });
+    } } } };
+    for (const model of ['gpt-6.3-astra', 'gpt-5.5', 'o3', 'chat-latest', 'gpt-4.1', 'gpt-5-pro']) await all(askChatGpt(openai, { ...REQUEST, model }));
+    assert.deepEqual(sent.map(r => r.reasoning_effort), ['low', 'low', 'low', undefined, undefined, undefined]);
+    refuse = true;
+    assert.equal(await all(askChatGpt(openai, { ...REQUEST, model: 'gpt-7' })), 'a', 'asks again without the level');
+
+    const levels: any[] = [];
+    const gemini = { models: { generateContentStream: async (r: any) => { levels.push(r.config.thinkingConfig?.thinkingLevel); return pieces({ text: 'g' }); } } };
+    for (const model of ['gemini-3.8-flash', 'gemini-3.1-pro-preview', 'gemini-3.5-flash-lite', 'gemini-2.5-flash']) await all(askGemini(gemini, { ...REQUEST, model }));
+    assert.deepEqual(levels, ['LOW', 'LOW', undefined, undefined]);
+});
+
 test('model lists keep chat models only', async () => {
     const get = (body: unknown, status = 200) => async () => jsonReply(body, status) as any;
     const ids = async (service: CloudService, body: unknown) => (await listModels(service, 'k', get(body))).map(m => m.id);
@@ -179,6 +198,9 @@ test('Ollama: lines cut in the middle, pictures and errors', async () => {
     const send = (reply: Response) => (async (_: any, options: any) => { body = JSON.parse(options.body); return reply; }) as typeof fetch;
     assert.equal(await all(askOllama({ ...REQUEST, pictures: [PICTURE] }, send(new Response(bytes)))), 'నమస్తే');
     assert.deepEqual(body.messages[1].images, ['AAAA']);
+    assert.equal(body.options.num_ctx, 16_384, 'more than the 4096 Ollama takes by itself');
+    await all(askOllama({ ...REQUEST, system: 'x'.repeat(50_000) }, send(new Response(bytes))));
+    assert.equal(body.options.num_ctx, 32_768);
     await assert.rejects(all(askOllama(REQUEST, send(jsonReply({ error: 'model "m" not found' }, 404)))), (e: any) => isModelMissingError(e));
     await assert.rejects(all(askOllama(REQUEST, (async () => { throw new TypeError('fetch failed'); }) as typeof fetch)), /not running/);
 });
@@ -196,5 +218,9 @@ test('a service of your own: places are filled in and the answer is found', asyn
     assert.equal(await askOwnService(own, { ...REQUEST, message: 'He said "hi"\nok' }, send(jsonReply({ response: 'fine' }))), 'fine');
     assert.equal(sent[0][0], 'https://ai.example.com/chat');
     assert.equal(JSON.parse(sent[0][1].body).q, 'Be short.\n\nHe said "hi"\nok');
+    for (const [data, message] of [['{"q": "{{USER_MESSAGE}}"}', 'Be short.\n\nHi'], ['{"s": "{{SYSTEM_PROMPT}}", "q": "{{USER_MESSAGE}}"}', 'Hi']]) {
+        await askOwnService({ name: 'Work', curlCommand: `curl https://ai.example.com/chat -d '${data}'` }, REQUEST, send(jsonReply({ response: 'fine' })));
+        assert.equal(JSON.parse(sent[sent.length - 1][1].body).q, message, 'the instructions are never left out');
+    }
     await assert.rejects(askOwnService(own, REQUEST, send(jsonReply({ error: { message: 'no access' } }, 403))), (e: any) => e.status === 403 && /Work: no access/.test(e.message));
 });

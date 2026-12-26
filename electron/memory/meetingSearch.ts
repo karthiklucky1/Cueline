@@ -20,6 +20,8 @@ export interface PastMeeting {
 const WHOLE_MEETING_CHARS = 24_000;
 const PARTS_CHARS = 16_000;
 const MEETING_LIST_CHARS = 8_000;
+const SO_FAR_CHARS = 8_000;
+const REAL_ANSWER_CHARS = 40;
 
 /** One line per turn, as Them, Me or Eagle, with an empty line between turns. */
 export function spokenText(lines: PastMeeting['lines']): string {
@@ -64,6 +66,24 @@ export function earlierInMeeting(lines: PastMeeting['lines'], question: string, 
     if (!spoken) return '';
     const found = new PassageIndex([{ id: 'now', name: '', text: spoken }]).search(question, maxChars);
     return found.length ? `EARLIER IN THIS CONVERSATION (parts that may fit the question):\n${joinParts(found)}` : '';
+}
+
+/**
+ * What the next answer has to fit, from before the last minutes: the whole talk while it is short, later what the user
+ * said themselves and the parts that fit the question.
+ */
+export function meetingSoFar(lines: PastMeeting['lines'], question: string): string {
+    const all = spokenText(lines).replace(/\n\n/g, '\n');
+    if (all.length <= SO_FAR_CHARS) return all;
+    const mine: string[] = [];
+    let used = 0;
+    for (const line of spokenText(lines.filter(l => l.speaker === 'user')).split('\n\n').reverse()) {
+        if (line.length < REAL_ANSWER_CHARS) continue; // "yeah, sure"
+        used += line.length;
+        if (used > SO_FAR_CHARS / 2) break;
+        mine.unshift(line);
+    }
+    return [...mine, earlierInMeeting(lines, question, SO_FAR_CHARS / 2)].filter(Boolean).join('\n');
 }
 
 function joinParts(parts: Passage[]): string {

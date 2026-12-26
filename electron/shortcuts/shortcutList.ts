@@ -20,6 +20,7 @@ const EVERYWHERE: [string, string, string][] = [
     ['overlay:click-through', 'Click-Through On/Off', 'Alt+G'],
     ['auto:toggle', 'Auto-Answer On/Off', 'Alt+A'],
     ['answer:short', 'Short Answer', 'Alt+S'],
+    ['answer:capture', 'Capture Chat or Screen and Answer', 'Alt+C'],
 ];
 
 const INSIDE_EAGLE: [string, string, string][] = [

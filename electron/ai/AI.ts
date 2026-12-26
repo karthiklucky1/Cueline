@@ -47,12 +47,31 @@ export class AI implements AnswerAI {
 
     async *streamChat(message: string, imagePaths: string[] = [], context?: string, system = ''): Words {
         const pictures = await Promise.all(imagePaths.map(file => this.parts.readPicture(file)));
-        const language = this.settings.language();
         yield* this.answer({
             message: context ? `${context}\n\nQUESTION:\n${message}` : message,
-            system: `${system}\n\nWrite in ${language}, also when the conversation or these instructions are in another language. Code stays code.`.trim(),
+            system: this.inLanguage(system),
             pictures,
         });
+    }
+
+    /** Lets the picked service read the instructions ahead of the first question. False when it can't. */
+    async warm(system: string): Promise<boolean> {
+        const client = this.earlyReader();
+        if (!client?.warm) return false;
+        await client.warm(this.standIns.get(this.picked) ?? this.picked, this.inLanguage(system));
+        return true;
+    }
+
+    /** True when long instructions cost little time, because the service keeps them between questions. */
+    get readsAhead(): boolean { return !!this.earlyReader()?.warm; }
+
+    private earlyReader(): CloudClient | null {
+        const service = serviceOf(this.picked);
+        return service && !(this.settings.groqFirst() && this.settings.key('groq')) ? this.client(service) : null;
+    }
+
+    private inLanguage(system: string): string {
+        return `${system}\n\nWrite in ${this.settings.language()}, also when the conversation or these instructions are in another language. Code stays code.`.trim();
     }
 
     /** One whole text, in the language the instructions ask for. */

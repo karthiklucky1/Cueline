@@ -5,8 +5,7 @@ import React, { useEffect, useRef, useState } from 'react';
 
 type Point = { x: number; y: number };
 
-const forChat = new URLSearchParams(window.location.search).get('for') !== 'screenshot';
-const SMALLEST = forChat ? 40 : 10;
+const SMALLEST = 10;
 
 const AreaPicker: React.FC = () => {
     const [start, setStart] = useState<Point | null>(null);
@@ -19,7 +18,7 @@ const AreaPicker: React.FC = () => {
         const onKey = (e: KeyboardEvent) => {
             if (e.key === 'Escape' && !done.current) {
                 done.current = true;
-                window.electronAPI.chatAreaPicked(null);
+                window.electronAPI.screenAreaPicked(null);
             }
         };
         window.addEventListener('keydown', onKey);
@@ -37,7 +36,7 @@ const AreaPicker: React.FC = () => {
         if (done.current) return;
         if (rect && rect.width >= SMALLEST && rect.height >= SMALLEST) {
             done.current = true;
-            window.electronAPI.chatAreaPicked(rect);
+            window.electronAPI.screenAreaPicked(rect);
         } else {
             setStart(null);
             setEnd(null);
@@ -67,7 +66,7 @@ const AreaPicker: React.FC = () => {
                 className="absolute left-1/2 top-10 -translate-x-1/2 px-4 py-2.5 rounded-xl text-[13px] font-medium pointer-events-none"
                 style={{ background: 'rgba(20,17,14,0.92)', color: '#F5F1EA', border: '1px solid rgba(245,165,36,0.5)' }}
             >
-                Drag a box around {forChat ? "your meeting's chat messages" : 'what you want to ask about'}. Press Esc to cancel.
+                Drag a box around what you want to ask about. Press Esc to cancel.
             </div>
         </div>
     );

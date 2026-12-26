@@ -28,7 +28,7 @@ export function TopBar({ state, open, onOpen, onPause, onEnd, onAgain, onClose }
                 </span>
                 <button onClick={() => onOpen(!open)} className={BUTTON}>{open ? <><ChevronUp size={13} />Fold</> : <><ChevronDown size={13} />Open</>}</button>
                 <button onClick={onPause} className={BUTTON}>{state === 'paused' ? <><Play size={12} />Go on</> : <><Pause size={12} />Pause</>}</button>
-                <button onClick={onEnd} title="Ends and saves the meeting" className={`${BUTTON} hover:text-red-400`}><Square size={11} fill="currentColor" />End</button>
+                <button onClick={onEnd} className={`${BUTTON} hover:text-red-400`}><Square size={11} fill="currentColor" />End</button>
             </>}
         </div>
     );

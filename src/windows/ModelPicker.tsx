@@ -41,7 +41,6 @@ export default function ModelPicker() {
                 <div key={m.id}>
                     {m.from !== models[i - 1]?.from && <div className="px-2 pb-0.5 pt-1.5 text-[9px] uppercase tracking-wide text-neutral-500">{m.from}</div>}
                     <button
-                        title={m.id}
                         aria-pressed={m.id === current}
                         onClick={() => pick(m.id)}
                         className={`flex w-full items-center gap-1 rounded-md px-2 py-1 text-left text-[11.5px] ${m.id === current ? 'bg-white/10 text-white' : 'hover:bg-white/5'}`}

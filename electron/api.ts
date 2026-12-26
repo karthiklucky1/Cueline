@@ -10,16 +10,16 @@ import type { PracticeSummary } from './autodetect/practiceReport';
 import type { CalendarEvent } from './calendar/events';
 import type { LanguageOption } from './config/languages';
 import type { DocumentInfo } from './documents/DocumentStore';
+import type { Agent } from './meeting/meetingTypes';
 import type { Shortcut } from './shortcuts/shortcutList';
 import type { SpeechProvider } from './speech';
 import type { ShareSignature } from './stealth/shareSignals';
 import type { StealthVariant } from './stealth/StealthManager';
-import type { AppSettings } from './storage/settings';
+import type { Brief, MeetingInfo } from './storage/settings';
 import type { StoredKeys } from './storage/keys';
 import type { Meeting, Notes } from './storage/MeetingStore';
 
 export interface Done { success: boolean; error?: string }
-export type Disguise = NonNullable<AppSettings['disguiseMode']>;
 export type Theme = 'system' | 'light' | 'dark';
 export interface ThemeState { mode: Theme; resolved: 'light' | 'dark' }
 export interface Point { x: number; y: number }
@@ -74,6 +74,10 @@ export interface PracticeState {
     report?: string;
 }
 
+/** What a meeting needs from the system. */
+export type Need = 'microphone' | 'sound' | 'screen';
+export type Readiness = Record<Need, boolean>;
+
 /** Asked by a screen, answered by the main process. */
 export interface Calls {
     // Meetings
@@ -93,9 +97,13 @@ export interface Calls {
     // Answers. The text comes as `answer` news.
     answerNow(pictures?: string[]): void;
     shortAnswer(): { ok: boolean; error?: string };
+    /** Takes a picture of the screen the mouse is on, and answers what it asks. */
+    captureAndAnswer(): { ok: boolean; error?: string };
     changeAnswer(how: string): void;
     recap(): void;
     suggestQuestions(): void;
+    /** What the documents say that hasn't come up in this meeting. */
+    remindMe(): void;
     askEagle(question: Question): void;
     startOver(): void;
     /** Asks the speech service for the last words of the person's own voice. */
@@ -104,8 +112,7 @@ export interface Calls {
     // Live call
     getLiveSettings(): LiveSettings;
     setLiveSetting(name: keyof LiveSettings, value: unknown): LiveSettings;
-    pickChatArea(): void;
-    chatAreaPicked(area: (Point & Size) | null): void;
+    screenAreaPicked(area: (Point & Size) | null): void;
     practiceStart(): { ok: boolean; error?: string };
     practiceStop(): void;
 
@@ -144,8 +151,17 @@ export interface Calls {
     setAnswerLanguage(language: string): void;
     microphones(): Device[];
     speakers(): Device[];
-    startMicrophoneTest(device?: string): Done;
-    stopMicrophoneTest(): void;
+    /** What was heard comes as `soundTest` news. */
+    startSoundTest(need: 'microphone' | 'sound', device?: string): Done;
+    stopSoundTest(): void;
+
+    // Check Eagle
+    readiness(): Readiness;
+    /** Lets the system ask for the permission, or opens its settings. */
+    allow(need: Need): void;
+    /** A small picture of the screen, or null when Eagle may not see it. */
+    testScreen(): string | null;
+    restartEagle(): void;
 
     // Resume, job description, documents and prep
     profileStatus(): { hasProfile: boolean; profileMode: boolean };
@@ -153,13 +169,27 @@ export interface Calls {
     profileUse(on: boolean): Done;
     profileAddFile(kind: 'resume' | 'jd'): Done & { cancelled?: boolean };
     profileAddText(kind: 'resume' | 'jd', title: string, text: string): Done;
+    profileText(kind: 'resume' | 'jd'): string;
     profileRemove(kind: 'resume' | 'jd'): Done;
     documentsList(): DocumentInfo[];
-    documentsAdd(): Done;
+    /** For one of the two agents on the home screen. */
+    documentsAdd(agent: Agent): Done;
+    documentsAddText(title: string, text: string, agent: Agent): Done;
+    documentText(id: string): string;
     documentsEnable(id: string, enabled: boolean): Done;
     documentsRemove(id: string): Done;
-    prepResearch(topic: string): Done;
+    prepResearch(topic: string, agent: Agent): Done;
     prepApprove(id: string, text: string): Done;
+    /** What to say in the next work meeting, from the documents of the work agent. */
+    getBrief(): Brief | null;
+    /** Forgotten after a day and a half. */
+    getMeetingInfo(): MeetingInfo;
+    setMeetingInfo(info: MeetingInfo): void;
+    makeBrief(info: MeetingInfo): Done & { brief?: Brief };
+
+    // The interview time the person typed in, as an ISO time
+    getMeetingTime(agent: Agent): string | null;
+    setMeetingTime(agent: Agent, at: string | null): Done;
 
     // Calendar
     calendarConnected(): boolean;
@@ -170,8 +200,6 @@ export interface Calls {
     // Hiding from screen share
     getUndetectable(): boolean;
     setUndetectable(on: boolean): void;
-    getDisguise(): Disguise;
-    setDisguise(name: Disguise): void;
     stealthInfo(): StealthInfo;
     hideWhenSharing(on: boolean): void;
     stealthTest(): { text: string; hiddenInMeetingApps: boolean | null; applied?: string };
@@ -220,7 +248,7 @@ export interface StealthInfo {
 export interface News {
     answer: AnswerNews;
     pastAnswer: { id: string; piece: string };
-    autoAnswer: { kind: 'question' | 'chat' | 'screen'; question: string; qtype?: string; preview?: string };
+    autoAnswer: { kind: 'question' | 'task' | 'chat' | 'screen'; question: string; qtype?: string; preview?: string };
     autoSkip: AutoSkip;
     transcript: { speaker: 'interviewer' | 'user'; text: string; final: boolean };
     audioProblem: { source: string; message: string };
@@ -231,13 +259,13 @@ export interface News {
     liveSettings: LiveSettings;
     shareState: { sharing: boolean; reason: string };
     meetingsUpdated: void;
+    meetingTimeChanged: { agent: Agent; at: string | null };
     modelChanged: string;
     fastAnswersChanged: boolean;
     undetectableChanged: boolean;
-    disguiseChanged: Disguise;
     themeChanged: ThemeState;
     shortcutsChanged: Shortcut[];
-    microphoneLevel: number;
+    soundTest: { need: Need; level?: number; text?: string; problem?: string };
     update: UpdateNews;
 }
 

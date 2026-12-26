@@ -14,7 +14,7 @@ export interface PracticeQuestion {
 }
 
 const QUIET_MS = 3000;
-const LONGEST_EXTRA_MS = 60_000;
+const LONGEST_EXTRA_MS = 100_000;
 
 /** Whether the next question should wait, because the person is still saying their answer. */
 export const stillAnswering = (lastWordAt: number, waitingSince: number, now: number): boolean =>

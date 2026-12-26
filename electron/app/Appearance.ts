@@ -1,10 +1,8 @@
-// How Eagle shows up on the computer: hidden from screen shares or not, and under which name
-// and icon. Everything about the Dock, the taskbar and the tray is here, because hiding and
-// renaming get in each other's way on a Mac.
+// How Eagle shows up on the computer: hidden from screen shares or not, and its icons in the
+// Dock, the taskbar and the tray. Eagle always uses its own name and icon.
 
 import { Menu, Tray, app, nativeImage } from 'electron';
 import path from 'path';
-import type { Disguise } from '../api';
 import { APP_NAME } from '../config/dataIdentity';
 import { handle, tell } from '../ipc';
 import { shortcuts } from '../shortcuts/Shortcuts';
@@ -14,11 +12,6 @@ import type { Windows } from '../windows/Windows';
 const mac = process.platform === 'darwin';
 const win = process.platform === 'win32';
 
-const NAMES: Record<Exclude<Disguise, 'none'>, { mac: string; win: string }> = {
-    terminal: { mac: 'Terminal', win: 'Command Prompt' },
-    settings: { mac: 'System Settings', win: 'Settings' },
-    activity: { mac: 'Activity Monitor', win: 'Task Manager' },
-};
 /** macOS moves the focus around for this long when the Dock icon goes or comes back. */
 const DOCK_MS = 500;
 
@@ -26,27 +19,20 @@ const asset = (...parts: string[]) => path.join(app.isPackaged ? process.resourc
 
 export class Appearance {
     private hidden = appSettings().get('isUndetectable') ?? false;
-    private disguise: Disguise = appSettings().get('disguiseMode') ?? 'none';
     private tray: Tray | null = null;
 
     constructor(private readonly windows: () => Windows, private readonly takeScreenshot: () => void) {
         handle('getUndetectable', () => this.hidden);
         handle('setUndetectable', on => this.hide(!!on));
-        handle('getDisguise', () => this.disguise);
-        handle('setDisguise', name => {
-            if (name !== 'none' && !(name in NAMES)) return;
-            this.disguise = name;
-            appSettings().set('disguiseMode', name);
-            this.rename();
-            tell('disguiseChanged', name);
-        });
     }
 
     get isHidden(): boolean { return this.hidden; }
 
     /** Call once, after the windows are made. */
     start(): void {
-        this.rename();
+        process.title = APP_NAME; // Activity Monitor and Task Manager
+        if (win) app.setAppUserModelId('com.karthiklucky1.eagle'); // the installer's shortcut uses it too
+        this.setIcons();
         this.showIcons();
     }
 
@@ -59,7 +45,7 @@ export class Appearance {
         windows.keepPopupsOpen(DOCK_MS);
         const focused = windows.all.find(w => w.isFocused());
         this.showIcons();
-        if (!on) this.rename();
+        if (!on) this.setIcons();
         focused?.focus();
         tell('undetectableChanged', on);
     }
@@ -78,23 +64,14 @@ export class Appearance {
         }
     }
 
-    private rename(): void {
-        const names = this.disguise === 'none' ? null : NAMES[this.disguise];
-        const name = names ? names[win ? 'win' : 'mac'] : APP_NAME;
-        process.title = name; // Activity Monitor and Task Manager
-        if (win) app.setAppUserModelId(`com.eagle.assistant.${this.disguise}`); // its own place in the taskbar
-        // Setting the name brings the Dock icon back, so not while hidden
-        if (!mac || !this.hidden) app.setName(name);
-
-        const icon = nativeImage.createFromPath(names
-            ? asset('fakeicon', win ? 'win' : 'mac', `${this.disguise}.png`)
-            : win ? asset('icons', 'win', 'icon.ico') : asset('icon.png'));
-        if (icon.isEmpty()) console.warn(`[Appearance] No icon for ${name}`);
-        else if (mac) { if (!this.hidden) app.dock.setIcon(icon); }
-        else this.windows().all.forEach(w => w.setIcon(icon));
-
-        for (const window of this.windows().all) window.setTitle(name);
-        this.tray?.setToolTip(name);
+    private setIcons(): void {
+        if (mac) {
+            // Setting an icon brings the Dock icon back, so not while hidden
+            if (!this.hidden) app.dock.setIcon(asset('icon.png'));
+        } else {
+            const icon = asset(...(win ? ['icons', 'win', 'icon.ico'] : ['icon.png']));
+            this.windows().all.forEach(w => w.setIcon(icon));
+        }
     }
 
     // ---- Tray ----

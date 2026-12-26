@@ -7,6 +7,7 @@ import { ensureOllama, stopOllama } from './ai/ollama';
 import { readPicture } from './ai/pictures';
 import { Appearance } from './app/Appearance';
 import { startLog } from './app/log';
+import { registerReadiness } from './app/readiness';
 import { aiKey, ownServices, registerAiCalls, registerSpeechCalls, useGoogleAccount } from './app/serviceCalls';
 import { startTheme } from './app/theme';
 import { startUpdates } from './app/updates';
@@ -15,7 +16,7 @@ import { registerDocuments } from './documents/ipc';
 import { handle, tell } from './ipc';
 import { registerMeetingMemory } from './memory/ipc';
 import { registerProfile } from './profile/ipc';
-import { Meeting } from './session/Meeting';
+import { Meeting, openSpeech } from './session/Meeting';
 import { shortcuts } from './shortcuts/Shortcuts';
 import { savedKeys } from './storage/keys';
 import { addGuideMeeting, meetings } from './storage/meetings';
@@ -59,7 +60,7 @@ function start(): void {
     useGoogleAccount();
 
     let windows: Windows;
-    const screenshot = () => takeWhole(windows).then(picture => tell('screenshot', picture)).catch(error => console.error('[Screenshot]', error));
+    const screenshot = () => takeWhole(windows, appearance.isHidden).then(picture => tell('screenshot', picture)).catch(error => console.error('[Screenshot]', error));
     const appearance = new Appearance(() => windows, screenshot);
     windows = new Windows(appearance.isHidden);
     const meeting = new Meeting(ai, windows, () => appearance.isHidden);
@@ -69,11 +70,12 @@ function start(): void {
     answerAppCalls();
     registerAiCalls(ai, () => windows.closePopups());
     registerSpeechCalls(() => meeting.reconnectSpeech());
+    registerReadiness(openSpeech);
     registerProfile();
     registerDocuments(ai);
     registerMeetingMemory(ai);
 
-    handle('takeScreenshot', () => takeWhole(windows));
+    handle('takeScreenshot', () => takeWhole(windows, appearance.isHidden));
     const part = () => takePart(windows, appearance.isHidden);
     handle('takePartScreenshot', part);
     const everywhere: Record<string, () => void> = {

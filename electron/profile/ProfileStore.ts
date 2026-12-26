@@ -8,7 +8,7 @@ import path from 'path';
 import { speechTerms } from './speechTerms';
 import { experienceYears, summarizeJD, summarizeResume, JDSummary, ResumeSummary } from './profileText';
 
-const MAX_RESUME_CHARS = 12000;
+const MAX_RESUME_CHARS = 30_000;
 const MAX_JD_CHARS = 6000;
 
 interface StoredDoc {
@@ -133,6 +133,10 @@ export class ProfileStore {
 
     hasResume(): boolean {
         return !!this.data.resume;
+    }
+
+    textOf(kind: 'resume' | 'jd'): string {
+        return this.data[kind]?.text ?? '';
     }
 
     getStatus(): { hasProfile: boolean; profileMode: boolean; name?: string; role?: string; totalExperienceYears?: number } {

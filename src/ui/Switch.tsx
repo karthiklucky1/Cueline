@@ -1,12 +1,11 @@
-interface SwitchProps { on: boolean; onChange: (on: boolean) => void; label: string; disabled?: boolean; title?: string }
+interface SwitchProps { on: boolean; onChange: (on: boolean) => void; label: string; disabled?: boolean }
 
-export function Switch({ on, onChange, label, disabled, title }: SwitchProps) {
+export function Switch({ on, onChange, label, disabled }: SwitchProps) {
     return (
         <button
             role="switch"
             aria-checked={on}
             aria-label={label}
-            title={title}
             disabled={disabled}
             onClick={() => onChange(!on)}
             className={`relative h-[18px] w-8 shrink-0 rounded-full transition-colors disabled:opacity-40 ${on ? 'bg-accent-primary' : 'bg-neutral-500/40'}`}

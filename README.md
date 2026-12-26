@@ -12,6 +12,9 @@ stories. Built for macOS (Intel and Apple Silicon) and Windows.
 
 ## What it does today
 
+- **Two agents:** Interview answers as a candidate, from your resume. Work meeting helps in client calls, sales and
+  other meetings, from your project documents ([docs/MEETING_TYPES.md](docs/MEETING_TYPES.md)).
+- **Ready before it starts:** give the time, and the AI reads everything a few minutes before
 - Live transcription of the other side (system audio) and your mic, kept apart
 - **Auto-answer:** when the interviewer pauses after a question, an answer
   appears on its own. If they keep talking, it waits. A new
@@ -19,14 +22,17 @@ stories. Built for macOS (Intel and Apple Silicon) and Windows.
 - **Chat and screen cues:** "I put it in the chat" or "look at my screen"
   makes Eagle read the chat or screen and answer from it, coding problems
   included.
-- **Chat watching:** pick your meeting's chat area once, and new messages
-  are answered even when nobody mentions them.
+- **Auto capture:** Eagle finds the Teams, Zoom, Meet, Webex or Slack window by itself
+  and answers questions posted in its chat. In work meetings it also answers spoken
+  requirements, with a look at your screen ([docs/CHAT_WATCHING.md](docs/CHAT_WATCHING.md)).
+- **Get Eagle ready:** all permissions and tests in one place, before the first meeting
+  ([docs/PERMISSIONS.md](docs/PERMISSIONS.md)).
 - **No repeats:** a rephrased question that was already answered is skipped.
 - Short answers that sound spoken, with key words in **bold**, from the AI
   provider you choose (Gemini, OpenAI, Claude, Groq or a local Ollama model)
 - Your resume and job description added to every answer: upload a PDF, Word or
   text file, or paste the text with a title. Stored only on your computer
-  (Settings → Profile Intelligence)
+  (Settings > Interviews)
 - Answers from your own documents ([docs/DOCUMENTS.md](docs/DOCUMENTS.md)) and web research you approve before a
   meeting ([docs/PREP.md](docs/PREP.md))
 - Overlay hidden from screen sharing, with adjustable see-through, a
@@ -39,12 +45,13 @@ Open quick settings (the gear on the overlay) and find **Live call**.
 | Control | What it does | Shortcut (Mac / Windows) |
 | --- | --- | --- |
 | Auto-answer | Answer questions without pressing anything | ⌘⌥A / Ctrl+Alt+A |
-| Meeting type | Interview, coding, presenting or board: changes how answers look ([more](docs/MEETING_TYPES.md)) | |
+| Meeting type | Interview, coding, work meeting, presenting or board: changes how answers look ([more](docs/MEETING_TYPES.md)) | |
 | Short answer | One or two sentences on the last question | ⌘⌥S / Ctrl+Alt+S |
 | Pop up for answers | Show the overlay for a new answer without taking focus | |
 | See-through | Make the overlay more or less transparent | ⌘⌥↓ / ⌘⌥↑ (Ctrl+Alt+↓/↑) |
 | Click-through | Clicks pass through the overlay to the app behind | ⌘⌥G / Ctrl+Alt+G |
-| Chat area | Pick the chat area once; new messages there get answered | |
+| Auto capture | Watches the meeting window and looks at the screen when a requirement is about it | |
+| Capture screen | Takes a picture of the whole screen now and answers what it asks | ⌘⌥C / Ctrl+Alt+C |
 | Show / hide | Open or close the overlay | ⌘B / Ctrl+B |
 | Practice interview | Your computer reads 9 interview questions aloud so you can test everything alone. Ends with a report (Copy report, also saved as practice-report.txt next to eagle.log) | |
 
@@ -101,7 +108,7 @@ Windows.
   2004 or later.
 - **Linux:** not supported yet. The native module has no system-audio capture
   for Linux, so it doesn't compile there.
-- **macOS:** allow Microphone and System Audio Recording when asked. Screen Recording is only for screenshots and chat watching.
+- **macOS:** allow Microphone and System Audio Recording when asked. Screen Recording is for Auto capture and screenshots.
   Test screen-share hiding on a real call; recent macOS versions capture
   screens differently and it may not hold.
 
@@ -111,4 +118,5 @@ GNU Affero General Public License v3.0. See [LICENSE](LICENSE) and
 [NOTICE.md](NOTICE.md). How Natively's code was replaced:
 [docs/OWN_CODE_PLAN.md](docs/OWN_CODE_PLAN.md).
 
-How the app works inside: [docs/APP_SHELL.md](docs/APP_SHELL.md).
+How the app works inside: [docs/APP_SHELL.md](docs/APP_SHELL.md). What it is built with:
+[docs/TECHNOLOGY.md](docs/TECHNOLOGY.md). What is tested and what to try by hand: [docs/TESTING.md](docs/TESTING.md).

@@ -8,6 +8,12 @@ on:
     branches: [main]
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      mac_runner:
+        description: "Mac to build on. Take macos-15-intel when GitHub has no arm64 Mac free; it builds for both chips too."
+        type: choice
+        options: [macos-latest, macos-15-intel]
+        default: macos-latest
 
 permissions:
   contents: write
@@ -24,7 +30,7 @@ jobs:
       matrix:
         include:
           - name: macOS
-            os: macos-latest
+            os: ${{ inputs.mac_runner || 'macos-latest' }}
             rust_targets: aarch64-apple-darwin,x86_64-apple-darwin
             package: --mac dmg zip --arm64 --x64
           - name: Windows
@@ -35,6 +41,9 @@ jobs:
     env:
       PUBLISH: ${{ startsWith(github.ref, 'refs/tags/v') && 'always' || 'never' }}
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      # On CI electron-builder links files into the app instead of copying them. The database module is
+      # fetched again for the second chip and then changed inside the first app too.
+      USE_HARD_LINKS: 'false'
     steps:
       - uses: actions/checkout@v4
 
@@ -96,6 +105,18 @@ jobs:
             echo "$app"
             /usr/libexec/PlistBuddy -c "Print :NSAudioCaptureUsageDescription" "$app/Contents/Info.plist"
             /usr/libexec/PlistBuddy -c "Print :NSMicrophoneUsageDescription" "$app/Contents/Info.plist"
+          done
+
+      - name: Check that each Mac app holds files for its own chip
+        if: matrix.name == 'macOS'
+        run: |
+          for app in release/mac*/Eagle.app; do
+            chip=$(lipo -archs "$app/Contents/MacOS/Eagle")
+            echo "$app: $chip"
+            find "$app" -path '*app.asar.unpacked*' \( -name 'better_sqlite3.node' -o -name 'index.darwin-*.node' \) -print0 |
+              while IFS= read -r -d '' file; do echo "  $(lipo -archs "$file")  ${file##*/}"; done | tee found.txt
+            grep -q "^  .*$chip.*better_sqlite3.node" found.txt
+            grep -q "^  .*$chip.*index.darwin" found.txt
           done
 
       - name: Keep installers

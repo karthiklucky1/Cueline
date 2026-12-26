@@ -5,12 +5,16 @@ import { KeyCaps } from '../keys/KeyCaps';
 import { useKeys } from '../keys/useKeys';
 import { Switch } from '../ui/Switch';
 import type { SettingsPage } from '../settings/Settings';
+import { AgentPicker, useAgent } from './AgentPicker';
 import { AskPast } from './AskPast';
+import { Brief } from './Brief';
 import { exportPdf } from './exportPdf';
+import { MeetingTime } from './MeetingTime';
+import { Material } from './Material';
 import { MeetingPage } from './MeetingPage';
 import { MeetingSearch } from './MeetingSearch';
 import { byDay, clock, nextEvent } from './meetingText';
-import { startMeeting, type EventToJoin } from './startMeeting';
+import { startMeeting, startPractice, type EventToJoin } from './startMeeting';
 
 type Row = Pick<Meeting, 'id' | 'title' | 'date' | 'duration' | 'summary'>;
 type CalendarEvent = Awaited<ReturnType<Window['electronAPI']['upcomingEvents']>>[number];
@@ -19,7 +23,7 @@ type CalendarEvent = Awaited<ReturnType<Window['electronAPI']['upcomingEvents']>
 const BEING_WRITTEN = 'Processing...';
 
 /** The main window: start a meeting, see what is next, open the saved ones. */
-export function Home({ onSettings }: { onSettings: (page?: SettingsPage) => void }) {
+export function Home({ onSettings, ensureReady }: { onSettings: (page?: SettingsPage) => void; ensureReady: (starting: boolean) => Promise<boolean> }) {
     const [rows, setRows] = useState<Row[]>([]);
     const [events, setEvents] = useState<CalendarEvent[]>([]);
     const [linked, setLinked] = useState(true);
@@ -28,6 +32,7 @@ export function Home({ onSettings }: { onSettings: (page?: SettingsPage) => void
     const [asking, setAsking] = useState('');
     const [busy, setBusy] = useState('');
     const [problem, setProblem] = useState('');
+    const [agent, pickAgent] = useAgent();
     const { keysFor, pressed } = useKeys();
 
     const loadRows = useCallback(() => {
@@ -63,7 +68,11 @@ export function Home({ onSettings }: { onSettings: (page?: SettingsPage) => void
         setProblem('');
         try { await work(); } catch (e: any) { setProblem(e?.message || 'That did not work.'); } finally { setBusy(''); }
     };
-    const start = (event?: EventToJoin) => run('start', () => startMeeting(event));
+    const start = (event?: EventToJoin) => run('start', async () => {
+        if (!(await ensureReady(true))) return;
+        const title = agent === 'work' && !event && (await window.electronAPI.getMeetingInfo()).title;
+        await startMeeting(title ? { title } : event);
+    });
     const show = (id: string) => run('open', async () => {
         const meeting = await window.electronAPI.findMeeting(id);
         if (!meeting) throw new Error('That meeting is not there any more.');
@@ -94,6 +103,7 @@ export function Home({ onSettings }: { onSettings: (page?: SettingsPage) => void
             {open ? <div className="min-h-0 flex-1"><MeetingPage key={open.id} meeting={open} /></div> : (
                 <div className="flex-1 overflow-y-auto">
                     <div className="mx-auto max-w-3xl px-8 py-8">
+                        <AgentPicker agent={agent} onPick={picked => run('agent', () => pickAgent(picked))} />
                         <div className="flex items-center gap-4">
                             <button onClick={() => start()} disabled={busy === 'start'} className="flex items-center gap-2 rounded-xl bg-accent-primary px-6 py-3 text-base font-semibold text-black hover:brightness-110 disabled:opacity-60">
                                 {busy === 'start' ? <Loader2 size={17} className="animate-spin" /> : <Play size={17} fill="currentColor" />} Start Eagle
@@ -111,15 +121,17 @@ export function Home({ onSettings }: { onSettings: (page?: SettingsPage) => void
                                 </div>
                                 <button onClick={() => start(next)} disabled={busy === 'start'} className="rounded-lg bg-bg-active px-3 py-1.5 text-text-primary hover:brightness-125">Start for this meeting</button>
                             </> : <p className="flex-1">{linked ? 'Nothing in your calendar for the next hour.' : 'Link Google Calendar to see your next meeting here.'}</p>}
-                            <button onClick={calendar} disabled={busy === 'calendar'} title={linked ? 'Check the calendar again' : undefined} className="flex items-center gap-1.5 hover:text-text-primary disabled:opacity-50">
+                            <button onClick={calendar} disabled={busy === 'calendar'} className="flex items-center gap-1.5 hover:text-text-primary disabled:opacity-50">
                                 {linked ? <RefreshCw aria-label="Check the calendar again" size={14} className={busy === 'calendar' ? 'animate-spin' : ''} /> : 'Link calendar'}
                             </button>
                         </div>
 
-                        <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 px-1 text-xs text-text-tertiary">
-                            <button onClick={() => onSettings('you')} className="hover:text-text-primary">Add your resume, job description or prep notes</button>
-                            <span className="flex items-center gap-2"><KeyCaps keys={keysFor('general:toggle-visibility')} /> shows or hides Eagle</span>
-                        </div>
+                        {agent && <div className="mt-3"><MeetingTime key={agent} agent={agent} busy={busy === 'start'} onTrain={agent === 'interview' ? () => run('start', async () => { if (await ensureReady(true)) await startPractice(); }) : undefined} /></div>}
+
+                        {agent === 'work' && <Brief />}
+                        {agent && <Material key={agent} agent={agent} onOpen={() => onSettings(agent === 'work' ? 'work' : 'you')} />}
+
+                        <p className="mt-3 flex items-center gap-2 px-1 text-xs text-text-tertiary"><KeyCaps keys={keysFor('general:toggle-visibility')} /> shows or hides Eagle</p>
 
                         {byDay(rows).map(({ day, meetings }) => (
                             <section key={day} className="mt-8">

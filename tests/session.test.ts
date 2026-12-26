@@ -62,7 +62,7 @@ function setUp(answer: (asked: Asked) => AsyncIterable<string> = async function*
     const talk = new Talk(now);
     const answers = new Answers(() => talk, {
         ai, tell: n => news.push(n), failed: p => failed.push(p), now: () => now, meetingType: () => 'interview',
-        background: { profile: () => 'RESUME: Asha', documents: () => '' },
+        background: { profile: () => 'RESUME: Asha', documents: () => '', wholeDocuments: () => '', allDocuments: () => 'REFERENCE MATERIAL: launch on 4 May' },
     });
     return { talk, answers, asked, news, failed, pass: (ms: number) => { now += ms; return now; }, now: () => now };
 }
@@ -78,6 +78,60 @@ test('answer now uses the last question, streams the text and remembers it', asy
         { type: 'finished', kind: 'answer', text: 'Say this.' },
     ]);
     assert.deepEqual([talk.uses[0].type, talk.uses[0].question, talk.uses[0].answer], ['assist', 'What is a deadlock?', 'Say this.']);
+});
+
+test('a chat message that asks nothing stays invisible; a real one shows from its first word', async () => {
+    for (const [pieces, shows] of [
+        [['NOTH', 'ING'], false], [['Nothing.'], false],
+        [['No', ', I have not used it.'], true], [['Nothing', ' beats a test.'], true], [['Sure'], true],
+    ] as const) {
+        const { talk, answers, news } = setUp(async function* () { yield* pieces; });
+        let begun = 0;
+        const text = pieces.join('');
+        assert.equal(await answers.live({ question: 'New message in the chat', pictures: ['/chat.png'], guide: 'g', quiet: { begin: () => { begun++; assert.equal(news.length, 0); } } }), shows ? text : null, text);
+        assert.equal(begun, shows ? 1 : 0, text);
+        assert.equal(news.filter(n => n.type === 'piece').map(n => (n as { text: string }).text).join(''), shows ? text : '', text);
+        assert.equal(talk.uses.length, shows ? 1 : 0);
+    }
+});
+
+test('a chat message waits for the answer that is being written, and a spoken question does not drop it', async () => {
+    let release = () => {};
+    const gate = new Promise<void>(done => { release = done; });
+    const { answers, news } = setUp(async function* ({ pictures }) {
+        if (pictures) { yield 'From the chat'; return; }
+        yield 'Spoken '; await gate; yield 'answer';
+    });
+    const chat = () => answers.live({ question: 'New message in the chat', pictures: ['/chat.png'], quiet: { begin: () => {} } });
+    const spoken = answers.live({ question: 'Why us?' });
+    const fromChat = chat();
+    await new Promise(done => setTimeout(done, 5));
+    assert.deepEqual(news.map(n => (n as { text: string }).text), ['Spoken ']);
+    release();
+    assert.equal(await spoken, 'Spoken answer');
+    assert.equal(await fromChat, 'From the chat');
+});
+
+test('ending the meeting drops a chat answer, and a failure is shown', async () => {
+    const ended = setUp();
+    const late = ended.answers.live({ question: 'chat', pictures: ['/c.png'], quiet: { begin: () => assert.fail() } });
+    ended.answers.cancel();
+    assert.equal(await late, null);
+    assert.equal(ended.news.length, 0);
+
+    const broken = setUp(async function* () { throw new Error('offline'); });
+    assert.equal(await broken.answers.live({ question: 'chat', pictures: ['/c.png'], quiet: { begin: () => {} } }), null);
+    assert.equal(broken.news[0].type, 'problem');
+});
+
+test('"Remind me" compares the documents with everything said, not only the last minutes', async () => {
+    const { talk, answers, asked, news, pass, now } = setUp();
+    for (let i = 1; i <= 30; i++) { talk.hear(i % 2 ? 'interviewer' : 'user', `point ${i}`, true, now()); pass(60_000); }
+    await answers.remind();
+    assert.match(asked[0].message, /launch on 4 May/);
+    assert.match(asked[0].message, /point 1\n[^]*point 30/);
+    assert.match(asked[0].system!, /what they are forgetting/);
+    assert.deepEqual(news.at(-1), { type: 'finished', kind: 'remind', text: 'Say this.' });
 });
 
 test('a double press gives one answer; later the same question can be asked again', async () => {
@@ -198,4 +252,31 @@ test('release notes become short lists', () => {
         { title: 'Fixes', items: ['snake_case stays'] },
     ]);
     assert.deepEqual(releaseNotes(''), []);
+});
+
+test('what the user said long ago still counts for the next answer', async () => {
+    const { talk, answers, asked, pass, now } = setUp();
+    talk.hear('interviewer', 'Why did you leave Acme?', true, now());
+    talk.hear('user', 'I left because the team was moved to Berlin and I wanted to stay here.', true, now());
+    pass(20 * 60_000);
+    talk.hear('interviewer', 'Would you move for a job?', true, now());
+    await answers.live({ question: 'Would you move for a job?' });
+    const { message, system } = asked[0];
+    assert.match(message, /EARLIER IN THIS MEETING:\n[^]*Me: I left because the team was moved to Berlin[^]*CONVERSATION:\nThem: Would you move/);
+    assert.match(system!, /What Me said counts most/);
+
+    // A long meeting: the user's own answers stay, small talk goes
+    for (let i = 0; i < 400; i++) { talk.hear(i % 2 ? 'user' : 'interviewer', i % 2 ? 'Yeah, sure.' : `Something about topic ${i} that nobody will need again later on.`, true, now()); pass(1000); }
+    pass(5 * 60_000);
+    await answers.live({ question: 'And Berlin?' });
+    assert.match(asked[1].message, /Me: I left because/);
+    assert.ok(asked[1].message.length < 14_000, String(asked[1].message.length));
+});
+
+test('something new on the screen does not drop the answer to what was just said', async () => {
+    const { answers } = setUp(async function* () { await new Promise(done => setTimeout(done, 5)); yield 'Here is how.'; });
+    const quiet = (lane: 'heard' | 'seen') => ({ lane, begin: () => {} });
+    const heard = answers.live({ question: 'We need a filter.', quiet: quiet('heard') });
+    const seen = answers.live({ question: 'chat', pictures: ['/a.png'], quiet: quiet('seen') });
+    assert.deepEqual(await Promise.all([heard, seen]), ['Here is how.', 'Here is how.']);
 });

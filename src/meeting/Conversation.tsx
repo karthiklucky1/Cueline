@@ -20,7 +20,7 @@ const ConversationPane: React.FC<{ lines: ConversationLine[] }> = ({ lines }) =>
             </div>
             <div ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto px-3.5 pb-3 space-y-2 no-drag" style={{ scrollbarWidth: 'none' }}>
                 {lines.length === 0 && (
-                    <div className="text-[11.5px] text-slate-500 leading-snug">Listening... what you and the interviewer say shows up here.</div>
+                    <div className="text-[11.5px] text-slate-500 leading-snug">Listening... what you and the other side say shows up here.</div>
                 )}
                 {lines.map(line => (
                     <div
